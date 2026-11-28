@@ -946,7 +946,7 @@
         "apps/web/src/i18n/settings-messages.ts"
       ],
       "reason": "Pure parsers/receipt/actionability/locale values and adapter with fake send. Stable initial context only; no asynchronous epoch retirement or live observer.",
-      "sha256": "56a2f05e34cc0f8ec2a52a53368065af139a8b5a9ba909cdfe3d60305f79e2a2"
+      "sha256": "f31664fee874f7cdf340bcd78dcb4b0a38bb8609d336cde4c85369dfa645efe4"
     },
     {
       "path": "apps/web/src/features/settings/model-owner.test.ts",

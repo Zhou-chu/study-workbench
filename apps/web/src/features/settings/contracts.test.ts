@@ -55,3 +55,53 @@ it('keeps unknown submission non-actionable and permits only the producer-suppor
  expect(canObserveCreate({...parsed,state:'waiting_remote',submission_state:'not_submitted'})).toBe(false);
  expect(canStartCreateSuccessor({...parsed,state:'submission_unknown',submission_state:'unknown'})).toBe(false);
 });
+
+it('uses distinct notebook metadata, archive and deletion preview routes', async () => {
+ const requests: {method:string;path:string;body?:unknown}[] = [];
+ const n='notebook:research', summary={id:n,name:'Research',description:'Notes',archived:false,created:'2026-01-01',updated:'2026-01-02',source_count:3,note_count:2};
+ const api=createSettingsApi({send:async r=>{
+  requests.push(r);
+  if(r.path.endsWith('/delete-preview'))return json({notebook_id:n,notebook_name:summary.name,note_count:2,exclusive_source_count:1,shared_source_count:2});
+  if(r.method==='DELETE')return json({message:'Deleted',deleted_notes:2,deleted_sources:1,unlinked_sources:2,deleted_chat_sessions:3});
+  return json({...summary,archived:r.method==='PUT'});
+ }}),c=readTurnContext()!;
+ expect(await api.notebook(n,c)).toEqual(summary);
+ expect(await api.update(n,{archived:true},c)).toEqual({...summary,archived:true});
+ expect(await api.preview(n,c)).toEqual({notebook_id:n,notebook_name:'Research',note_count:2,exclusive_source_count:1,shared_source_count:2});
+ expect(await api.remove(n,true,c)).toEqual({deleted_notes:2,deleted_sources:1,unlinked_sources:2,deleted_chat_sessions:3});
+ expect(requests.map(r=>[r.method,r.path])).toEqual([
+  ['GET','/notebooks/notebook%3Aresearch'],['PUT','/notebooks/notebook%3Aresearch'],['GET','/notebooks/notebook%3Aresearch/delete-preview'],['DELETE','/notebooks/notebook%3Aresearch?delete_exclusive_sources=true']
+ ]);
+ expect(JSON.parse(String(requests[1]!.body))).toEqual({archived:true});
+});
+
+it('loads and saves explicit extraction options with confirmed settings', async () => {
+ const requests: {method:string;path:string;body?:unknown;operationKey?:string}[]=[];
+ const opts={default_content_processing_engine_doc:'simple',default_embedding_option:'ask',docling_ocr:false};
+ const capabilities={docling_available:true,crawl4ai_available:false,crawl4ai_remote_configured:false};
+ const api=createSettingsApi({send:async r=>{
+  requests.push(r);
+  return json(r.path==='/capabilities'?capabilities:{...opts,...(r.method==='PUT'?JSON.parse(String(r.body)):{}),unrelated:'ignored'});
+ }}),c=readTurnContext()!;
+ expect(await api.contentSettings(c)).toEqual(opts);
+ expect(await api.extractionCapabilities(c)).toEqual(capabilities);
+ expect(await api.saveContentSettings({docling_ocr:true},c,'save-ocr')).toEqual({...opts,docling_ocr:true});
+ expect(requests[2]).toMatchObject({method:'PUT',path:'/settings',operationKey:'save-ocr'});
+ expect(JSON.parse(String(requests[2]!.body))).toEqual({docling_ocr:true});
+});
+
+it('loads successive notebook pages and associates the selected local and remote notebook', async () => {
+ const requests:{method:string;path:string;body?:unknown}[]=[];
+ const api=createSettingsApi({send:async r=>{
+  requests.push(r);
+  if(r.path.endsWith('/notebooklm-link'))return json({notebook_id:'notebook:local',remote_notebook_id:'remote:2',connection_id:'notebooklm',link_id:'link:1',last_checked_at:'2026-01-01'});
+  if(r.path.includes('?cursor='))return json({items:[{id:'remote:2',title:'Research'}],next_cursor:null,listing_complete:true,completeness_note:null});
+  return json({items:[{id:'remote:1',title:'Study'}],next_cursor:'page:2',listing_complete:false,completeness_note:'Next page'});
+ }}),c=readTurnContext()!;
+ const first=await api.notebooks(null,c);
+ expect(first).toEqual({items:[{id:'remote:1',title:'Study'}],next_cursor:'page:2',listing_complete:false,completeness_note:'Next page'});
+ expect(await api.notebooks(first.next_cursor,c)).toEqual({items:[{id:'remote:2',title:'Research'}],next_cursor:null,listing_complete:true,completeness_note:null});
+ expect(await api.link('notebook:local','remote:2',c)).toEqual({notebook_id:'notebook:local',remote_notebook_id:'remote:2'});
+ expect(requests.map(r=>r.path)).toEqual(['/personal/notebooklm/notebooks','/personal/notebooklm/notebooks?cursor=page%3A2','/personal/notebooks/notebook%3Alocal/notebooklm-link']);
+ expect(JSON.parse(String(requests[2]!.body))).toEqual({remote_notebook_id:'remote:2'});
+});
