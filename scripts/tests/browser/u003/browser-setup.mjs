@@ -354,15 +354,31 @@ export async function runModelSetup({ chromium, origin, modelOrigin, target, pas
     await configure.waitFor();
     assert.equal(await ask().isDisabled(), true);
     assert.equal(submitCount, 0);
-    phase('setup-entry');
     const start = page.url();
-    await configure.click();
     const leave = role(page, 'dialog', 'Leave this draft?');
-    await role(leave, 'button', 'Leave without saving').click();
-    await role(page, 'heading', 'Models').and(page.locator('h1')).waitFor();
+    const leaveButton = role(leave, 'button', 'Leave without saving');
+    const modelsHeading = role(page, 'heading', 'Models').and(page.locator('h1'));
     const setChat = role(page, 'combobox', 'Chat Model');
-    await enabled(page, setChat);
-    assert.equal(await setChat.inputValue(), '');
+    try {
+      phase('setup-entry-click-configure');
+      await configure.click();
+      phase('setup-entry-confirm-leave');
+      await leaveButton.click();
+      phase('setup-entry-models-heading');
+      await modelsHeading.waitFor();
+      phase('setup-entry-chat-model-ready');
+      await enabled(page, setChat);
+      phase('setup-entry-chat-model-empty');
+      assert.equal(await setChat.inputValue(), '');
+    } catch (failure) {
+      if (onModelSetupFailure) {
+        const [configureControl, leaveControl, modelsControl, chatControl] = await Promise.all([
+          controlEvidence(configure), controlEvidence(leaveButton), controlEvidence(modelsHeading), controlEvidence(setChat),
+        ]);
+        onModelSetupFailure({ configureControl, leaveControl, modelsControl, chatControl, pageError: pageErrors.length !== 0 });
+      }
+      throw failure;
+    }
 
     const setupWire = observeModelSetup(page, origin);
     const settings = role(page, 'dialog', 'Add Configuration');
