@@ -333,7 +333,7 @@
         "apps/web/src/data/library-api.ts"
       ],
       "reason": "Direct library DTO, multipart and error identity checks use a fake send and fresh context fixtures; no session lifecycle transition is exercised.",
-      "sha256": "d2323308878b2cb1243c55ecd8254fa0d321ea07919ccb248375581d99aed2b9"
+      "sha256": "7886db83e9d55ec2ba88c0f353b50acdeb1e312b39dd905e047bcf5d9a750576"
     },
     {
       "path": "apps/web/src/data/library-api-session.test.ts",
