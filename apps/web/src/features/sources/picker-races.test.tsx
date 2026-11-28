@@ -142,3 +142,25 @@ it('does not carry a rejected file warning into the next upload dialog opening',
     expect(dialog().queryByRole('alert')).not.toBeInTheDocument();
     expect(upload()).toBeDisabled();
 });
+
+it('uploads a selected batch one at a time without replaying the first receipt', async () => {
+    let release!: () => void;
+    const hold = new Promise<void>(resolve => { release = resolve; });
+    let count = 0;
+    const requests = sourceServer(async r => {
+        if (r.method === 'POST' && ++count === 1) await hold;
+        return json(receipt);
+    });
+    await renderSourceFeature(panel);
+    choose(new File(['a'], 'a.txt'), new File(['b'], 'b.txt'));
+    await waitFor(() => expect(upload()).toBeEnabled());
+    fireEvent.click(upload());
+    try {
+        await waitFor(() => expect(requests.filter(r => r.method === 'POST')).toHaveLength(1));
+        expect(upload()).toBeDisabled();
+        fireEvent.click(upload());
+        expect(count).toBe(1);
+    } finally { await act(async () => release()); }
+    await waitFor(() => expect(requests.filter(r => r.method === 'POST')).toHaveLength(2));
+    expect(count).toBe(2);
+});
