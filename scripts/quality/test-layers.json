@@ -4018,7 +4018,7 @@
         "open_notebook/database/evidence_embedding_repository.py"
       ],
       "reason": "Real canonical metadata binding, capture and revalidation with query adapter and project lock doubles; immutable DTO/hash logic real, no SQL execution or physical lock isolation.",
-      "sha256": "c577a0609cf3ce71cab7ba7c41d1245504bfb70618f71aaff65f49d560fedda3"
+      "sha256": "978b0a9c5a5884dc9aa8fd77aad2703e38382ea53a0685b906988790858a37ce"
     },
     {
       "path": "tests/test_empty_model_reply.py",

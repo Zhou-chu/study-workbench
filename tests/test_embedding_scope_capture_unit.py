@@ -288,3 +288,123 @@ async def test_duplicate_projection_cannot_replace_missing_canonical_identity(ha
     rows["canonical-evidence"][0] = deepcopy(rows["canonical-evidence"][1])
     with pytest.raises(InvalidInputError, match="INDEX_INTEGRITY"):
         await repo.capture_scope(NB, ["v1", "v2"])
+
+
+@pytest.fixture
+def index_profile():
+    from open_notebook.domain.evidence_retrieval import EmbeddingProfile
+
+    return EmbeddingProfile(
+        profile_id="study-profile",
+        model_id="model:embedding",
+        provider="example",
+        model_name="embedding",
+        revision="r1",
+        endpoint="https://example.test/embeddings",
+        credential_binding_id="credential:fixture",
+        dimension=2,
+        document_prefix="",
+        query_prefix="",
+        preprocessing_revision="evidence-identity-v1",
+        max_input_bytes=1000,
+        cosine_min_score=0.4,
+        destination_descriptor_version="v1",
+    )
+
+
+@pytest.mark.asyncio
+async def test_index_attempt_batch_publication_and_status(
+    harness, index_profile, monkeypatch
+):
+    repo, rows, events = harness
+    profile = index_profile
+    snapshot = await repo.capture_scope(NB, ["v2", "v1"])
+    receipts = []
+
+    async def transaction(body, params, *, operation):
+        receipts.append((operation, deepcopy(params)))
+        return {"ack": True}
+
+    monkeypatch.setattr(module, "_transaction", transaction)
+    rows["index-manifests"] = []
+    initial = await repo.status(snapshot, profile)
+    assert initial == {
+        "state": "not_indexed",
+        "indexed_version_count": 0,
+        "selected_version_count": 2,
+        "profile_id": profile.profile_id,
+        "manifests": [],
+    }
+
+    await repo.register_attempt("attempt:study", snapshot, profile)
+    incoming = [
+        {
+            "notebook_id": NB,
+            "version_id": entry.version_id,
+            "extraction_id": entry.extraction_id,
+            "manifest_hash": entry.manifest_hash,
+            "scope_epoch": entry.scope_epoch,
+            "namespace": profile.fingerprint,
+            "dimension": profile.dimension,
+            "preprocessing_revision": profile.preprocessing_revision,
+            "attempt_id": "attempt:study",
+            "evidence_id": f"e{i}",
+            "quote_hash": str(i) * 64,
+            "vector": [1.0, 0.0] if i == 1 else [0.0, 1.0],
+        }
+        for i, entry in enumerate(snapshot.entries, 1)
+    ]
+    await repo.write_batch("attempt:study", snapshot, profile, incoming)
+    stored = receipts[-1][1]["rows"]
+    assert [item["vector"] for item in stored] == [[1.0, 0.0], [0.0, 1.0]]
+    assert len({item["row_key"] for item in stored}) == 2
+    assert all(str(item["id"]).endswith(item["row_key"]) for item in stored)
+    assert all("row_key" not in item for item in incoming)
+
+    rows["publication-rows"] = [
+        {k: v for k, v in item.items() if k not in {"id", "vector"}} for item in stored
+    ]
+    assert await repo.publish("attempt:study", snapshot, profile, 2) == {
+        "state": "ready",
+        "indexed_version_count": 2,
+        "selected_version_count": 2,
+        "attempt_id": "attempt:study",
+    }
+    assert [operation for operation, _ in receipts] == [
+        "register_attempt",
+        "write_batch",
+        "publish",
+    ]
+    manifests = receipts[-1][1]["manifests"]
+    assert [m["expected_count"] for m in manifests] == [1, 1]
+    assert [m["vector_manifest_hash"] for m in manifests] == [
+        entry.manifest_hash for entry in snapshot.entries
+    ]
+    rows["index-manifests"] = [
+        {k: v for k, v in m.items() if k not in {"id", "canonical"}} for m in manifests
+    ]
+    ready = await repo.status(snapshot, profile)
+    assert (ready["state"], ready["indexed_version_count"]) == ("ready", 2)
+    rows["vector-count"] = [{"count": 2}]
+    rows["vector-shapes"] = [
+        {
+            **{k: v for k, v in item.items() if k not in {"id", "vector"}},
+            "vector_elements": 2,
+        }
+        for item in stored
+    ]
+    rows["vector-payload"] = [
+        {**{k: v for k, v in item.items() if k != "id"}, "vector_elements": 2}
+        for item in stored
+    ]
+    vectors = await repo.scoped_vectors(snapshot, profile)
+    assert vectors == [{k: v for k, v in item.items() if k != "id"} for item in stored]
+    assert [e[0] for e in events if e[0].startswith("vector-")] == [
+        "vector-count",
+        "vector-shapes",
+        "vector-payload",
+    ]
+    rows["index-manifests"][1]["state"] = "pending"
+    stale = await repo.status(snapshot, profile)
+    assert (stale["state"], stale["indexed_version_count"]) == ("stale", 1)
+    assert events[-1] == ("unlock", NB)
