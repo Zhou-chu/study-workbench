@@ -413,3 +413,76 @@ async def test_scope_rejects_foreign_original_and_ambiguous_mapping(service):
     with pytest.raises(BridgeError) as ambiguous:
         await service.s.resolve_scope(request)
     assert ambiguous.value.code == "UNMAPPED_SOURCE"
+
+
+async def test_create_notebook_job_retains_remote_identity(service):
+    from open_notebook.integrations.notebooklm.contracts import SubmissionResult
+
+    f = service
+    f.bridge.create_notebook = AsyncMock(
+        return_value=SubmissionResult(remote_id="remote-new")
+    )
+    job = await f.s.create_job(
+        "local", "create_notebook", {"title": "Research"}, "create"
+    )
+    result = await f.s.run_job(job["job_id"])
+    assert result["state"] == "succeeded"
+    assert result["submission_state"] == "confirmed"
+    assert result["result"] == {"remote_notebook_id": "remote-new"}
+    assert result["attempts"] == 1
+    assert f.bridge.create_notebook.await_args.args[0].title == "Research"
+    assert await f.s.run_job(job["job_id"]) == result
+    f.bridge.create_notebook.assert_awaited_once()
+
+
+async def test_audio_job_progresses_from_queued_to_ready(service, monkeypatch):
+    from open_notebook.integrations.notebooklm.contracts import (
+        RemoteArtifact,
+        SubmissionResult,
+    )
+
+    f = service
+    f.bridge.capabilities.return_value = NS(
+        operations=[NS(name="generate_audio", support="available")]
+    )
+    f.bridge.list_sources.return_value = NS(
+        items=[NS(id="source-a", status="ready")],
+        next_cursor=None,
+        listing_complete=True,
+    )
+    f.bridge.generate_audio = AsyncMock(
+        return_value=SubmissionResult(remote_id="audio-a")
+    )
+    f.bridge.get_artifact = AsyncMock(
+        side_effect=[
+            RemoteArtifact(id="audio-a", status="processing"),
+            RemoteArtifact(id="audio-a", status="ready"),
+        ]
+    )
+    download = AsyncMock()
+    monkeypatch.setattr(f.s, "_download", download)
+    job = await f.s.create_job(
+        "local",
+        "audio",
+        {
+            "remote_notebook_id": "remote",
+            "remote_source_ids": ["source-a"],
+            "language": "zh",
+        },
+        "audio",
+    )
+    result = await f.s.run_job(job["job_id"])
+    assert result["state"] == "waiting_remote"
+    assert result["submission_state"] == "confirmed"
+    assert result["remote_task_id"] == "audio-a"
+    assert f.bridge.generate_audio.await_args.args[0].remote_source_ids == ["source-a"]
+    result = await f.s.poll_job(job["job_id"])
+    assert result["state"] == "waiting_remote" and result["poll_attempts"] == 1
+    download.assert_not_awaited()
+    result = await f.s.poll_job(job["job_id"])
+    assert result["state"] == "succeeded" and result["poll_attempts"] == 2
+    assert result["next_poll_at"] is None
+    assert result["result"]["artifact"]["id"] == "audio-a"
+    download.assert_awaited_once()
+    f.bridge.generate_audio.assert_awaited_once()
+    assert f.bridge.get_artifact.await_count == 2
