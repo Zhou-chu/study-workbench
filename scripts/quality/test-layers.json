@@ -4622,7 +4622,7 @@
         "api/notebooklm_service.py"
       ],
       "reason": "Actual service methods with explicit memory-only store/bridge/evidence I/O stubs cover paging, admission, cancellation, replay and scope. No PersonalStore, SDK client, filesystem or HTTP.",
-      "sha256": "5378bcb415ab56b29017f670079eb395a815c316a50982a6d88567cba7411d38"
+      "sha256": "b1a229a1c3aa559378d4f4da6cc561ed4b9b68888a789af241274bf2b6de2bab"
     },
     {
       "path": "tests/test_notes_api.py",

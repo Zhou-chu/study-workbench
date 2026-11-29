@@ -486,3 +486,95 @@ async def test_audio_job_progresses_from_queued_to_ready(service, monkeypatch):
     download.assert_awaited_once()
     f.bridge.generate_audio.assert_awaited_once()
     assert f.bridge.get_artifact.await_count == 2
+
+
+async def test_sync_two_originals_and_poll_processing_to_ready(service):
+    from open_notebook.integrations.notebooklm.contracts import SubmissionResult
+
+    f = service
+    f.s.evidence = NS(
+        version=AsyncMock(
+            side_effect=lambda identity: dict(
+                notebook_id="local",
+                original_status="available",
+                source_version_id=identity,
+                mime_type="application/pdf",
+                source_title=identity,
+            )
+        ),
+        resolve_file=AsyncMock(
+            side_effect=lambda identity: "/synthetic/" + identity + ".pdf"
+        ),
+    )
+    f.bridge.upload_source = AsyncMock(
+        side_effect=[
+            SubmissionResult(remote_id="r1", status="ready"),
+            SubmissionResult(remote_id="r2", status="processing"),
+        ]
+    )
+    f.bridge.list_sources.return_value = NS(
+        items=[NS(id="r1", status="ready"), NS(id="r2", status="ready")],
+        next_cursor=None,
+        listing_complete=True,
+    )
+    job = await f.s.create_job(
+        "local",
+        "sync",
+        dict(remote_notebook_id="remote", source_version_ids=["v1", "v2"]),
+        "sync",
+    )
+    result = await f.s.run_job(job["job_id"])
+    assert result["state"] == "waiting_remote"
+    assert result["result"]["v1"]["remote_status"] == "ready"
+    assert result["result"]["v2"]["remote_status"] == "processing"
+    assert [
+        c.args[0].source_version_id for c in f.bridge.upload_source.await_args_list
+    ] == ["v1", "v2"]
+    assert [c.args[0].title for c in f.bridge.upload_source.await_args_list] == [
+        "v1",
+        "v2",
+    ]
+    result = await f.s.poll_job(job["job_id"])
+    assert result["state"] == "succeeded"
+    assert [result["result"][v]["remote_status"] for v in ["v1", "v2"]] == [
+        "ready",
+        "ready",
+    ]
+    assert f.bridge.upload_source.await_count == 2
+    assert len([key for key in f.rows if key[0] == "source_link"]) == 2
+
+
+async def test_sync_reuses_existing_verified_original_mapping(service):
+    f = service
+    f.s.evidence = NS(
+        version=AsyncMock(
+            return_value=dict(
+                notebook_id="local",
+                original_status="available",
+                source_version_id="v1",
+                mime_type="application/pdf",
+                source_title="Original",
+            )
+        ),
+        resolve_file=AsyncMock(return_value="/synthetic/original.pdf"),
+    )
+    link = f.s._source_link(
+        "local",
+        "remote",
+        "existing",
+        source_version_id="v1",
+        mapping_status="verified",
+        remote_status="ready",
+    )
+    f.store.list.return_value = [link]
+    f.bridge.upload_source = AsyncMock()
+    job = await f.s.create_job(
+        "local",
+        "sync",
+        dict(remote_notebook_id="remote", source_version_ids=["v1"]),
+        "reuse",
+    )
+    result = await f.s.run_job(job["job_id"])
+    assert result["state"] == "succeeded"
+    assert result["result"] == {"v1": link}
+    f.bridge.upload_source.assert_not_awaited()
