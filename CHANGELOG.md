@@ -90,6 +90,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Add a separate static synthetic frontend review build for Vercel. It uses the existing reader, workspace layout and draft presentation without session initialization or API transport. This preview is not a runtime or production deployment.
+
 - Add a bounded, source-only Notebook SPA cutover dry-run with exact phase-aware evidence, current-data/owner custody, and compatible rollback checks. Preparation and native-partial evidence remain blocked; staged entry preserves the full 615-case and old-Next-retirement holds. No runtime or production transition is performed.
 
 - Add an explicitly released foreground native SPA/BFF synthetic runner with pinned source/tool custody, same-parent DB/API/worker/BFF cleanup, bounded public upload and mandatory portable round-trip checks, and private partial receipts. Offline fake tests and source builds do not imply runtime, browser, gateway/image, provider or production acceptance.

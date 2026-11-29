@@ -11,7 +11,8 @@
     "build": "node scripts/build-manifest.mjs --build",
     "contrast": "node scripts/check-contrast.mjs",
     "predev": "node scripts/prepare-pdf-assets.mjs",
-    "pdf:check": "node scripts/prepare-pdf-assets.mjs --check"
+    "pdf:check": "node scripts/prepare-pdf-assets.mjs --check",
+    "build:preview": "npm run build --workspace @study/contracts && npm run build --workspace @study/domain && npm run build --workspace @study/web-transport && tsc --noEmit && vite build --config vite.preview.config.ts"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "1.1.23",
