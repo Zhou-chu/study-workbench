@@ -7584,7 +7584,7 @@
         "packages/contracts/src/workspace-view.ts"
       ],
       "reason": "Direct Studio schemas, note adapters and fake-send receipt/payload cases using fixed producer fixtures and context.",
-      "sha256": "a03b70c4f4ec7b968f763aaa69ecf845158f621997398f802b7fd788b5dca5be"
+      "sha256": "a336c1f790fd6feadbdbff23705768ad5ef3b7ffcbbac1c81b40f63504efb664"
     },
     {
       "path": "apps/web/src/data/studio-api.static.test.ts",

@@ -21,3 +21,74 @@ it('still rejects unknown or malformed citation provenance/reason',()=>{for(cons
 it.each([false,true])('preserves the producer mapped scope through note reads and writes (populated=%s)',async populated=>{const scope=producerScope(populated),citation=producerCitation(),note={id:'note:mapped',notebook_id:'n',revision:8,title:'Mapped',content:'Body',citations:[citation],scope_snapshot:scope};expect(parseScope(scope)).toEqual(scope);expect(noteForEditor(note)?.draft.scope_snapshot).toEqual(scope);const requests:unknown[]=[];const api=createStudioApi({send:async r=>{requests.push(JSON.parse(String(r.body)));return json(note);}});const c=sourceContext(),payload={title:note.title,content:note.content,citations:note.citations,scope_snapshot:scope};expect((await api.createNote('n',payload,c)).scope_snapshot).toEqual(scope);expect((await api.updateNote('n',note.id,{...payload,expected_revision:7},c)).scope_snapshot).toEqual(scope);expect(requests).toEqual([payload,{...payload,expected_revision:7}]);});
 
 it('rejects unknown or malformed mapped-scope structures without discarding them',()=>{for(const mappings of [null,[{projection_status:'unknown'}],[{...producerMapping(),unexpected:true}],[{...producerMapping(),last_checked_at:7}]])expect(()=>parseScope({...producerScope(),mappings})).toThrow();});
+
+it('lists, reads, creates, updates and deletes classic notes through the ordinary routes', async () => {
+    const note = { id: 'note:1', revision: 2, title: 'Title', content: 'Body', note_type: 'human' };
+    const requests: unknown[] = [];
+    const c = sourceContext();
+    const api = createStudioApi({send: async r => {
+        requests.push([r.method, r.path, r.body ? JSON.parse(String(r.body)) : null]);
+        return json(r.method === 'DELETE' ? {message: 'Note deleted successfully'} : r.path.includes('?') ? [note] : note);
+    }});
+    expect(await api.listClassic('n', c)).toEqual([note]);
+    expect(await api.readClassic(note.id, c)).toEqual(note);
+    expect(await api.createClassic('n', {content:'Body', note_type:'human'}, c)).toEqual(note);
+    expect(await api.updateClassic(note.id, {title:'Title', expected_revision:1}, c)).toEqual(note);
+    await api.deleteClassic(note.id, c);
+    expect(requests).toEqual([
+        ['GET','/notes?notebook_id=n',null], ['GET','/notes/note%3A1',null],
+        ['POST','/notes',{content:'Body',note_type:'human',notebook_id:'n'}],
+        ['PUT','/notes/note%3A1',{title:'Title',expected_revision:1}], ['DELETE','/notes/note%3A1',null]
+    ]);
+});
+
+it('submits, polls and cancels a portable export with its exact job binding', async () => {
+    const c=sourceContext(), requests: unknown[]=[];
+    const base={job_id:'j',notebook_id:'n',operation:'portable_export',idempotency_key:'k',submission_state:'confirmed'};
+    const api=createStudioApi({send:async r=>{
+        requests.push([r.method,r.path,r.body?JSON.parse(String(r.body)):null]);
+        return r.path.endsWith('/exports')?json({...base,state:'queued'},202):
+            r.path.endsWith('/cancel')?json({...base,state:'cancelled'}):
+            json({...base,state:'succeeded',result:{export_id:'export:1',download_url:'/api/personal/exports/export:1/download'}});
+    }});
+    const binding={jobId:'j',notebookId:'n',operation:'portable_export' as const,idempotencyKey:'k'};
+    expect(await api.exportPortable('n','k',c)).toMatchObject({state:'queued',jobId:'j'});
+    expect(await api.job(binding,c)).toMatchObject({state:'succeeded',exportId:'export:1'});
+    expect(await api.cancel(binding,c)).toMatchObject({state:'cancelled'});
+    expect(requests).toEqual([['POST','/personal/notebooks/n/exports',{idempotency_key:'k'}],['GET','/personal/jobs/j',null],['POST','/personal/jobs/j/cancel',null]]);
+});
+
+it('imports a portable notebook file and preserves the returned mapping and counts',async()=>{
+    const c=sourceContext(), file=new File(['archive'],'notebook.zip',{type:'application/zip'});
+    const receipt={notebook_id:'new',id_map:{old:'new'},entity_counts:{notes:2},missing:[],warnings:['source excluded']};
+    const api=createStudioApi({send:async r=>{
+        expect(r.method).toBe('POST');expect(r.path).toBe('/personal/imports/portable');
+        expect(r.body).toBeInstanceOf(FormData);expect((r.body as FormData).get('file')).toEqual(file);
+        return json(receipt,201);
+    }});
+    expect(await api.importPortable(file,'old',c)).toEqual(receipt);
+});
+
+it('lists remote artifacts and capabilities and submits an ordinary audio generation',async()=>{
+    const c=sourceContext(), remote={id:'a',title:'Audio',kind:'audio',status:'ready',remote_source_ids:['s']};
+    const payload={remote_notebook_id:'remote',remote_source_ids:['s'],source_version_ids:['v'],language:'zh',idempotency_key:'k'};
+    const api=createStudioApi({send:async r=>{
+        if(r.path.endsWith('/capabilities'))return json({operations:[{name:'audio',support:'supported'}]});
+        if(r.method==='GET')return json([remote]);
+        expect(JSON.parse(String(r.body))).toEqual(payload);
+        return json({job_id:'j',notebook_id:'n',operation:'audio',idempotency_key:'k',state:'succeeded',submission_state:'confirmed',result:{downloaded:false,artifact:remote}});
+    }});
+    expect(await api.capabilities(c)).toEqual([{name:'audio',support:'supported'}]);
+    expect(await api.remoteArtifacts('remote',c)).toEqual([remote]);
+    expect(await api.audio('n',payload,c)).toMatchObject({downloaded:false,artifact:remote});
+});
+
+it('downloads an ordinary ZIP export with its declared content type',async()=>{
+    const c=sourceContext();
+    const api=createStudioApi({send:async r=>{
+        expect(r.method).toBe('GET');expect(r.path).toBe('/personal/exports/export%3A1/download');
+        return new Response(new Uint8Array([1,2,3]),{headers:{'content-type':'application/zip','content-length':'3'}});
+    }});
+    const download=await api.downloadExport('export:1',c);
+    expect(download.type).toBe('application/zip');expect(download.size).toBe(3);
+});
