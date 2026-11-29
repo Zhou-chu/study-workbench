@@ -276,3 +276,24 @@ it('does not dispatch incomplete global search or question forms', async () => {
     await expect(api.search.ask({ ...scope, question: 'Science', mode: 'ask' }, { strategy_model: '', answer_model: 'model:answer', final_answer_model: 'model:final' }, c, signal)).rejects.toThrow();
     expect(sent).toEqual([]);
 });
+
+it.each([[404, 'missing'], [400, 'rejected'], [408, 'unknown']] as const)('preserves ordinary source HTTP failure %s as %s', async (status, kind) => {
+    const api = createLibraryApi({ send: async () => new Response('Unavailable', { status }) });
+    await expect(api.sources.list({ limit: 30 }, sourceContext())).rejects.toMatchObject({ kind, status });
+});
+
+it('reports a malformed successful source response without fabricating a list', async () => {
+    const api = createLibraryApi({ send: async () => new Response('Not JSON') });
+    await expect(api.sources.list({ limit: 30 }, sourceContext())).rejects.toMatchObject({ kind: 'invalid' });
+});
+
+it('does not submit incomplete imports or podcast forms', async () => {
+    const c = sourceContext(), sent: RequestSpec[] = [];
+    const api = createLibraryApi({ send: async r => { sent.push(r); return json(sourceDetail); } });
+    const base = { notebooks: [], transformations: [], embed: false };
+    await expect(api.sources.create({ ...base, type: 'upload' }, c, 'upload')).rejects.toThrow();
+    await expect(api.sources.create({ ...base, type: 'link', url: ' ' }, c, 'link')).rejects.toThrow();
+    await expect(api.sources.create({ ...base, type: 'text', content: '' }, c, 'text')).rejects.toThrow();
+    await expect(api.podcasts.generate({ episode_profile: 'episode:one', speaker_profile: 'speaker:one', episode_name: '', content: 'Text' }, c, 'podcast')).rejects.toThrow();
+    expect(sent).toEqual([]);
+});
