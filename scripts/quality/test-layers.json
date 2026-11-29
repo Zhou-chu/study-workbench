@@ -287,7 +287,7 @@
         "apps/web/src/app/drafts.ts"
       ],
       "reason": "Navigation controller coordinates with the registry, guards and router history; synthetic editor inputs do not remove those boundaries.",
-      "sha256": "0efdf75649a1347a6d315c8f98a48aac69216a1817e771658532c65050b123c7"
+      "sha256": "9d43e3e5d4b1d3302e869e12e6ab1330b7eed5e84fc47ab73f2a74352b4de5b6"
     },
     {
       "path": "apps/web/src/app/providers.test.tsx",

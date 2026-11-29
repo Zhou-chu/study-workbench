@@ -359,11 +359,19 @@ export async function runModelSetup({ chromium, origin, modelOrigin, target, pas
     const leaveButton = role(leave, 'button', 'Leave without saving');
     const modelsHeading = role(page, 'heading', 'Models').and(page.locator('h1'));
     const setChat = role(page, 'combobox', 'Chat Model');
+    let setupConfirmations = 1;
     try {
       phase('setup-entry-click-configure');
       await configure.click();
       phase('setup-entry-confirm-leave');
       await leaveButton.click();
+      // A refreshed draft must require a separate user confirmation, never a
+      // hidden navigation bypass. Exercise one fresh prompt if present.
+      if (await leaveButton.isVisible()) {
+        phase('setup-entry-confirm-refreshed-draft');
+        await leaveButton.click();
+        setupConfirmations++;
+      }
       phase('setup-entry-models-heading');
       await modelsHeading.waitFor();
       phase('setup-entry-chat-model-ready');
@@ -451,7 +459,7 @@ export async function runModelSetup({ chromium, origin, modelOrigin, target, pas
     assert.deepEqual(blocked, []);
     assert.deepEqual(pageErrors, []);
     return { ...preflight, chromium: browser.version(), status: 'pass', stage: 'setup-and-return',
-      selectedSources: 1, preservedDraft: true, browserTurnRequests: 0, citationStatus: 'not-run' };
+      selectedSources: 1, preservedDraft: true, setupConfirmations, browserTurnRequests: 0, citationStatus: 'not-run' };
   } finally {
     await browser.close();
   }

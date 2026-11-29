@@ -37,13 +37,21 @@ export function RouterNavigationGuard({ navigation }: {
         navigation.confirm = (expected) => {
             if (expected !== undefined && expected !== navigation.getSnapshot().capture)
                 return null;
+            const capture = navigation.getSnapshot().capture;
             const intent = originalConfirm(expected);
             const current = latest.current;
             if (current.state === 'blocked') {
-                if (intent && intent.destination === current.location.pathname + current.location.search + current.location.hash)
+                const destination = current.location.pathname + current.location.search + current.location.hash;
+                if (intent && intent.destination === destination) {
                     current.proceed();
-                else
+                } else {
+                    // A background refresh can invalidate the original confirmation.
+                    // Keep the current route and ask against the fresh draft instead
+                    // of silently closing the prompt or applying stale consent.
+                    if (capture?.intent.destination === destination &&
+                        navigation.requestNavigation(capture.intent) !== 'allow') return null;
                     current.reset();
+                }
             }
             return intent;
         };

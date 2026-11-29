@@ -97,6 +97,11 @@ it('guards Forward and rejects confirmation if the draft changed while the dialo
     await act(async () => { });
     expect(router.state.location.pathname).toBe('/A');
     expect(registry.get(id)?.editor?.content).toBe('newer');
+    expect(await screen.findByRole('dialog')).toBeVisible();
+    fireEvent.click(screen.getByText('Leave without saving'));
+    await act(async () => {});
+    expect(router.state.location.pathname).toBe('/B');
+    expect(registry.get(id)?.editor?.content).toBe('newer');
 });
 const creationContext = (epoch: number) => ({ epoch, ready: true, target: { mode: 'legacy_password' as const, apiBase: 'http://localhost:3000/api', protocol: null } });
 it('keeps typed creation captures and sticky uncertainty through retirement and a separate successful intent', () => {
