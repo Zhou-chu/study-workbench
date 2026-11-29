@@ -297,3 +297,34 @@ it('does not submit incomplete imports or podcast forms', async () => {
     await expect(api.podcasts.generate({ episode_profile: 'episode:one', speaker_profile: 'speaker:one', episode_name: '', content: 'Text' }, c, 'podcast')).rejects.toThrow();
     expect(sent).toEqual([]);
 });
+
+it('represents a source whose optional asset and processing metadata have not arrived', () => {
+    const source = parseLibrarySource({ ...sourceDetail, asset: null, processing_info: null, file_available: null, insights_count: 0 });
+    expect(source).toMatchObject({ asset: null, submissionUnknown: false, file_available: null, insights_count: 0 });
+    expect(source).not.toHaveProperty('full_text');
+});
+
+it.each([null, {}, { ...sourceDetail, embedded: 'unknown' }, { ...sourceDetail, embedded_chunks: -1 },
+    { ...sourceDetail, title: 42 }, { ...sourceDetail, topics: 'not an array' }])
+('rejects incomplete or malformed source metadata from the ordinary producer (%#)', value => {
+    expect(() => parseLibrarySource(value)).toThrow();
+});
+
+it('preserves a title-only edit and a topics-only edit', async () => {
+    const c = sourceContext(), sent: RequestSpec[] = [];
+    const api = createLibraryApi({ send: async r => { sent.push(r); return json(sourceDetail); } });
+    await api.sources.update(sourceDetail.id, { title: 'New title' }, c, 'title');
+    await api.sources.update(sourceDetail.id, { topics: ['Energy'] }, c, 'topics');
+    expect(sent.map(r => JSON.parse(String(r.body)))).toEqual([{ title: 'New title' }, { topics: ['Energy'] }]);
+});
+
+it('keeps source sort and pagination parameters and an empty processing receipt', async () => {
+    const c = sourceContext(), sent: RequestSpec[] = [];
+    const api = createLibraryApi({ send: async r => {
+        sent.push(r);
+        return json(r.path.endsWith('/status') ? { status: null, command_id: null, processing_info: null } : []);
+    } });
+    expect(await api.sources.list({ notebook_id: 'notebook:one', offset: 4, limit: 2, sort_by: 'created', sort_order: 'desc' }, c)).toEqual([]);
+    expect(new URLSearchParams(sent[0]!.path.split('?')[1])).toEqual(new URLSearchParams({ notebook_id: 'notebook:one', offset: '4', limit: '2', sort_by: 'created', sort_order: 'desc' }));
+    expect(await api.sources.status(sourceDetail.id, c)).toEqual({ status: null, command_id: null, submissionUnknown: false });
+});
