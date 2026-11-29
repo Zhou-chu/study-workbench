@@ -185,3 +185,64 @@ it('loads language, model and transformation options without inventing missing d
     expect(await api.metadata.transformations(c)).toEqual([{ id:'summary',title:'Summary',description:'',apply_default:false }]);
     expect(await api.metadata.models(c)).toEqual([{ id:'model:chat',name:'Chat',type:'language',provider:null }]);
 });
+
+it('keeps podcast episode profile CRUD and duplication receipts distinct', async () => {
+    const c = sourceContext(), sent: RequestSpec[] = [];
+    const input = { name: 'Lecture', description: 'Short lesson', speaker_config: 'speaker:one', default_briefing: 'Explain the source', num_segments: 3 };
+    const profile = { id: 'episode:one', ...input };
+    const api = createLibraryApi({ send: async r => {
+        sent.push(r);
+        if (r.method === 'GET') return json([profile]);
+        if (r.method === 'DELETE') return json({ message: 'Deleted' });
+        if (r.path.endsWith('/duplicate')) return json({ ...profile, id: 'episode:two' });
+        return json(profile);
+    } });
+    expect(await api.episodeProfiles.list(c)).toEqual([profile]);
+    expect(await api.episodeProfiles.create(input, c, 'create')).toEqual(profile);
+    expect(await api.episodeProfiles.update(profile.id, input, c, 'update')).toEqual(profile);
+    expect(await api.episodeProfiles.duplicate(profile.id, c, 'copy')).toEqual({ ...profile, id: 'episode:two' });
+    await api.episodeProfiles.delete(profile.id, c, 'delete');
+    expect(sent.map(r => [r.method, r.path, r.operationKey])).toEqual([
+        ['GET', '/episode-profiles', undefined], ['POST', '/episode-profiles', 'create'],
+        ['PUT', '/episode-profiles/episode%3Aone', 'update'], ['POST', '/episode-profiles/episode%3Aone/duplicate', 'copy'],
+        ['DELETE', '/episode-profiles/episode%3Aone', 'delete']
+    ]);
+    expect(JSON.parse(String(sent[1]!.body))).toEqual(input);
+    expect(JSON.parse(String(sent[2]!.body))).toEqual(input);
+});
+
+it('lists podcast speakers and retains their configured voices', async () => {
+    const c = sourceContext(), sent: RequestSpec[] = [];
+    const input = { name: 'Two hosts', description: '', voice_model: null, speakers: [{ name: 'Host', voice: 'one' }, { name: 'Guest', voice: 'two' }] };
+    const profile = { id: 'speaker:one', ...input };
+    const api = createLibraryApi({ send: async r => { sent.push(r); return json(r.method === 'GET' ? [profile] : profile); } });
+    expect(await api.speakerProfiles.list(c)).toEqual([profile]);
+    expect(await api.speakerProfiles.create(input, c, 'create-speakers')).toEqual(profile);
+    expect(sent.map(r => [r.method, r.path])).toEqual([['GET', '/speaker-profiles'], ['POST', '/speaker-profiles']]);
+    expect(JSON.parse(String(sent[1]!.body))).toEqual(input);
+});
+
+it('keeps podcast generation, retry, audio and deletion independent', async () => {
+    const c = sourceContext(), sent: RequestSpec[] = [];
+    const episode = { id: 'podcast:one', name: 'Lecture', episode_profile: {}, speaker_profile: {}, briefing: 'Explain', audio_url: '/api/podcasts/episodes/podcast%3Aone/audio', job_status: 'completed' };
+    const input = { episode_profile: 'episode:one', speaker_profile: 'speaker:one', episode_name: 'Lecture', content: 'A source excerpt' };
+    const signal = new AbortController().signal;
+    const api = createLibraryApi({ send: async r => {
+        sent.push(r);
+        if (r.path.endsWith('/audio')) return new Response('audio', { headers: { 'Content-Disposition': 'attachment; filename=lecture.mp3' } });
+        if (r.method === 'DELETE') return json({ episode_id: episode.id, message: 'Deleted' });
+        if (r.path.endsWith('/retry')) return json({ job_id: 'job:retry', message: 'Queued' });
+        if (r.method === 'POST') return json({ ...input, status: 'submitted', job_id: 'job:one', message: 'Queued' });
+        return json([episode]);
+    } });
+    expect(await api.podcasts.list(c)).toEqual([episode]);
+    expect(await api.podcasts.generate(input, c, 'generate')).toEqual({ job_id: 'job:one', status: 'submitted' });
+    expect(await api.podcasts.retry(episode.id, c, 'retry')).toEqual({ job_id: 'job:retry' });
+    expect(await api.podcasts.audio(episode, c, signal)).toMatchObject({ disposition: 'attachment; filename=lecture.mp3' });
+    await api.podcasts.delete(episode.id, c, 'delete');
+    expect(sent.map(r => [r.method, r.path])).toEqual([
+        ['GET', '/podcasts/episodes'], ['POST', '/podcasts/generate'], ['POST', '/podcasts/episodes/podcast%3Aone/retry'],
+        ['GET', '/podcasts/episodes/podcast%3Aone/audio'], ['DELETE', '/podcasts/episodes/podcast%3Aone']
+    ]);
+    expect(JSON.parse(String(sent[1]!.body))).toEqual(input);
+});
