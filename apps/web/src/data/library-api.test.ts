@@ -246,3 +246,33 @@ it('keeps podcast generation, retry, audio and deletion independent', async () =
     ]);
     expect(JSON.parse(String(sent[1]!.body))).toEqual(input);
 });
+
+it('searches explicitly selected notebooks and preserves producer result order', async () => {
+    const c = sourceContext(), sent: RequestSpec[] = [];
+    const scope = { question: 'energy', mode: 'search' as const, searchType: 'vector' as const, includeSources: true, includeNotes: false, notebooks: ['notebook:one', 'notebook:two'] };
+    const results = [{ parent_id: 'source:a', score: .9 }, { parent_id: 'source:b', score: .7 }];
+    const api = createLibraryApi({ send: async r => { sent.push(r); return json({ results, total_count: 2, search_type: 'vector' }); } });
+    expect(await api.search.submit(scope, c)).toEqual({ results, total_count: 2, search_type: 'vector' });
+    expect(sent[0]).toMatchObject({ method: 'POST', path: '/search' });
+    expect(JSON.parse(String(sent[0]!.body))).toEqual({ query: 'energy', type: 'vector', search_sources: true, search_notes: false, limit: 100, minimum_score: .2, notebook_ids: scope.notebooks });
+});
+
+it('opens a global question response with the selected models and notebook scope', async () => {
+    const c = sourceContext(), sent: RequestSpec[] = [], signal = new AbortController().signal;
+    const scope = { question: 'Explain the result', mode: 'ask' as const, searchType: 'text' as const, includeSources: true, includeNotes: true, notebooks: ['notebook:one'] };
+    const models = { strategy_model: 'model:plan', answer_model: 'model:answer', final_answer_model: 'model:final' };
+    const response = new Response('event: done\ndata: {}\n\n', { headers: { 'Content-Type': 'text/event-stream' } });
+    const api = createLibraryApi({ send: async r => { sent.push(r); return response; } });
+    expect(await api.search.ask(scope, models, c, signal)).toBe(response);
+    expect(sent[0]).toMatchObject({ method: 'POST', path: '/search/ask', signal });
+    expect(JSON.parse(String(sent[0]!.body))).toEqual({ question: scope.question, ...models, notebook_ids: scope.notebooks });
+});
+
+it('does not dispatch incomplete global search or question forms', async () => {
+    const c = sourceContext(), sent: RequestSpec[] = [], signal = new AbortController().signal;
+    const scope = { question: '   ', mode: 'search' as const, searchType: 'text' as const, includeSources: true, includeNotes: false, notebooks: [] };
+    const api = createLibraryApi({ send: async r => { sent.push(r); return json({}); } });
+    await expect(api.search.submit(scope, c)).rejects.toThrow();
+    await expect(api.search.ask({ ...scope, question: 'Science', mode: 'ask' }, { strategy_model: '', answer_model: 'model:answer', final_answer_model: 'model:final' }, c, signal)).rejects.toThrow();
+    expect(sent).toEqual([]);
+});
