@@ -23,3 +23,33 @@ it('projects each version in a multi-row response using the real schema without 
     expect(result[1]).toMatchObject({ title: 'Second', status: 'ready' });
     expect(JSON.stringify(result)).not.toContain('private_extra');
 });
+
+it('reads discovery readiness and sends the exact query and limit', async () => {
+    const ready = { state: 'ready', provider: 'firecrawl', configured: true, max_results: 10, access_mode: 'api_key' };
+    const result = { id: 'result', url: 'https://example.invalid/article', title: 'Article', snippet: '', domain: 'example.invalid' };
+    const found = { provider: 'firecrawl', searched_at: '2026-11-30T00:00:00Z', results: [result], total_count: 1 };
+    const { api, requests } = harness(r => json(r.method === 'GET' ? ready : found));
+    const c = readTurnContext()!;
+    expect(await api.webStatus(c)).toEqual(ready);
+    expect(await api.searchWeb('research', 3, c)).toEqual(found);
+    expect(requests.map(r => r.path)).toEqual(['/personal/web-search/status', '/personal/web-search']);
+    expect(JSON.parse(requests[1]!.body as string)).toEqual({ query: 'research', limit: 3 });
+});
+
+it('reports discovery configuration required without inventing access mode', async () => {
+    const readiness = { state: 'configuration_required', provider: 'firecrawl', configured: false, max_results: 10, access_mode: null };
+    const { api } = harness(() => json(readiness));
+    expect(await api.webStatus(readTurnContext()!)).toEqual(readiness);
+});
+
+it('returns remote capabilities and preserves two-page cursor and completion', async () => {
+    const capabilities = { operations: [{ name: 'list_sources', support: 'supported' }] };
+    const first = { items: [{ id: 'one', title: 'First', status: 'ready' }], next_cursor: 'page-2', listing_complete: false };
+    const second = { items: [{ id: 'two', title: 'Second' }], next_cursor: null, listing_complete: true };
+    const { api, requests } = harness(r => json(r.path.endsWith('capabilities') ? capabilities : r.path.includes('?cursor=') ? second : first));
+    const c = readTurnContext()!;
+    expect(await api.remoteCapabilities(c)).toEqual(capabilities);
+    expect(await api.remoteSources('remote', null, c)).toEqual(first);
+    expect(await api.remoteSources('remote', first.next_cursor, c)).toEqual(second);
+    expect(requests.map(r => r.path)).toEqual(['/personal/notebooklm/capabilities', '/personal/notebooklm/notebooks/remote/sources', '/personal/notebooklm/notebooks/remote/sources?cursor=page-2']);
+});

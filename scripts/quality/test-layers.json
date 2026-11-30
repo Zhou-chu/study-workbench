@@ -7574,7 +7574,7 @@
         "apps/web/src/data/source-api.ts"
       ],
       "reason": "Exact multipart and wire payload checks and direct response projection against fake transport, with no session transition.",
-      "sha256": "4975d41e33ea1b510e4fb1acaa9a98689ab76fedc78a7741c9694a9e1ee2d250"
+      "sha256": "e918f77890133c311d6615904c997a80d19fe54d758e4f6cf47026e2f2272490"
     },
     {
       "path": "apps/web/src/data/studio-api.unit.test.ts",
