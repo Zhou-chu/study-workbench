@@ -53,3 +53,29 @@ it('returns remote capabilities and preserves two-page cursor and completion', a
     expect(await api.remoteSources('remote', first.next_cursor, c)).toEqual(second);
     expect(requests.map(r => r.path)).toEqual(['/personal/notebooklm/capabilities', '/personal/notebooklm/notebooks/remote/sources', '/personal/notebooklm/notebooks/remote/sources?cursor=page-2']);
 });
+
+it('projects evidence hits and optional page numbers with retrieval metadata', async () => {
+    const retrieval = { requested_method: 'lexical', retrieval_method: 'lexical', fallback_reason: null, indexed_version_count: 2, selected_version_count: 2 };
+    const hits = [
+        { evidence_id: 'e1', source_version_id: 'v1', quote: 'First', locator: { page_index: 0 } },
+        { evidence_id: 'e2', source_version_id: 'v2', quote: 'Second' },
+    ];
+    const { api, requests } = harness(() => json({ hits, retrieval }));
+    expect(await api.searchEvidence('n', 'research', ['v1', 'v2'], readTurnContext()!)).toEqual({
+        hits: [{ evidence_id: 'e1', source_version_id: 'v1', quote: 'First', page_index: 0 }, { evidence_id: 'e2', source_version_id: 'v2', quote: 'Second' }], retrieval,
+    });
+    expect(requests[0]!.path).toBe('/personal/search');
+    expect(JSON.parse(requests[0]!.body as string)).toEqual({ notebook_id: 'n', query: 'research', source_version_ids: ['v1', 'v2'], retrieval_mode: 'lexical' });
+});
+
+it('returns an empty evidence result when no matches or retrieval metadata exist', async () => {
+    const { api } = harness(() => json({ hits: [] }));
+    expect(await api.searchEvidence('n', 'unmatched', [], readTurnContext()!)).toEqual({ hits: [] });
+});
+
+it('preserves an already-imported receipt without requiring a queued job', async () => {
+    const result = { id: 'r', url: 'https://example.invalid/article', title: 'Title', snippet: '', domain: 'example.invalid' };
+    const existing = { state: 'already_imported', source_id: 's', source_version_id: 'v', job_id: null, url: result.url, warning: 'Already imported' };
+    const { api } = harness(() => json(existing));
+    expect(await api.importWeb('n', result, 'key', readTurnContext()!)).toEqual(existing);
+});
