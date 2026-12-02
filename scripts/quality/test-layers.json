@@ -590,7 +590,7 @@
         "apps/web/src/features/library/global-ask-stream.ts"
       ],
       "reason": "Direct SSE frame/parser/watchdog ownership with in-memory stream, fake clocks, abort and environment; no actual fetch. Full test file reviewed; classification only, no test or coverage run.",
-      "sha256": "d4df854c94fa7e594f3393ee0870223e71820963d349ebd9f1516e57fc786763"
+      "sha256": "0b9a052b80dc30a309ef870b0f187a39fa0e67c404d55970a85ee48c20136fbd"
     },
     {
       "path": "apps/web/src/features/library/global-ask.test.tsx",
