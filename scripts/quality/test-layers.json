@@ -612,7 +612,7 @@
         "apps/web/src/i18n/locales/index.ts"
       ],
       "reason": "Direct route-registry values, locale tables and global search projection/scope/score assertions without file reads or component mounting.",
-      "sha256": "09cf53e9e57bad6b3c18a07eeded85cbb0df25ac866ee968ef76e2e9054538d3"
+      "sha256": "1d2c4b0d8c8aafded7ea24e6caa930773ca2fe17ed049163320c2cef86493821"
     },
     {
       "path": "apps/web/src/features/library/global-styles-contract.test.ts",

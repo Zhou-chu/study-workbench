@@ -33,3 +33,22 @@ it('raw search projections retain optional unknown fields without inventing resu
     expect(validScope([])).toBe(true);
     expect(validScope(['notebook:alpha:full'])).toBe(true);
 });
+
+it('keeps an empty search page distinct from an invalid producer response', () => {
+    expect(parseSearch({ results: [], total_count: 0, search_type: 'text' })).toEqual({ results: [], total_count: 0, search_type: 'text' });
+    for (const response of [null, { results: null, total_count: 0, search_type: 'text' },
+        { results: [null], total_count: 1, search_type: 'text' },
+        { results: [], total_count: '0', search_type: 'text' },
+        { results: [], total_count: 0.5, search_type: 'text' },
+        { results: [], total_count: -1, search_type: 'text' },
+        { results: [], total_count: 0, search_type: null }]) {
+        expect(() => parseSearch(response)).toThrow('Invalid search response');
+    }
+});
+
+it('selects the first finite score, including zero, without coercing text', () => {
+    expect(resultScore({ relevance: 0, similarity: 0.5, score: 0.8 })).toBe(0);
+    expect(resultScore({ relevance: Infinity, similarity: '0.5', score: -0.2 })).toBe(-0.2);
+    expect(resultScore({ score: '1' })).toBeNull();
+    expect(validScope(Array.from({ length: 50 }, (_, i) => `notebook:${i}`))).toBe(true);
+});
