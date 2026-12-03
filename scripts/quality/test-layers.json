@@ -778,6 +778,16 @@
       "sha256": "96294329ce1428befda2f2f00eaf917ddb2eebbb8a607467cbfdb7a5f780b546"
     },
     {
+      "path": "apps/web/src/features/library/podcast-operations.unit.test.ts",
+      "layer": "unit",
+      "targets": [
+        "apps/web/src/features/library/podcast-operations.ts",
+        "apps/web/src/features/library/podcast-state.ts"
+      ],
+      "reason": "Direct ordinary context preview and draft creation functions with in-memory producer values, no API, transport, storage or component workflow.",
+      "sha256": "9ddfe9457be72bdf82fdc81da9191607b4b8e1d8149893926368287893665bc3"
+    },
+    {
       "path": "apps/web/src/features/library/podcast-lifecycle.test.tsx",
       "layer": "component-integration",
       "targets": [
