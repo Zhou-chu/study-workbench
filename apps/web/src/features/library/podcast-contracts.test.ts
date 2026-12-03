@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { parsePodcastEpisode, parseEpisodeProfile, parseSpeakerProfile, podcastAudioPath, podcastRetryable } from '../../data/podcast-contracts';
+import { parsePodcastEpisode, parseEpisodeProfile, parseSpeakerProfile, podcastAudioPath, podcastRetryable, podcastActive } from '../../data/podcast-contracts';
 import { podcastMessages } from '../../i18n/podcast-messages';
 import { resources } from '../../i18n/locales';
 import { episode, ep, sp } from '../../test/podcast-fixtures';
@@ -35,4 +35,31 @@ it('all14 locale registries include every podcast safety/control message without
         if (locale !== 'en-US')
             expect(messages.retryLimit).not.toBe(podcastMessages['en-US'].retryLimit);
     }
+});
+
+it.each(['running', 'processing', 'pending', 'submitted'])('recognizes an active podcast status %s', status => {
+    expect(podcastActive(status)).toBe(true);
+    expect(podcastRetryable(status)).toBe(false);
+});
+it.each(['completed', 'failed', 'error', 'canceled', null, undefined])('recognizes an inactive podcast status %s', status => {
+    expect(podcastActive(status)).toBe(false);
+});
+it('retains populated episode fields and omits absent optional fields', () => {
+    const result = parsePodcastEpisode({
+        id: 'episode:sample', name: 'Study recap',
+        episode_profile: { name: 'Short' }, speaker_profile: { name: 'Host' },
+        briefing: 'Review the lecture', outline: { topics: ['Introduction'] },
+        transcript: null, created: '2026-12-03', job_status: 'completed',
+    });
+    expect(result.outline).toEqual({ topics: ['Introduction'] });
+    expect(result.transcript).toBeNull();
+    expect(result.created).toBe('2026-12-03');
+    expect(result).not.toHaveProperty('audio_url');
+    expect(podcastAudioPath(result)).toBeNull();
+});
+it('retains configured segment count and optional token budget', () => {
+    const profile = parseEpisodeProfile({ ...ep, num_segments: 4, max_tokens: 1200, language: 'zh' });
+    expect(profile).toMatchObject({ num_segments: 4, max_tokens: 1200, language: 'zh' });
+    expect(() => parseEpisodeProfile({ ...ep, num_segments: 2.5 })).toThrow(TypeError);
+    expect(() => parseEpisodeProfile({ ...ep, max_tokens: 2.5 })).toThrow(TypeError);
 });
