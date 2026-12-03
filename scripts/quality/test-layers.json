@@ -1315,6 +1315,16 @@
       "sha256": "c58055b3d7cd2adbf87faafaae0e3576930cbe67fcaae1710d1f77b902e8d413"
     },
     {
+      "path": "apps/web/src/i18n/catalog.unit.test.ts",
+      "layer": "unit",
+      "targets": [
+        "apps/web/src/i18n/index.tsx",
+        "apps/web/src/i18n/message-catalog.ts"
+      ],
+      "reason": "Pure locale resolution and catalog transposition; no component mounting or external service.",
+      "sha256": "3a29c88babfe2e7d94d2ff1f934d36f57a85d7d13fb447d0c946954a5d3b6f06"
+    },
+    {
       "path": "apps/web/src/i18n/parity.test.ts",
       "layer": "unit",
       "targets": [
