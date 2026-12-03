@@ -7267,6 +7267,15 @@
       "sha256": "970b0fc6c34ba4957ef93715885cf88e8dab960b70477e17394a2b2cc6d38554"
     },
     {
+      "path": "apps/web/src/app/notebook-route.unit.test.ts",
+      "layer": "unit",
+      "targets": [
+        "apps/web/src/app/notebook-route.ts"
+      ],
+      "reason": "Pure notebook route identity resolution using ordinary navigation paths and encoded names.",
+      "sha256": "b1f4336a512a6768cfb0e6ab5f8c4c0b13b685b380a40a7cb635537dbfa6e686"
+    },
+    {
       "path": "apps/web/src/app/navigation.unit.test.ts",
       "layer": "unit",
       "targets": [
