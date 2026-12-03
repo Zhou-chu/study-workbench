@@ -948,6 +948,15 @@
       "sha256": "4d2d955847afd63249941a651702546eb0287f1f82d8070f72c6a349c64076c1"
     },
     {
+      "path": "apps/web/src/data/provider-status.unit.test.ts",
+      "layer": "unit",
+      "targets": [
+        "apps/web/src/data/provider-status.ts"
+      ],
+      "reason": "Pure provider status presentation with synthetic account metadata and quota values; no provider or transport calls.",
+      "sha256": "69b4143aea5295a028112067bfabddc8f43f68d89f196a0b71c112ca3c663b32"
+    },
+    {
       "path": "apps/web/src/features/settings/contracts.test.ts",
       "layer": "unit",
       "targets": [
