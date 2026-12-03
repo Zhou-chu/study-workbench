@@ -25,3 +25,37 @@ it('does not read or accept later events after explicit complete and cancels the
     expect(seen).toEqual([{ type: 'complete' }]);
     expect(cancel).toHaveBeenCalledOnce();
 });
+
+it('delivers whole user and assistant messages and source indicators in order across fragmented UTF-8', async () => {
+    const events = [
+        { type: 'user_message', content: '电力系统' },
+        { type: 'context_indicators', data: { sources: ['lecture'], notes: ['summary'], insights: ['definition'] } },
+        { type: 'ai_message', content: '能源规划' },
+        { type: 'complete' },
+    ];
+    const bytes = new TextEncoder().encode(': keepalive\r\n\r\n' + events.map(event => 'data: ' + JSON.stringify(event) + '\r\n\r\n').join(''));
+    const body = new ReadableStream<Uint8Array>({ start(controller) {
+        for (let i = 0; i < bytes.length; i += 2) controller.enqueue(bytes.slice(i, i + 2));
+        controller.close();
+    } });
+    const received: unknown[] = [];
+    await readSourceStream(new Response(body, { headers: { 'content-type': 'text/event-stream; charset=utf-8' } }), new AbortController().signal, event => received.push(event));
+    expect(received).toEqual(events);
+    expect(body.locked).toBe(false);
+});
+
+it('does not mark an interrupted source answer as completed', async () => {
+    const response = stream({ type: 'ai_message', content: 'Partial answer' });
+    const received: unknown[] = [];
+    await expect(readSourceStream(response, new AbortController().signal, event => received.push(event))).rejects.toThrow('Incomplete source stream');
+    expect(received).toEqual([{ type: 'ai_message', content: 'Partial answer' }]);
+    expect(response.body?.locked).toBe(false);
+});
+
+it('reports a source service error and releases the stream', async () => {
+    const response = stream({ type: 'error', message: 'Service unavailable' });
+    const accept = vi.fn();
+    await expect(readSourceStream(response, new AbortController().signal, accept)).rejects.toThrow('Source stream failed');
+    expect(accept).not.toHaveBeenCalled();
+    expect(response.body?.locked).toBe(false);
+});
