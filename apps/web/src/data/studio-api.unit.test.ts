@@ -92,3 +92,45 @@ it('downloads an ordinary ZIP export with its declared content type',async()=>{
     const download=await api.downloadExport('export:1',c);
     expect(download.type).toBe('application/zip');expect(download.size).toBe(3);
 });
+
+it.each(['note','turn'] as const)('promotes an ordinary %s into a source snapshot and retains its provenance', async kind => {
+    const c=sourceContext();
+    const origin=kind==='note'?{kind,id:'note:1',revision:2}:{kind,id:'turn:1'};
+    const provenance={kind:'derived',origin_kind:kind,origin_id:origin.id,
+        ...(kind==='note'?{note_revision:2}:{}),origin_title:'Study notes',
+        captured_at:'2026-12-01T10:00:00Z',content_sha256:'a'.repeat(64),
+        authorship:'human',scope_snapshot:{source_version_ids:['v-old']},citations:[producerCitation()]};
+    const receipt={source_id:'source:1',source_version_id:'v-new',job_id:'j',
+        status:'ready',embedding_status:'not_requested',existing:false,provenance};
+    const api=createStudioApi({send:async r=>{
+        expect(r.method).toBe('POST');
+        expect(r.path).toBe('/personal/notebooks/notebook%3A1/source-snapshots');
+        expect(JSON.parse(String(r.body))).toEqual(kind==='note'
+            ?{origin_kind:'note',note_id:'note:1',expected_revision:2,idempotency_key:'k'}
+            :{origin_kind:'turn',turn_id:'turn:1',idempotency_key:'k'});
+        return json(receipt);
+    }});
+    expect(await api.promote({notebookId:'notebook:1',origin,idempotencyKey:'k'},c)).toEqual(receipt);
+});
+
+it.each([[409,'NOTE_REVISION_CONFLICT'],[428,'NOTE_REVISION_REQUIRED']] as const)('surfaces note revision conflict %s without losing the reason',async(status,code)=>{
+    const c=sourceContext();
+    const api=createStudioApi({send:async()=>json({detail:{code}},status)});
+    await expect(api.updateClassic('note:1',{content:'Edited notes',expected_revision:2},c))
+        .rejects.toMatchObject({kind:'conflict',status});
+});
+
+it('downloads a generated audio artifact and preserves its MIME type and size',async()=>{
+    const c=sourceContext(), data=new Uint8Array([1,2,3,4]);
+    const digest=await crypto.subtle.digest('SHA-256',data);
+    const sha256=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+    const artifact={artifact_id:'audio:1',notebook_id:'n',mime_type:'audio/wav',byte_size:data.length,sha256};
+    const api=createStudioApi({send:async r=>{
+        expect(r.method).toBe('GET');
+        expect(r.path).toBe('/personal/artifacts/audio%3A1/download');
+        return new Response(data,{headers:{'content-type':'audio/wav','content-length':String(data.length)}});
+    }});
+    const blob=await api.downloadArtifact(artifact,'n',c);
+    expect(blob.type).toBe('audio/wav');
+    expect(blob.size).toBe(data.length);
+});
