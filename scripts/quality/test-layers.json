@@ -1006,6 +1006,15 @@
       "sha256": "68f69bbb11026ed99be78c2f7fba6a97b397c908bd0870e164dc4641a555054e"
     },
     {
+      "path": "apps/web/src/features/settings/retrieval-state.unit.test.ts",
+      "layer": "unit",
+      "targets": [
+        "apps/web/src/features/settings/retrieval-state.ts"
+      ],
+      "reason": "Direct retrieval view state and ordinary background job status evaluations; no transport, service, component or registry workflow.",
+      "sha256": "f8d236ef1bee4634afc5b0c72ebcd102bb2076a477680bce7dc99ae8d4f8ef49"
+    },
+    {
       "path": "apps/web/src/features/settings/retrieval.test.tsx",
       "layer": "component-integration",
       "targets": [
