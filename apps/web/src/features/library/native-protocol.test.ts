@@ -1,0 +1,90 @@
+import { expect, it, vi } from 'vitest';
+import { readSourceStream } from './source-chat-stream';
+import { session, messages, indicators, ownsSession, parentId, parentKey, emptyContext } from '../../data/native-chat';
+import { nativeSession, sourceSession, stream } from '../../test/classic-fixtures';
+it.each([undefined, null])('preserves omitted/null native metadata %s without inventing timestamps or model defaults', value => {
+    const parsed = session({ ...nativeSession, model_override: value, message_count: value, messages: [{ id: 'msg_0', type: 'unknown', content: 'Opaque', timestamp: value }] }, { kind: 'notebook', notebookId: 'n' }, nativeSession.id, true);
+    expect(parsed.model_override).toBe(value);
+    expect(parsed.message_count).toBe(value);
+    expect(parsed.messages?.[0]?.timestamp).toBe(value);
+});
+it('rejects malformed native identities, foreign source parents and unsupported event structures', () => {
+    expect(() => session({ ...sourceSession, source_id: 'source:other' }, { kind: 'source', sourceId: 'source:alpha:full' }, sourceSession.id)).toThrow();
+    expect(ownsSession({ kind: 'notebook', notebookId: 'n' }, session({ ...nativeSession, notebook_id: null }, { kind: 'notebook', notebookId: 'n' }))).toBe(false);
+    for (const value of [null, {}, [{ id: null, type: 'ai', content: 'x' }], [{ id: 'a/b', type: 'ai', content: 'x' }], [{ id: 'one', type: 'ai', content: 42 }]])
+        expect(() => messages(value)).toThrow();
+    expect(() => indicators({ sources: null, notes: [], insights: [] })).toThrow();
+});
+it.each([new Response(null, { headers: { 'content-type': 'text/event-stream' } }), new Response('data: {}\n\n', { headers: { 'content-type': 'text/html' } }), stream({ type: 'future' }), stream({ type: 'ai_message', content: 5 }), stream({ type: 'ai_message', content: 'x', timestamp: 42 }, { type: 'complete' }), stream({ type: 'context_indicators', data: { sources: [], notes: null, insights: [] } })])('fails closed on malformed source producer response', async (response) => {
+    await expect(readSourceStream(response, new AbortController().signal, () => { })).rejects.toThrow();
+});
+it('does not read or accept later events after explicit complete and cancels the reader', async () => {
+    const cancel = vi.fn(), seen: unknown[] = [];
+    const response = new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('data: {"type":"complete"}\n\ndata: {"type":"ai_message","content":"late"}\n\n')); }, cancel }), { headers: { 'content-type': 'text/event-stream' } });
+    await readSourceStream(response, new AbortController().signal, e => seen.push(e));
+    expect(seen).toEqual([{ type: 'complete' }]);
+    expect(cancel).toHaveBeenCalledOnce();
+});
+
+it('delivers whole user and assistant messages and source indicators in order across fragmented UTF-8', async () => {
+    const events = [
+        { type: 'user_message', content: '电力系统' },
+        { type: 'context_indicators', data: { sources: ['lecture'], notes: ['summary'], insights: ['definition'] } },
+        { type: 'ai_message', content: '能源规划' },
+        { type: 'complete' },
+    ];
+    const bytes = new TextEncoder().encode(': keepalive\r\n\r\n' + events.map(event => 'data: ' + JSON.stringify(event) + '\r\n\r\n').join(''));
+    const body = new ReadableStream<Uint8Array>({ start(controller) {
+        for (let i = 0; i < bytes.length; i += 2) controller.enqueue(bytes.slice(i, i + 2));
+        controller.close();
+    } });
+    const received: unknown[] = [];
+    await readSourceStream(new Response(body, { headers: { 'content-type': 'text/event-stream; charset=utf-8' } }), new AbortController().signal, event => received.push(event));
+    expect(received).toEqual(events);
+    expect(body.locked).toBe(false);
+});
+
+it('does not mark an interrupted source answer as completed', async () => {
+    const response = stream({ type: 'ai_message', content: 'Partial answer' });
+    const received: unknown[] = [];
+    await expect(readSourceStream(response, new AbortController().signal, event => received.push(event))).rejects.toThrow('Incomplete source stream');
+    expect(received).toEqual([{ type: 'ai_message', content: 'Partial answer' }]);
+    expect(response.body?.locked).toBe(false);
+});
+
+it('reports a source service error and releases the stream', async () => {
+    const response = stream({ type: 'error', message: 'Service unavailable' });
+    const accept = vi.fn();
+    await expect(readSourceStream(response, new AbortController().signal, accept)).rejects.toThrow('Source stream failed');
+    expect(accept).not.toHaveBeenCalled();
+    expect(response.body?.locked).toBe(false);
+});
+
+it('preserves ordinary conversation metadata and history in a notebook detail', () => {
+    const parent = { kind: 'notebook' as const, notebookId: 'notebook:study' };
+    const input = { ...nativeSession, notebook_id: parent.notebookId, model_override: 'model:study', message_count: 2,
+        messages: [{ id: 'msg_1', type: 'human', content: 'Question', timestamp: '2026-12-05T00:00:00Z' },
+            { id: 'msg_2', type: 'ai', content: 'Answer', timestamp: null }],
+        context_indicators: { sources: ['lecture'], notes: ['summary'], insights: ['definition'] } };
+    const detail = session(input, parent, input.id, true);
+    expect(detail).toMatchObject({ notebook_id: parent.notebookId, model_override: 'model:study', message_count: 2,
+        messages: input.messages, context_indicators: input.context_indicators });
+    expect(ownsSession(parent, detail)).toBe(true);
+    expect(session(input, parent).messages).toBeUndefined();
+});
+it('distinguishes source and notebook keys and represents empty context without sharing mutable selections', () => {
+    const notebook = { kind: 'notebook' as const, notebookId: 'study' };
+    const source = { kind: 'source' as const, sourceId: 'study' };
+    expect(parentId(notebook)).toBe('study');
+    expect(parentId(source)).toBe('study');
+    expect(parentKey(notebook)).not.toBe(parentKey(source));
+    const context = emptyContext();
+    context.sources.lecture = 'full content';
+    expect(emptyContext()).toEqual({ sources: {}, notes: {} });
+});
+it('keeps empty source session history and a null indicator receipt explicit', () => {
+    const parent = { kind: 'source' as const, sourceId: sourceSession.source_id };
+    const detail = session({ ...sourceSession, messages: [], message_count: 0, context_indicators: null }, parent, sourceSession.id, true);
+    expect(detail).toMatchObject({ messages: [], message_count: 0, context_indicators: null });
+    expect(ownsSession(parent, detail)).toBe(true);
+});
