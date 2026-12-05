@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { readSourceStream } from './source-chat-stream';
-import { session, messages, indicators, ownsSession } from '../../data/native-chat';
+import { session, messages, indicators, ownsSession, parentId, parentKey, emptyContext } from '../../data/native-chat';
 import { nativeSession, sourceSession, stream } from '../../test/classic-fixtures';
 it.each([undefined, null])('preserves omitted/null native metadata %s without inventing timestamps or model defaults', value => {
     const parsed = session({ ...nativeSession, model_override: value, message_count: value, messages: [{ id: 'msg_0', type: 'unknown', content: 'Opaque', timestamp: value }] }, { kind: 'notebook', notebookId: 'n' }, nativeSession.id, true);
@@ -58,4 +58,33 @@ it('reports a source service error and releases the stream', async () => {
     await expect(readSourceStream(response, new AbortController().signal, accept)).rejects.toThrow('Source stream failed');
     expect(accept).not.toHaveBeenCalled();
     expect(response.body?.locked).toBe(false);
+});
+
+it('preserves ordinary conversation metadata and history in a notebook detail', () => {
+    const parent = { kind: 'notebook' as const, notebookId: 'notebook:study' };
+    const input = { ...nativeSession, notebook_id: parent.notebookId, model_override: 'model:study', message_count: 2,
+        messages: [{ id: 'msg_1', type: 'human', content: 'Question', timestamp: '2026-12-05T00:00:00Z' },
+            { id: 'msg_2', type: 'ai', content: 'Answer', timestamp: null }],
+        context_indicators: { sources: ['lecture'], notes: ['summary'], insights: ['definition'] } };
+    const detail = session(input, parent, input.id, true);
+    expect(detail).toMatchObject({ notebook_id: parent.notebookId, model_override: 'model:study', message_count: 2,
+        messages: input.messages, context_indicators: input.context_indicators });
+    expect(ownsSession(parent, detail)).toBe(true);
+    expect(session(input, parent).messages).toBeUndefined();
+});
+it('distinguishes source and notebook keys and represents empty context without sharing mutable selections', () => {
+    const notebook = { kind: 'notebook' as const, notebookId: 'study' };
+    const source = { kind: 'source' as const, sourceId: 'study' };
+    expect(parentId(notebook)).toBe('study');
+    expect(parentId(source)).toBe('study');
+    expect(parentKey(notebook)).not.toBe(parentKey(source));
+    const context = emptyContext();
+    context.sources.lecture = 'full content';
+    expect(emptyContext()).toEqual({ sources: {}, notes: {} });
+});
+it('keeps empty source session history and a null indicator receipt explicit', () => {
+    const parent = { kind: 'source' as const, sourceId: sourceSession.source_id };
+    const detail = session({ ...sourceSession, messages: [], message_count: 0, context_indicators: null }, parent, sourceSession.id, true);
+    expect(detail).toMatchObject({ messages: [], message_count: 0, context_indicators: null });
+    expect(ownsSession(parent, detail)).toBe(true);
 });
