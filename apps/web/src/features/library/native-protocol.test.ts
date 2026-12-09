@@ -88,3 +88,23 @@ it('keeps empty source session history and a null indicator receipt explicit', (
     expect(detail).toMatchObject({ messages: [], message_count: 0, context_indicators: null });
     expect(ownsSession(parent, detail)).toBe(true);
 });
+
+it('cancels an ongoing source observation when the reader switches conversations', async () => {
+    const controller = new AbortController();
+    const cancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({ cancel });
+    const seen = vi.fn();
+    const promise = readSourceStream(new Response(body, { headers: { 'content-type': 'text/event-stream' } }), controller.signal, seen);
+    controller.abort();
+    await expect(promise).rejects.toThrow('Observation stopped');
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(body.locked).toBe(false);
+    expect(seen).not.toHaveBeenCalled();
+});
+it('accepts a normal multiline event and preserves message order', async () => {
+    const response = new Response('data: {"type":"ai_message",\ndata: "content":"Study summary","timestamp":"2026-12-09"}\n\ndata: {"type":"complete"}\n\n', { headers: { 'content-type': 'text/event-stream' } });
+    const received: unknown[] = [];
+    await readSourceStream(response, new AbortController().signal, event => received.push(event));
+    expect(received).toEqual([{ type: 'ai_message', content: 'Study summary' }, { type: 'complete' }]);
+    expect(response.body?.locked).toBe(false);
+});
