@@ -7201,7 +7201,7 @@
         "apps/web/src/features/sources/source-operations.ts"
       ],
       "reason": "Direct source store unsent operation settlement and re-admission with an in-memory File and fixed session identities.",
-      "sha256": "30caaaf89048100e9639f1b71e6bec2c45b370558d586611054f646a01d9db80"
+      "sha256": "a73818b44e464a24bdeb25740ca8fdce1ab73d718f4155c795d7122921ee8b84"
     },
     {
       "path": "apps/web/src/features/studio/note-deletion.unit.test.ts",
