@@ -328,3 +328,26 @@ it('keeps source sort and pagination parameters and an empty processing receipt'
     expect(new URLSearchParams(sent[0]!.path.split('?')[1])).toEqual(new URLSearchParams({ notebook_id: 'notebook:one', offset: '4', limit: '2', sort_by: 'created', sort_order: 'desc' }));
     expect(await api.sources.status(sourceDetail.id, c)).toEqual({ status: null, command_id: null, submissionUnknown: false });
 });
+
+it.each([
+    [404, 'missing'],
+    [422, 'rejected'],
+    [408, 'unknown'],
+    [502, 'unknown'],
+] as const)('classifies a source status HTTP %i as %s instead of an empty receipt', async (status, kind) => {
+    const api = createLibraryApi({ send: async () => new Response('Request failed', { status }) });
+    await expect(api.sources.status(legacySource.id, sourceContext())).rejects.toMatchObject({ kind, status });
+});
+
+it('preserves the source and command identifiers when retry submission is uncertain', async () => {
+    const c = sourceContext(), sent: RequestSpec[] = [];
+    const api = createLibraryApi({ send: async request => {
+        sent.push(request);
+        return json({ detail: { code: 'COMMAND_SUBMISSION_UNKNOWN', resource_id: legacySource.id, command_id: 'command:pending' } }, 409);
+    } });
+    await expect(api.sources.retry(legacySource.id, c, 'retry-once')).rejects.toMatchObject({
+        kind: 'unknown', resourceId: legacySource.id, commandId: 'command:pending',
+    });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ method: 'POST', path: '/sources/source%3Aalpha%3Afull/retry', operationKey: 'retry-once' });
+});
