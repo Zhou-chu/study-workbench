@@ -6644,8 +6644,8 @@
       "targets": [
         "open_notebook/utils/runtime_capabilities.py"
       ],
-      "reason": "Direct package-absent early return with an importlib lookup double. No browser cache or filesystem discovery.",
-      "sha256": "907b2c0792098bd0ff47bfb1ce34450acb708bf67e01ae3d79b6fac3836c8823"
+      "reason": "Direct runtime capability probes use import, synthetic environment, and browser-cache lookup doubles; no filesystem discovery or remote service use.",
+      "sha256": "9c791303cd0cf3cb8f809a60fc915e1c966d0f228ab900cfbe3600e36c2da066"
     },
     {
       "path": "tests/test_crawl4ai_local_readiness_tool.py",
