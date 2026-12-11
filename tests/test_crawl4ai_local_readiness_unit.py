@@ -73,7 +73,7 @@ def test_docling_uses_the_extractor_report_before_its_package_spec(
     monkeypatch, available
 ):
     extraction = ModuleType("content_core.extraction")
-    extraction.DOCLING_AVAILABLE = available
+    extraction.__dict__["DOCLING_AVAILABLE"] = available
     monkeypatch.setitem(sys.modules, extraction.__name__, extraction)
     monkeypatch.setattr(cap.importlib.util, "find_spec", lambda name: object())
     assert cap.docling_available() is available

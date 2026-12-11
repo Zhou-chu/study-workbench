@@ -6645,7 +6645,7 @@
         "open_notebook/utils/runtime_capabilities.py"
       ],
       "reason": "Direct runtime capability probes use import, synthetic environment, and browser-cache lookup doubles; no filesystem discovery or remote service use.",
-      "sha256": "9c791303cd0cf3cb8f809a60fc915e1c966d0f228ab900cfbe3600e36c2da066"
+      "sha256": "7b3c5f5cbe156799418b920d7730ad748a57e41da6b36f08af0e90bd812c42d8"
     },
     {
       "path": "tests/test_crawl4ai_local_readiness_tool.py",
