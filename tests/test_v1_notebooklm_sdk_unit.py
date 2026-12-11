@@ -265,3 +265,51 @@ async def test_unconfirmed_remote_mutation_fails_safe_and_is_not_retried(sdk_bou
     assert bridge.connection_status().reason == "REMOTE_UNAVAILABLE"
     client.notebooks.create.assert_awaited_once_with("Draft")
     assert activity == ["open", "close"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("operation", ["upload", "audio"])
+async def test_incomplete_mutation_receipt_preserves_unknown_outcome(
+    sdk_boundary, operation
+):
+    bridge, _, client, activity = sdk_boundary
+    if operation == "upload":
+        submit = client.sources.add_file
+        submit.return_value = SimpleNamespace(id="s-1")
+        pending = bridge.upload_source(
+            UploadSourceRequest(
+                remote_notebook_id="n-1",
+                source_version_id="v-1",
+                file_path="unused.txt",
+                mime_type="text/plain",
+                title="Notes",
+            )
+        )
+    else:
+        submit = client.artifacts.generate_audio
+        submit.return_value = SimpleNamespace(task_id="a-1")
+        pending = bridge.generate_audio(
+            AudioRequest(remote_notebook_id="n-1", remote_source_ids=["s-1"])
+        )
+    with pytest.raises(BridgeError) as failure:
+        await pending
+    assert failure.value.code == "REMOTE_SCHEMA_CHANGED"
+    assert failure.value.submission_state == "unknown"
+    assert bridge.connection_status().state == "unavailable"
+    assert activity == ["open", "close"]
+    assert submit.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_create_receipt_without_identity_marks_remote_schema_unavailable(
+    sdk_boundary,
+):
+    bridge, _, client, activity = sdk_boundary
+    client.notebooks.create.return_value = SimpleNamespace(id="")
+    with pytest.raises(BridgeError) as failure:
+        await bridge.create_notebook(CreateNotebookRequest(title="Synthetic notes"))
+    assert failure.value.code == "REMOTE_SCHEMA_CHANGED"
+    assert failure.value.submission_state == "unknown"
+    assert bridge.connection_status().reason == "REMOTE_SCHEMA_CHANGED"
+    assert activity == ["open", "close"]
+    client.notebooks.create.assert_awaited_once()

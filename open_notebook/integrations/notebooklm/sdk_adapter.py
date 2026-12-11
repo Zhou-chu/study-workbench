@@ -217,6 +217,14 @@ class SDKNotebookLMBridge:
         except Exception as exc:
             raise self._record_failure(exc, mutation=mutation) from None
 
+    async def _submit(self, operation, decode) -> SubmissionResult:
+        # The upstream call can have committed. An unreadable receipt must use
+        # mutation classification, never trigger an automatic write retry.
+        async def submit_and_decode(client):
+            return decode(await operation(client))
+
+        return await self._call(submit_and_decode, mutation=True)
+
     async def list_notebooks(self, cursor: str | None = None) -> NotebookPage:
         rows = await self._call(lambda c: c.notebooks.list())
         if not isinstance(rows, list):
@@ -271,13 +279,13 @@ class SDKNotebookLMBridge:
         )
 
     async def create_notebook(self, request: CreateNotebookRequest) -> SubmissionResult:
-        row = await self._call(
-            lambda c: c.notebooks.create(request.title), mutation=True
+        return await self._submit(
+            lambda c: c.notebooks.create(request.title),
+            lambda row: confirmed_result(row, "id", "ready"),
         )
-        return confirmed_result(row, "id", "ready")
 
     async def upload_source(self, request: UploadSourceRequest) -> SubmissionResult:
-        row = await self._call(
+        return await self._submit(
             lambda c: c.sources.add_file(
                 request.remote_notebook_id,
                 request.file_path,
@@ -285,9 +293,10 @@ class SDKNotebookLMBridge:
                 title=request.title,
                 wait=False,
             ),
-            mutation=True,
+            lambda row: confirmed_result(
+                row, "id", "ready" if row.is_ready else "processing"
+            ),
         )
-        return confirmed_result(row, "id", "ready" if row.is_ready else "processing")
 
     async def fetch_source_text(self, request: FetchTextRequest) -> RemoteTextResult:
         row = await self._call(
@@ -315,15 +324,14 @@ class SDKNotebookLMBridge:
     async def generate_audio(self, request: AudioRequest) -> SubmissionResult:
         if not request.remote_source_ids:
             raise BridgeError("EMPTY_SCOPE", "Explicitly select at least one source.")
-        row = await self._call(
+        return await self._submit(
             lambda c: c.artifacts.generate_audio(
                 request.remote_notebook_id,
                 source_ids=request.remote_source_ids,
                 language=request.language,
             ),
-            mutation=True,
+            lambda row: confirmed_result(row, "task_id", artifact_state(row.status)),
         )
-        return confirmed_result(row, "task_id", artifact_state(row.status))
 
     async def list_artifacts(self, remote_notebook_id: str) -> list[RemoteArtifact]:
         rows = await self._call(lambda c: c.artifacts.list(remote_notebook_id))
