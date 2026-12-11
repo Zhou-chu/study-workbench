@@ -70,3 +70,27 @@ it('reports a normal non-stream response without creating an answer', async () =
     await expect(readAskStream(new Response('Service unavailable', { headers: { 'content-type': 'text/plain' } }), new AbortController().signal, accept, 0)).rejects.toThrow('Invalid Ask stream');
     expect(accept).not.toHaveBeenCalled();
 });
+
+it('restarts the Ask idle timer on progress, then releases the reader if the stream stalls', async () => {
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const cancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({ start(value) { controller = value; }, cancel });
+    const accept = vi.fn();
+    vi.useFakeTimers();
+    try {
+        const signal = new AbortController().signal;
+        const response = new Response(body, { headers: { 'content-type': 'text/event-stream' } });
+        const result = readAskStream(response, signal, accept, 100).catch(error => error);
+        await vi.advanceTimersByTimeAsync(60);
+        controller.enqueue(new TextEncoder().encode('data: {"type":"answer","content":"Partial answer"}\n\n'));
+        await vi.advanceTimersByTimeAsync(50);
+        expect(accept).toHaveBeenCalledExactlyOnceWith({ type: 'answer', content: 'Partial answer' });
+        expect(cancel).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(50);
+        expect(await result).toEqual(new Error('Observation stopped'));
+        expect(cancel).toHaveBeenCalledOnce();
+        expect(body.locked).toBe(false);
+    } finally {
+        vi.useRealTimers();
+    }
+});
