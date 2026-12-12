@@ -40,7 +40,7 @@ jobs:
       run: |-
         uv sync --locked --dev --python 3.12
         npm ci
-        npm ci --prefix frontend
+        npm ci --prefix frontend --install-links
       id: dependencies
     - name: TypeScript dependency architecture
       run: npm run architecture:ts
@@ -84,7 +84,7 @@ jobs:
       run: |-
         uv sync --locked --dev --python 3.12
         npm ci
-        npm ci --prefix frontend
+        npm ci --prefix frontend --install-links
       id: dependencies
     - name: Prepare authenticated Git and tokenizer (no system install)
       run: .venv/bin/python scripts/ci/prepare_tools.py --node "$(node -p process.execPath)"
@@ -126,7 +126,7 @@ jobs:
       run: |-
         uv sync --locked --dev --python 3.12
         npm ci
-        npm ci --prefix frontend
+        npm ci --prefix frontend --install-links
       id: dependencies
     - name: Prepare authenticated Git and tokenizer (no system install)
       run: .venv/bin/python scripts/ci/prepare_tools.py --node "$(node -p process.execPath)"
@@ -173,7 +173,7 @@ jobs:
         test "$(git rev-parse HEAD)" = "$PR_SHA"
         uv sync --locked --dev --python 3.12
         npm ci
-        npm ci --prefix frontend
+        npm ci --prefix frontend --install-links
     - name: Prepare authenticated Git and tokenizer (no system install)
       run: .venv/bin/python scripts/ci/prepare_tools.py --node "$(node -p process.execPath)"
     - name: Collect mixed JavaScript coverage

@@ -19,6 +19,7 @@
     "lint": "eslint src/"
   },
   "dependencies": {
+    "@study/turn-core": "0.1.0",
     "@study/contracts": "0.1.0"
   }
 }

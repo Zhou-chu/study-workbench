@@ -9,6 +9,7 @@ WORKDIR /app/frontend
 
 # Copy dependency files first to leverage cache
 COPY frontend/package.json frontend/package-lock.json ./
+COPY packages/turn-core/ /app/packages/turn-core/
 ARG NPM_REGISTRY=https://registry.npmjs.org/
 RUN npm config set registry ${NPM_REGISTRY} \
  && npm config set fetch-retries 5 \
@@ -16,7 +17,7 @@ RUN npm config set registry ${NPM_REGISTRY} \
  && npm config set fetch-retry-maxtimeout 120000
 # Retry npm ci to survive transient registry ECONNRESETs, which are common on
 # the QEMU-emulated arm64 leg of the multi-arch build.
-RUN i=0; until npm ci; do \
+RUN i=0; until npm ci --install-links; do \
       i=$((i+1)); \
       if [ "$i" -ge 5 ]; then echo "npm ci failed after $i attempts"; exit 1; fi; \
       echo "npm ci failed (attempt $i); retrying in 15s"; sleep 15; \

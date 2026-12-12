@@ -127,6 +127,20 @@ export async function sourceInventory(source) {
   const contract = path.resolve(source, '../contracts/v1/openapi.json')
   await noSymlinkPath(contract)
   files['../contracts/v1/openapi.json'] = await fileRecord(contract)
+  // The independent frontend installs this one local package as physical files.
+  // Record the canonical source and reject stale installed or symlinked copies.
+  const packageJson = JSON.parse(await readPublicFile(path.join(source, 'package.json'), 64 * 1024))
+  if (packageJson.dependencies?.['@study/turn-core'] === 'file:../packages/turn-core') {
+    for (const name of ['package.json', 'src/index.mjs', 'src/index.d.mts']) {
+      const local = path.join(source, '../packages/turn-core', name)
+      const installed = path.join(source, 'node_modules/@study/turn-core', name)
+      await noSymlinkPath(local)
+      await noSymlinkPath(installed)
+      const file = await fileRecord(local)
+      if (file.sha256 !== (await fileRecord(installed)).sha256) throw new Error('installed turn-core differs from build input; run npm ci --install-links')
+      files['../packages/turn-core/' + name] = file
+    }
+  }
   return { files, sha256: digest(files) }
 }
 

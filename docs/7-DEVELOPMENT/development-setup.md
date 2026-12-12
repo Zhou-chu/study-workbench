@@ -47,7 +47,7 @@ cd open-notebook
 git remote add upstream https://github.com/lfnovo/open-notebook.git
 
 uv sync                          # Python deps, including the dev group (pytest, ruff, mypy)
-cd frontend && npm install && cd ..
+cd frontend && npm ci --install-links && cd ..
 ```
 
 ## 2. Create `.env`

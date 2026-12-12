@@ -28,7 +28,7 @@ This guide runs [Open Notebook](https://github.com/lfnovo/open-notebook) on Wind
    git clone https://github.com/lfnovo/open-notebook.git
    cd open-notebook
    uv sync
-   cd frontend && npm install && cd ..
+   cd frontend && npm ci --install-links && cd ..
    ```
 
 2. **Create `.env`:** generate an encryption key with
@@ -192,7 +192,7 @@ When a new version is released:
 cd open-notebook
 git pull
 uv sync
-cd frontend && npm install && cd ..
+cd frontend && npm ci --install-links && cd ..
 ```
 
 Then restart all services. Your `.env` and data are preserved.

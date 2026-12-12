@@ -187,3 +187,24 @@ test('legacy standalone tracing root stays local when repository workspaces exis
   const config = await loadConfig(PHASE_PRODUCTION_BUILD, source, { silent: true })
   assert.equal(config.outputFileTracingRoot, source)
 })
+
+
+test('physical turn-core build input is inventoried and stale installed copies are rejected', async t => {
+  const lib = await load()
+  const { source, temp } = await fixture(t)
+  await writeFile(path.join(source, 'package.json'), JSON.stringify({
+    dependencies: {'@study/turn-core':'file:../packages/turn-core'}
+  }))
+  const canonical = path.join(temp, 'packages/turn-core')
+  const installed = path.join(source, 'node_modules/@study/turn-core')
+  for (const root of [canonical, installed]) {
+    await mkdir(path.join(root, 'src'), { recursive: true })
+    for (const [name, body] of [['package.json', '{}'], ['src/index.mjs', 'export const value = 1'], ['src/index.d.mts', 'export const value: number']]) {
+      await writeFile(path.join(root, name), body)
+    }
+  }
+  const inventory = await lib.sourceInventory(source)
+  assert.ok(inventory.files['../packages/turn-core/src/index.mjs'])
+  await writeFile(path.join(installed, 'src/index.mjs'), 'export const value = 2')
+  await assert.rejects(() => lib.sourceInventory(source), /installed turn-core differs/)
+})

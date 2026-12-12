@@ -150,6 +150,7 @@ def source_inventory(kind):
     if kind == "web":
         paths += [
             "packages/domain",
+            "packages/turn-core",
             "packages/web-transport",
             "frontend/src/lib/locales",
         ]

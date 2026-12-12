@@ -4,7 +4,7 @@
       "name": "shared-no-app-or-platform",
       "severity": "error",
       "from": {
-        "path": "^packages/(contracts|domain|web-transport)/src/"
+        "path": "^packages/(contracts|domain|web-transport|turn-core)/src/"
       },
       "to": {
         "path": "^(?:apps/|frontend/|node:|@study/bff(?:$|/))|(?:^|node_modules/)(?:react|react-dom|next)(?:$|/)"
@@ -14,7 +14,7 @@
       "name": "shared-no-node-builtins",
       "severity": "error",
       "from": {
-        "path": "^packages/(contracts|domain|web-transport)/src/"
+        "path": "^packages/(contracts|domain|web-transport|turn-core)/src/"
       },
       "to": {
         "dependencyTypes": [

@@ -211,7 +211,7 @@
         "scripts/v1/spa-artifact-common.mjs"
       ],
       "reason": "Creates and verifies real temporary package/gateway inventories and retained release bytes, including symlinks and collision fixtures.",
-      "sha256": "27bee935f78533ceee3ceb982af3d1682e3c3a10d7c79d612116299d6ff2d91f"
+      "sha256": "cbcf09d6631e773df006c6cb630222a7aec1f6ce4dad21a4a1d92951b2bb9bb9"
     },
     {
       "path": "apps/web/scripts/canonical-order.test.mjs",
@@ -1403,7 +1403,7 @@
         "frontend/next.config.ts"
       ],
       "reason": "Actual artifact assembly, source and artifact filesystem operations, configuration loading and OS resources, never individual pure units.",
-      "sha256": "e534937b69f5ea92e5bcaaf79ddb8c0d26f6d2ab9077a71340c6d1e800eacd51"
+      "sha256": "c3cbc75281e669933e458f9ff3dacdd13256ac8377540c02f13c50eab270d4f5"
     },
     {
       "path": "frontend/src/app/(dashboard)/advanced/components/RebuildEmbeddings.review-validation.test.tsx",

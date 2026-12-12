@@ -22,7 +22,7 @@ export function inventory(root,partition,directory) {
  if(partition==='quality-configs')return qualityConfigFiles(root);
  if(partition==='quality-tooling')return qualityToolingFiles(root);
  if(partition==='deployment-config')return ['examples/easypanel/index.ts','frontend/next.config.ts'].map(file=>resolve(root,file)).sort(compareCoverageKeys);
- const roots=partition==='node-tools'?['apps/bff/scripts','apps/web/scripts','scripts/v1']:partition==='legacy-node-tools'?['frontend/scripts']: [directory+'/src'];
+ const roots=partition==='node-tools'?['apps/bff/scripts','apps/web/scripts','scripts/v1']:partition==='legacy-node-tools'?['frontend/scripts']: [directory+'/src',...(partition==='domain'?['packages/turn-core/src']:[])];
  const files=[];
  function walk(path){for(const item of readdirSync(path,{withFileTypes:true})){const file=resolve(path,item.name);if(item.isDirectory())walk(file);else if(/\.(?:[cm]?js|jsx|tsx?)$/.test(file)&&!/(?:\.test\.|\.spec\.|\.d\.ts$)/.test(file)&&!((partition==='web'||partition==='legacy-web')&&relative(resolve(root,directory),file).replaceAll('\\','/').startsWith('src/test/')))files.push(file);}}
  for(const path of roots)if(existsSync(resolve(root,path)))walk(resolve(root,path));

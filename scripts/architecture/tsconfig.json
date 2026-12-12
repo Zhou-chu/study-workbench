@@ -6,6 +6,7 @@
       "@/*": ["frontend/src/*"],
       "@study/contracts": ["packages/contracts/src/index.ts"],
       "@study/domain": ["packages/domain/src/index.ts"],
+      "@study/turn-core": ["packages/turn-core/src/index.mjs"],
       "@study/web-transport": ["packages/web-transport/src/index.ts"],
       "@study/bff": ["apps/bff/src/server.ts"]
     }

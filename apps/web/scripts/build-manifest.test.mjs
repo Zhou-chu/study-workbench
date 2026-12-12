@@ -21,12 +21,14 @@ test('canonical payload inventory rejects missing, extra, private, symlink and s
  } finally {await rm(root,{recursive:true,force:true});}
 });
 
-test('SPA authored digest binds canonical locale bytes without broadening BFF inputs',async t=>{
+test('SPA authored digest binds canonical locale and turn-core bytes without broadening BFF inputs',async t=>{
  const root=await mkdtemp(path.join(tmpdir(),'c1-locale-source-'));
  t.after(()=>rm(root,{recursive:true,force:true}));
  const source='frontend/src/lib/locales/en-US/index.ts',wrapper='apps/web/src/i18n/locales/index.ts';
  const unrelated='frontend/src/app/unrelated.ts';
- const files=[source,wrapper,unrelated,'apps/bff/src/cli.ts'];
+ const core='packages/turn-core/src/index.mjs';
+ const coreTypes='packages/turn-core/src/index.d.mts';
+ const files=[source,wrapper,unrelated,core,coreTypes,'apps/bff/src/cli.ts'];
  for(const name of files){
   const target=path.join(root,name);
   await mkdir(path.dirname(target),{recursive:true});
@@ -46,10 +48,13 @@ test('SPA authored digest binds canonical locale bytes without broadening BFF in
  `);
  const fixture=await import(pathToFileURL(commonPath).href);
  const web=await fixture.authoredInventory('web'),bff=await fixture.authoredInventory('bff');
- assert.deepEqual(web.map(row=>row.path),[wrapper,source]);
+ assert.deepEqual(web.map(row=>row.path),[wrapper,source,coreTypes,core]);
  assert.deepEqual(bff.map(row=>row.path),['apps/bff/src/cli.ts']);
  await writeFile(path.join(root,source),'// changed canonical locale');
- assert.notEqual(fixture.digest(await fixture.authoredInventory('web')),fixture.digest(web));
+ const localized=await fixture.authoredInventory('web');
+ assert.notEqual(fixture.digest(localized),fixture.digest(web));
+ await writeFile(path.join(root,core),'// changed shared turn registry');
+ assert.notEqual(fixture.digest(await fixture.authoredInventory('web')),fixture.digest(localized));
  assert.deepEqual(await fixture.authoredInventory('bff'),bff);
 });
 

@@ -10,7 +10,7 @@ export function auditRepositoryScope(root) {
     const configs = new Set(['apps/web/vite.config.ts', 'eslint.config.mjs', 'frontend/eslint.config.mjs', 'frontend/postcss.config.mjs', 'frontend/vitest.config.ts']);
     const paths = trustedGit(['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { cwd: root }).split('\0').filter(path => /\.(?:[cm]?js|jsx|tsx?)$/.test(path));
     const records = [...new Set(paths)].sort(compareCoverageKeys).map(path => {
-        const kind = covered.has(path) ? 'measured-source' : /\.d\.ts$/.test(path) ? 'declarations' : /(?:\.test\.|\.spec\.|(?:^|\/)(?:test|tests)\/)/.test(path) ? 'test-infrastructure' : path.startsWith('apps/web/public/pdfjs/') ? 'third-party-pdfjs' : path.startsWith('scripts/coverage-') || path.endsWith('/coverage.config.ts') ? 'coverage-harness' : configs.has(path) ? 'configuration' : 'unmeasured';
+        const kind = covered.has(path) ? 'measured-source' : /\.d\.[cm]?ts$/.test(path) ? 'declarations' : /(?:\.test\.|\.spec\.|(?:^|\/)(?:test|tests)\/)/.test(path) ? 'test-infrastructure' : path.startsWith('apps/web/public/pdfjs/') ? 'third-party-pdfjs' : path.startsWith('scripts/coverage-') || path.endsWith('/coverage.config.ts') ? 'coverage-harness' : configs.has(path) ? 'configuration' : 'unmeasured';
         return { path, kind, ...(covered.has(path) ? { partition: covered.get(path) } : {}) };
     });
     return { records, unmeasured: records.filter(row => row.kind === 'unmeasured').map(row => row.path), configuration: records.filter(row => row.kind === 'configuration').map(row => row.path) };

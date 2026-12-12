@@ -12,7 +12,7 @@ The original upstream commit and license are recorded in `UPSTREAM.md`; `uv.lock
 
 ```sh
 UV_CACHE_DIR=/tmp/sw-uv-cache uv sync --frozen
-npm ci --prefix frontend --registry=https://registry.npmjs.org --cache=/tmp/sw-npm-official-cache
+npm ci --prefix frontend --install-links --registry=https://registry.npmjs.org --cache=/tmp/sw-npm-official-cache
 mkdir -p .runtime/bin
 curl --fail --location https://github.com/surrealdb/surrealdb/releases/download/v2.3.10/surreal-v2.3.10.linux-amd64.tgz -o /tmp/surreal-v2.3.10.tgz
 tar -xzf /tmp/surreal-v2.3.10.tgz -C .runtime/bin surreal
