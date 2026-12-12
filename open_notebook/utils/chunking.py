@@ -430,13 +430,13 @@ def _apply_secondary_chunking(chunks: List[str]) -> List[str]:
     Used when primary splitters (HTML/Markdown) produce oversized chunks.
     """
     result = []
-    secondary_splitter = _get_plain_splitter()
+    secondary_splitter: Optional[RecursiveCharacterTextSplitter] = None
 
     for chunk in chunks:
         if token_count(chunk) > CHUNK_SIZE:
-            # Split oversized chunk
-            sub_chunks = secondary_splitter.split_text(chunk)
-            result.extend(sub_chunks)
+            if secondary_splitter is None:
+                secondary_splitter = _get_plain_splitter()
+            result.extend(secondary_splitter.split_text(chunk))
         else:
             result.append(chunk)
 
@@ -473,31 +473,20 @@ def chunk_text(
 
     logger.debug(f"Chunking text with content type: {content_type.value}")
 
-    # Select appropriate splitter
-    chunks: List[str]
-    if content_type == ContentType.HTML:
-        html_splitter = _get_html_splitter()
-        # HTML splitter returns Document objects
-        docs = html_splitter.split_text(text)
-        chunks = [
-            doc.page_content if hasattr(doc, "page_content") else str(doc)
-            for doc in docs
-        ]
-    elif content_type == ContentType.MARKDOWN:
-        md_splitter = _get_markdown_splitter()
-        # Markdown splitter returns Document objects
-        docs = md_splitter.split_text(text)
-        chunks = [
-            doc.page_content if hasattr(doc, "page_content") else str(doc)
-            for doc in docs
-        ]
-    else:
-        # Plain text - use recursive splitter directly
-        chunks = _get_plain_splitter().split_text(text)
-
-    # Apply secondary chunking if needed (for HTML/Markdown that may produce large chunks)
     if content_type in (ContentType.HTML, ContentType.MARKDOWN):
-        chunks = _apply_secondary_chunking(chunks)
+        splitter = (
+            _get_html_splitter()
+            if content_type == ContentType.HTML
+            else _get_markdown_splitter()
+        )
+        chunks = _apply_secondary_chunking(
+            [
+                doc.page_content if hasattr(doc, "page_content") else str(doc)
+                for doc in splitter.split_text(text)
+            ]
+        )
+    else:
+        chunks = _get_plain_splitter().split_text(text)
 
     # Filter out empty chunks
     chunks = [c.strip() for c in chunks if c and c.strip()]

@@ -3620,7 +3620,7 @@
         "open_notebook/utils/chunking.py"
       ],
       "reason": "Three preserved literal-input extension/heuristic/combined detection classes, 21 cases; no tokenizer calls, file access or splitter construction. Ordinary chunk limit recovery and internal dispatcher cases replace tokenizer and all splitter constructors; no file or resource reads.",
-      "sha256": "bfa806d67e477f179cbe37016fac00000e1be15b233f17620b64565686e3c805"
+      "sha256": "70c8462f35333ef80ff530a8616d289f165e10916be7baf8d46a82b46bcc05b4"
     },
     {
       "path": "tests/test_clear_description.py",

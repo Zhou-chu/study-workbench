@@ -326,3 +326,48 @@ def test_plain_import_drops_trivial_fragments_without_losing_all_content(
     f.plain.return_value.split_text.assert_called_once_with("Complete plain note")
     f.html.assert_not_called()
     f.markdown.assert_not_called()
+
+
+@pytest.mark.parametrize("kind", [ContentType.HTML, ContentType.MARKDOWN])
+def test_structured_import_does_not_build_secondary_splitter_at_or_below_budget(
+    fake_splitters, kind
+):
+    f = fake_splitters
+    primary = f.html if kind is ContentType.HTML else f.markdown
+    exact = "Exactly 12!!"
+    primary.return_value.split_text.return_value = [
+        SimpleNamespace(page_content="Chapter"),
+        SimpleNamespace(page_content=exact),
+    ]
+
+    assert chunking.chunk_text("Long structured lecture notes", kind) == [
+        "Chapter",
+        exact,
+    ]
+    f.plain.assert_not_called()
+
+
+def test_structured_import_reuses_the_secondary_splitter_without_reordering(
+    fake_splitters,
+):
+    f = fake_splitters
+    first, second = "First long section", "Second long section"
+    f.markdown.return_value.split_text.return_value = [
+        SimpleNamespace(page_content=first),
+        SimpleNamespace(page_content="Divider"),
+        SimpleNamespace(page_content=second),
+    ]
+    f.plain.return_value.split_text.side_effect = lambda value: value.split()
+
+    assert chunking.chunk_text(
+        "Long structured lecture notes", ContentType.MARKDOWN
+    ) == [
+        "First",
+        "long",
+        "section",
+        "Divider",
+        "Second",
+        "long",
+        "section",
+    ]
+    f.plain.assert_called_once()
