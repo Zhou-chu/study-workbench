@@ -18,7 +18,19 @@ export function selectionFromView(value: SelectionView | null | unknown): Select
 }
 export function includeImported(current: SelectionIntent, ids: readonly string[]): SelectionIntent { const next = [...new Set([...current.source_version_ids, ...ids])]; if (next.length > 20 || ids.some(id => !id))
     throw new Error('Selection limit'); return { ...current, source_version_ids: next, remote_source_ids: [...current.remote_source_ids] }; }
-export function sameSelection(a: SelectionIntent, b: SelectionIntent): boolean { return JSON.stringify(a) === JSON.stringify(b); }
+const sameOrderedIds = (left: readonly string[], right: readonly string[]) =>
+    left.length === right.length && left.every((id, index) => id === right[index]);
+
+/** JSON object field order is not evidence; ID order and omitted/null reading still are. */
+export function sameSelection(a: SelectionIntent, b: SelectionIntent): boolean {
+    if (a.engine !== b.engine || a.selection_origin !== b.selection_origin ||
+        !sameOrderedIds(a.source_version_ids, b.source_version_ids) ||
+        !sameOrderedIds(a.remote_source_ids, b.remote_source_ids)) return false;
+    const left = a.reading, right = b.reading;
+    if (left == null || right == null) return left === right;
+    return left.source_version_id === right.source_version_id &&
+        left.page_index === right.page_index && left.evidence_id === right.evidence_id;
+}
 
 function versionInstant(value: unknown): number {
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/.test(value))

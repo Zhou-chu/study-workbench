@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Confirm a saved source selection after refresh even when the response orders its JSON fields differently. Changes to the selected sources or reading position still require a matching confirmation.
+
 - Let users search immediately after editing a query or updating workspace scope, without waiting for obsolete results or errors.
 
 - Keep valid answer text when a model returns a structured response containing a non-text fragment.

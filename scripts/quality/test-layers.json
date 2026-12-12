@@ -7357,7 +7357,7 @@
         "apps/web/src/features/sources/source-selection.ts"
       ],
       "reason": "Direct selection projection, explicit include and input limits using a synthetic selection object.",
-      "sha256": "3b1664978b5b534ee053ec4197a916548d81d6201dd54a79687981847774c4d0"
+      "sha256": "e7f03e9c089a65c58d10e70a3dcd3a22348c6efbd33a445e791ef5c000486b5e"
     },
     {
       "path": "apps/web/src/features/reader/reader.unit.test.ts",
@@ -7679,7 +7679,7 @@
         "apps/web/src/app/drafts.ts"
       ],
       "reason": "Direct source operation capture, deduplication or settlement with fixed context, synthetic receipts and in-memory Files; registry is a store factory.",
-      "sha256": "767da07dac5614303e93365da78a132178d2d00e0d7d424376696b3927634880"
+      "sha256": "07669d2c27eadbb51269454f79e0cbfbd53f9f5f3be3db3535e7c1414ef59ff7"
     },
     {
       "path": "apps/web/src/features/studio/notes.unit.test.ts",
