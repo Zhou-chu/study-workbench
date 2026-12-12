@@ -164,3 +164,23 @@ it('uploads a selected batch one at a time without replaying the first receipt',
     await waitFor(() => expect(requests.filter(r => r.method === 'POST')).toHaveLength(2));
     expect(count).toBe(2);
 });
+
+it('clears the native picker after copying files so the same corrected selection can be picked again', async () => {
+    const digest = crypto.subtle.digest.bind(crypto.subtle);
+    vi.spyOn(crypto.subtle, 'digest')
+        .mockRejectedValueOnce(new Error('temporary local read failure'))
+        .mockImplementation(digest);
+    sourceServer(() => json(receipt));
+    await renderSourceFeature(panel);
+    const picker = screen.getByLabelText<HTMLInputElement>('Choose files');
+    const clear = vi.spyOn(picker, 'value', 'set');
+    const file = new File(['notes'], 'notes.txt');
+    choose(file);
+    expect(await dialog().findByRole('alert')).toBeVisible();
+    expect(clear).toHaveBeenCalledWith('');
+    expect(upload()).toBeDisabled();
+    choose(file);
+    await waitFor(() => expect(upload()).toBeEnabled());
+    expect(dialog().getByText('notes.txt')).toBeVisible();
+    expect(dialog().queryByRole('alert')).not.toBeInTheDocument();
+});

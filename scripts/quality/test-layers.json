@@ -1153,7 +1153,7 @@
         "apps/web/src/features/sources/source-operations.ts"
       ],
       "reason": "Picker hashing settles into actual document-owned store and upload admission across remount/privacy retirement; held crypto promise is fake timing, not a fake store.",
-      "sha256": "a1184295e47d7588bfda83be401347871990f46f82b27ff09c7ce98d6587c9c0"
+      "sha256": "bbe170844219fd946240899ce3caf6b27c466af28912bc2c8f92ce2db86e9de8"
     },
     {
       "path": "apps/web/src/features/sources/retention.test.tsx",

@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Allow users to select the same source file again after a temporary local read error without closing the upload dialog.
+
 - Treat incomplete NotebookLM submission receipts as unconfirmed rather than reporting success or silently submitting a second time.
 
 - Keep the Notebook workspace connected when navigation cancels a previous page’s background request. An uncanceled connection failure still closes readiness.
