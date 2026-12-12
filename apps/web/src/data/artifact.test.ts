@@ -25,3 +25,21 @@ it('fails closed without embedded identity and never reads a latest manifest',as
  await expect(artifact.createArtifactIdentity(null)()).rejects.toThrow();
  expect(fetch).not.toHaveBeenCalled();
 });
+
+it('accepts the same manifest fields in any order and rejects incomplete metadata',()=>{
+ const entries=Object.entries(local).reverse();
+ expect(artifact.isArtifactManifest(Object.fromEntries(entries))).toBe(true);
+ for(const key of Object.keys(local)){
+  expect(artifact.isArtifactManifest(Object.fromEntries(entries.filter(([name])=>name!==key)))).toBe(false);
+ }
+ for(const supported_contracts of [[],['workspace-view-v2'],['workspace-view-v1','workspace-view-v1']]){
+  expect(artifact.isArtifactManifest({...local,supported_contracts})).toBe(false);
+ }
+});
+it('distinguishes an unreadable release response from mismatched metadata',async()=>{
+ const offline=vi.fn().mockRejectedValue(new Error('synthetic offline'));
+ vi.stubGlobal('fetch',offline);
+ await expect(artifact.createArtifactIdentity(identity)()).rejects.toMatchObject({kind:'unavailable'});
+ vi.stubGlobal('fetch',vi.fn(async()=>new Response('{',{headers:{'Content-Type':'application/json'}})));
+ await expect(artifact.createArtifactIdentity(identity)()).rejects.toMatchObject({kind:'unavailable'});
+});

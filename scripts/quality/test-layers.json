@@ -315,7 +315,7 @@
         "packages/web-transport/src/index.ts"
       ],
       "reason": "One artifact identity loader unit with fetch replaced; transport response classification is internal pure interpretation of fake responses. No actual request, release-filesystem access or independent transport coordinator is exercised.",
-      "sha256": "874110c6f8026a5d4aecfd0541c99fae51e250da80098f7071a557117c54898c"
+      "sha256": "ae267dbf6938bf0a44d7bc40d325143a17ab205012b2a36ebaefbf90e26861a7"
     },
     {
       "path": "apps/web/src/data/evidence-api.test.ts",

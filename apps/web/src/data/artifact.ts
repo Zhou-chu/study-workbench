@@ -7,10 +7,14 @@ export type ArtifactIdentity=Readonly<Omit<SpaArtifactManifest,'schema_version'|
 declare const __SPA_ARTIFACT__: ArtifactIdentity|null;
 export class ArtifactMismatchError extends Error {constructor(){super('Application artifact does not match its own release');}}
 const hash=(v:unknown,n:number)=>typeof v==='string'&&new RegExp('^[a-f0-9]{'+n+'}$').test(v);
+const manifestKeys: ReadonlySet<string> = new Set([
+ 'asset_digest','authored_digest','contract_digest','schema_version','source_commit','supported_contracts','ui_transport_protocol',
+]);
 export function isArtifactManifest(value:unknown):value is SpaArtifactManifest{
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  const v=value as Record<string,unknown>;
- return Object.keys(v).sort().join(',')==='asset_digest,authored_digest,contract_digest,schema_version,source_commit,supported_contracts,ui_transport_protocol'&&v.schema_version==='spa-artifact-v1'&&hash(v.source_commit,40)&&['authored_digest','asset_digest','contract_digest'].every(k=>hash(v[k],64))&&v.ui_transport_protocol===1&&Array.isArray(v.supported_contracts)&&v.supported_contracts.length===1&&v.supported_contracts[0]==='workspace-view-v1';
+ const ownKeys=Object.keys(v);
+ return ownKeys.length===manifestKeys.size&&ownKeys.every(key=>manifestKeys.has(key))&&v.schema_version==='spa-artifact-v1'&&hash(v.source_commit,40)&&['authored_digest','asset_digest','contract_digest'].every(k=>hash(v[k],64))&&v.ui_transport_protocol===1&&Array.isArray(v.supported_contracts)&&v.supported_contracts.length===1&&v.supported_contracts[0]==='workspace-view-v1';
 }
 /** Capture embedded identity once per application. Never substitutes a mutable latest release. */
 export function createArtifactIdentity(embedded:ArtifactIdentity|null=typeof __SPA_ARTIFACT__==='undefined'?null:__SPA_ARTIFACT__):()=>Promise<SpaArtifactManifest>{
