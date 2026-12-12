@@ -214,3 +214,24 @@ class TestVersionUtilities:
 
         with pytest.raises(ValueError, match="Invalid GitHub repository URL"):
             get_version_from_github("https://github.com/")
+
+
+class TestStructuredAnswerText:
+    @pytest.mark.parametrize(
+        "non_text", [None, 12, {"label": "metadata"}, ["metadata"]]
+    )
+    def test_keeps_answer_when_provider_returns_a_non_string_text_part(self, non_text):
+        from open_notebook.utils.text_utils import extract_text_content
+
+        assert (
+            extract_text_content(
+                [
+                    {"type": "text", "text": "可用"},
+                    {"type": "annotation", "text": non_text},
+                    {"type": "tool_use", "name": "ignored"},
+                    "正文",
+                    {"type": "text", "text": "。"},
+                ]
+            )
+            == "可用正文。"
+        )

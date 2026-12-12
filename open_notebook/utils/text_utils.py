@@ -145,9 +145,8 @@ def extract_text_content(content) -> str:
     if isinstance(content, list):
         text_parts = []
         for part in content:
-            if isinstance(part, dict) and "text" in part:
-                text_parts.append(part["text"])
-            elif isinstance(part, str):
-                text_parts.append(part)
+            text = part.get("text") if isinstance(part, dict) else part
+            if isinstance(text, str):
+                text_parts.append(text)
         return "".join(text_parts)
     return str(content)

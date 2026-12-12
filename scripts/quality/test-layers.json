@@ -3035,10 +3035,11 @@
       "path": "packages/domain/src/turn-reconciliation.test.ts",
       "layer": "unit",
       "targets": [
-        "packages/domain/src/turn-reconciliation.ts"
+        "packages/domain/src/turn-reconciliation.ts",
+        "packages/turn-core/src/index.mjs"
       ],
-      "reason": "Reconcile a captured request and canonical response literals without registry admission, settlement, external I/O, or service calls.",
-      "sha256": "d94382a9b6af0fd0b1c723fe0d53d7176771bf0eda37f4f0f4660b948a5c8359"
+      "reason": "Reconcile a captured request and canonical response literals and verify shared JSON and normalization helpers without registry admission, settlement, external I/O, or service calls.",
+      "sha256": "79f4950552b754a78e0d77124d9188da96e73f6fdcb71b4861d64a90ce50870c"
     },
     {
       "path": "packages/web-transport/src/boundaries.test.ts",
@@ -5803,7 +5804,7 @@
         "open_notebook/utils/version_utils.py"
       ],
       "reason": "19 existing direct text/version predicates and injected tokenizer-failure cases moved unchanged; no real metadata lookup, network, database or token cache use.",
-      "sha256": "49ebb22d82371ad94b3e7b0320f60c159f97a1985d37ef3e707927cc0e90e261"
+      "sha256": "193f7c5dca8ab2fde0d9e516e8c0cfc6c75f0d91346d92ddb80ea0774f72953b"
     },
     {
       "path": "tests/test_ux_multipart_unit.py",

@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep valid answer text when a model returns a structured response containing a non-text fragment.
+
 - Keep a pending source selection and its linked notebook revision consistent from the first workspace update.
 
 - Allow users to select the same source file again after a temporary local read error without closing the upload dialog.
