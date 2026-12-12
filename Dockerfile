@@ -1,8 +1,7 @@
-# Single source of truth for both published image variants:
-#   - regular (multi-container, SurrealDB external): default build / --target runtime
-#   - single-container (app + SurrealDB):            --target single
-# Shared stages below guarantee that fixes (tiktoken pre-cache, env defaults,
-# npm retry logic, ...) apply to both variants at once.
+# Historical upstream all-in-one recipe, retained for compatibility only.
+# This is not an endorsed release or migration workflow for the private project.
+# The explicit four-service candidate is deploy/v1/compose.yaml; neither recipe
+# has current Docker build/runtime acceptance. See docs/v1/DOCKER_MIGRATION.md.
 
 # Stage 1: Frontend builder
 FROM node:22-slim AS frontend-builder
@@ -10,6 +9,7 @@ WORKDIR /app/frontend
 
 # Copy dependency files first to leverage cache
 COPY frontend/package.json frontend/package-lock.json ./
+COPY packages/turn-core/ /app/packages/turn-core/
 ARG NPM_REGISTRY=https://registry.npmjs.org/
 RUN npm config set registry ${NPM_REGISTRY} \
  && npm config set fetch-retries 5 \
@@ -17,7 +17,7 @@ RUN npm config set registry ${NPM_REGISTRY} \
  && npm config set fetch-retry-maxtimeout 120000
 # Retry npm ci to survive transient registry ECONNRESETs, which are common on
 # the QEMU-emulated arm64 leg of the multi-arch build.
-RUN i=0; until npm ci; do \
+RUN i=0; until npm ci --install-links; do \
       i=$((i+1)); \
       if [ "$i" -ge 5 ]; then echo "npm ci failed after $i attempts"; exit 1; fi; \
       echo "npm ci failed (attempt $i); retrying in 15s"; sleep 15; \
@@ -25,6 +25,8 @@ RUN i=0; until npm ci; do \
 
 # Copy the rest of the frontend source and build
 COPY frontend/ ./
+# Public contract is an explicit frontend typecheck/build input, not runtime data.
+COPY contracts/v1/openapi.json /app/contracts/v1/openapi.json
 RUN npm run build
 
 # Stage 2: Backend builder

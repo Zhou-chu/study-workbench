@@ -5,7 +5,7 @@ This page has been merged into **[Development Setup](development-setup.md)**, wh
 The short version:
 
 ```bash
-uv sync && (cd frontend && npm install)
+uv sync && (cd frontend && npm ci --install-links)
 cp .env.example .env   # then set SURREAL_URL=ws://localhost:8000/rpc and OPEN_NOTEBOOK_ENCRYPTION_KEY
 make start-all         # SurrealDB, API, worker, frontend
 ```

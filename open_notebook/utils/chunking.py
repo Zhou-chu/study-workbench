@@ -263,6 +263,34 @@ def _calculate_html_score(text: str) -> float:
     return min(score, 1.0)
 
 
+def _count_markdown_links(text: str) -> int:
+    """Count the legacy non-overlapping [.+?](.+?) matches in linear time.
+
+    Dot in the historical expression excludes only LF, not other Unicode line
+    separators. Each match consumes a nonempty label and destination. The first
+    eligible ]( delimiter can use the first eligible closing ), so if either is
+    absent no later opening [ on that line can succeed. Successful scans advance
+    beyond the entire match; failed scans abandon the line, never retry suffixes.
+    This deliberately preserves the old heuristic, not a full Markdown parser.
+    """
+    count = 0
+    for line in text.split("\n"):
+        position = 0
+        while True:
+            opening = line.find("[", position)
+            if opening < 0:
+                break
+            delimiter = line.find("](", opening + 2)
+            if delimiter < 0:
+                break
+            closing = line.find(")", delimiter + 3)
+            if closing < 0:
+                break
+            count += 1
+            position = closing + 1
+    return count
+
+
 def _calculate_markdown_score(text: str) -> float:
     """Calculate confidence score for Markdown content."""
     score = 0.0
@@ -278,7 +306,7 @@ def _calculate_markdown_score(text: str) -> float:
         indicators += 1
 
     # Links [text](url) - strong indicator
-    link_matches = len(re.findall(r"\[.+?\]\(.+?\)", text))
+    link_matches = _count_markdown_links(text)
     if link_matches >= 2:
         score += 0.25
         indicators += 1
@@ -402,13 +430,13 @@ def _apply_secondary_chunking(chunks: List[str]) -> List[str]:
     Used when primary splitters (HTML/Markdown) produce oversized chunks.
     """
     result = []
-    secondary_splitter = _get_plain_splitter()
+    secondary_splitter: Optional[RecursiveCharacterTextSplitter] = None
 
     for chunk in chunks:
         if token_count(chunk) > CHUNK_SIZE:
-            # Split oversized chunk
-            sub_chunks = secondary_splitter.split_text(chunk)
-            result.extend(sub_chunks)
+            if secondary_splitter is None:
+                secondary_splitter = _get_plain_splitter()
+            result.extend(secondary_splitter.split_text(chunk))
         else:
             result.append(chunk)
 
@@ -445,31 +473,20 @@ def chunk_text(
 
     logger.debug(f"Chunking text with content type: {content_type.value}")
 
-    # Select appropriate splitter
-    chunks: List[str]
-    if content_type == ContentType.HTML:
-        html_splitter = _get_html_splitter()
-        # HTML splitter returns Document objects
-        docs = html_splitter.split_text(text)
-        chunks = [
-            doc.page_content if hasattr(doc, "page_content") else str(doc)
-            for doc in docs
-        ]
-    elif content_type == ContentType.MARKDOWN:
-        md_splitter = _get_markdown_splitter()
-        # Markdown splitter returns Document objects
-        docs = md_splitter.split_text(text)
-        chunks = [
-            doc.page_content if hasattr(doc, "page_content") else str(doc)
-            for doc in docs
-        ]
-    else:
-        # Plain text - use recursive splitter directly
-        chunks = _get_plain_splitter().split_text(text)
-
-    # Apply secondary chunking if needed (for HTML/Markdown that may produce large chunks)
     if content_type in (ContentType.HTML, ContentType.MARKDOWN):
-        chunks = _apply_secondary_chunking(chunks)
+        splitter = (
+            _get_html_splitter()
+            if content_type == ContentType.HTML
+            else _get_markdown_splitter()
+        )
+        chunks = _apply_secondary_chunking(
+            [
+                doc.page_content if hasattr(doc, "page_content") else str(doc)
+                for doc in splitter.split_text(text)
+            ]
+        )
+    else:
+        chunks = _get_plain_splitter().split_text(text)
 
     # Filter out empty chunks
     chunks = [c.strip() for c in chunks if c and c.strip()]
