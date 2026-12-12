@@ -370,7 +370,7 @@
         "apps/web/src/data/settings-api.ts"
       ],
       "reason": "Schema/identity/hash direct checks; I3 indexJob uses fake send and internal receipt parser. sourceContext is fixed data, no session lifecycle evolves during calls. Independent full-file SPA review; SHA256 matched f10d0f4, eb2db51 and 0a446cb, rechecked after merge.",
-      "sha256": "ad2c14e8d30a54bcdfb716dba0defca1384ea8ed6c6f64d7a4030a99a64059c7"
+      "sha256": "2dd2512284144a37a1728b89c631b303ba0291cb284900c9a8041c9f0583fdbf"
     },
     {
       "path": "apps/web/src/data/source-api.test.ts",

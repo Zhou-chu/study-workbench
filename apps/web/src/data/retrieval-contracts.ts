@@ -131,10 +131,20 @@ export function parseReceipt(value: unknown, preview: Preview, original?: IndexR
         job_ids: Object.freeze(job_ids), jobs: Object.freeze(jobs), state: lifecycle, retry_safe: false, remote_cancel_confirmed: false });
 }
 
+// Match Python's code-point order, not locale collation or UTF-16 code units.
+function compareProducerKeys(a: string, b: string): number {
+    let offset = 0;
+    while (offset < a.length && offset < b.length) {
+        const left = a.codePointAt(offset)!, right = b.codePointAt(offset)!;
+        if (left !== right) return left - right;
+        offset += left > 0xffff ? 2 : 1;
+    }
+    return a.length - b.length;
+}
 /** The producer's digest uses sorted keys, UTF-8 and Python JSON's default spaces. */
 export async function producerHash(value: unknown): Promise<string> {
     const encode = (v: unknown): string => Array.isArray(v) ? '[' + v.map(encode).join(', ') + ']' :
-        isRecord(v) ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ': ' + encode(v[k])).join(', ') + '}' : JSON.stringify(v);
+        isRecord(v) ? '{' + Object.keys(v).sort(compareProducerKeys).map(k => JSON.stringify(k) + ': ' + encode(v[k])).join(', ') + '}' : JSON.stringify(v);
     const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(encode(value)));
     return Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2, '0')).join('');
 }
@@ -163,8 +173,9 @@ export async function parseIndexJob(value: unknown, owned: IndexOwned, jobId: st
         !same(parseScope(r.scope_snapshot, preview.snapshot.notebook_id, request.source_version_ids), preview.snapshot) ||
         !same(parseScope(r.version_snapshot, preview.snapshot.notebook_id, [entry.version_id]).entries[0], entry)) return bad();
     const rawRequest = object(r.request_snapshot);
-    if (!same(Object.keys(rawRequest).sort(), Object.keys(request).sort()) ||
-        Object.keys(request).some(k => !same(rawRequest[k], request[k as keyof IndexRequest]))) return bad();
+    const requestKeys = Object.keys(request);
+    if (Object.keys(rawRequest).length !== requestKeys.length ||
+        requestKeys.some(k => !Object.hasOwn(rawRequest, k) || !same(rawRequest[k], request[k as keyof IndexRequest]))) return bad();
     // Stored profile intentionally omits computed fingerprints.
     const p = object(r.profile);
     for (const [key, v] of Object.entries(preview.profile))

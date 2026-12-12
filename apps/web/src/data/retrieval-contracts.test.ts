@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { sourceContext } from '../test/source-fixtures';
 import { profile, preview, receipt, status } from '../test/retrieval-fixtures';
-import { indexBody, parseProfile, parsePreview, parseReceipt, parseStatus, parseIndexJob, parseMaintenance, disclosure, versions, type IndexRequest } from './retrieval-contracts';
+import { indexBody, parseProfile, parsePreview, parseReceipt, parseStatus, parseIndexJob, parseMaintenance, disclosure, versions, producerHash, type IndexRequest } from './retrieval-contracts';
 const p=()=>parsePreview(preview,'n',['v-old'],parseProfile(profile));
 const request:IndexRequest={source_version_ids:['v-old'],profile_id:'p',preview_hash:preview.preview_hash,acknowledge_external_processing:true,idempotency_key:'original',retry_of_job_id:null,acknowledge_duplicate_embedding_cost:false};
 function hash(v:unknown):string {
@@ -97,4 +97,11 @@ it.each([false, true])('I3 group adapter rejects aggregate-preserving original c
  await expect(api.indexJob({preview: parsedPreview, request: originalRequest, receipt: original}, 'group', context, cancel)).rejects.toThrow();
  expect(sends).toEqual([{method: cancel ? 'POST' : 'GET', path: '/personal/jobs/group' + (cancel ? '/cancel' : '')}]);
  expect(original.jobs.map(j => j.total_evidence)).toEqual([1, 1]);
+});
+
+it('matches the Python producer when Unicode field names cross the BMP boundary', async () => {
+ const expected='af4585a87a81f92d3b07d5cf0fbb4d40ac393f90a66113295c6b0a2cb14c8c02';
+ const draft={'𐐀':'outside BMP','Ａ':'fullwidth',a:{'𐐀':2,'Ａ':1}};
+ expect(await producerHash(draft)).toBe(expected);
+ expect(await producerHash({a:{'Ａ':1,'𐐀':2},'Ａ':'fullwidth','𐐀':'outside BMP'})).toBe(expected);
 });
