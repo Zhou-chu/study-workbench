@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Vector search keeps valid matches when a stored similarity score is unavailable, and ranks unscored matches after measured ones.
+
 - Workspace Search now asks users to select sources or notes when both are unchecked, and does not send a search with no selected result types. Ask mode is unchanged.
 
 - Put workspace search results with an unavailable score below all measured results, including zero or negative scores. Preserve server order for ties.

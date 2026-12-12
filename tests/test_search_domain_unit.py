@@ -1,5 +1,6 @@
 """Direct search-domain and request-value units; all external I/O is doubled."""
 
+import json
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -154,6 +155,60 @@ class TestVectorSearchOrdering:
             "source:b",
             "source:c",
         ]
+
+    @pytest.mark.asyncio
+    async def test_unavailable_scores_do_not_poison_results_or_outrank_measured_scores(
+        self,
+    ):
+        from open_notebook.domain import notebook as notebook_module
+
+        unordered = [
+            {"id": "source:old", "similarity": "unavailable"},
+            {"id": "source:low", "similarity": -0.1},
+            {"id": "source:empty"},
+            {"id": "source:zero", "similarity": 0.0},
+            {"id": "source:nan", "similarity": float("nan")},
+            {"id": "source:inf", "similarity": float("inf")},
+            {"id": "source:legacy", "similarity": "0.42"},
+            {"id": "source:bool", "similarity": True},
+            {"id": "source:good", "similarity": 0.6, "title": "阅读笔记"},
+        ]
+        with (
+            patch(
+                "open_notebook.utils.embedding.generate_embedding",
+                new_callable=AsyncMock,
+                return_value=[0.1],
+            ),
+            patch.object(
+                notebook_module,
+                "repo_query",
+                new_callable=AsyncMock,
+                return_value=unordered,
+            ),
+        ):
+            result = await notebook_module.vector_search("q", 12)
+
+        assert [row["id"] for row in result] == [
+            "source:good",
+            "source:legacy",
+            "source:zero",
+            "source:low",
+            "source:bool",
+            "source:empty",
+            "source:inf",
+            "source:nan",
+            "source:old",
+        ]
+        assert result[:4] == [
+            {"id": "source:good", "similarity": 0.6, "title": "阅读笔记"},
+            {"id": "source:legacy", "similarity": 0.42},
+            {"id": "source:zero", "similarity": 0.0},
+            {"id": "source:low", "similarity": -0.1},
+        ]
+        assert all(row.get("similarity") is None for row in result[4:])
+        assert json.loads(json.dumps(result, allow_nan=False)) == result
+        assert unordered[0]["similarity"] == "unavailable"
+        assert unordered[6]["similarity"] == "0.42"
 
 
 class TestResolveNotebookScope:

@@ -1,3 +1,4 @@
+import math
 import os
 from datetime import datetime
 from pathlib import Path
@@ -991,6 +992,17 @@ async def text_search(
         raise DatabaseOperationError(e)
 
 
+def _vector_similarity(value: Any) -> float | None:
+    """Normalize a repository score without inventing a rank for unavailable data."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return None
+    try:
+        score = float(value)
+    except (ValueError, OverflowError):
+        return None
+    return score if math.isfinite(score) else None
+
+
 async def vector_search(
     keyword: str,
     results: int,
@@ -1022,13 +1034,16 @@ async def vector_search(
         # SurrealDB fn::vector_search declares ORDER BY similarity DESC, but the
         # SELECT * FROM fn::... wrapper can still return rows out of rank order.
         # Enforce descending similarity (stable by id for ties) before returning.
-        return sorted(
-            search_results or [],
-            key=lambda item: (
-                -float(item.get("similarity") or 0.0),
-                str(item.get("id") or ""),
-            ),
-        )
+        ranked = []
+        for item in search_results or []:
+            score = _vector_similarity(item.get("similarity"))
+            # Non-finite values cannot be sent as JSON. Keep the underlying
+            # match and normalize only its optional score, never the stored row.
+            row = {**item, "similarity": score} if "similarity" in item else item
+            rank = (score is None, -score if score is not None else 0.0)
+            ranked.append((rank, str(item.get("id") or ""), row))
+        ranked.sort(key=lambda entry: (entry[0], entry[1]))
+        return [entry[2] for entry in ranked]
     except Exception as e:
         logger.error(f"Error performing vector search: {str(e)}")
         logger.exception(e)
