@@ -957,6 +957,15 @@
       "sha256": "098f2594ce82c22f862d93a6f7b7010c0d2e100bd8d4cf50ed2ed9213a79ccfa"
     },
     {
+      "path": "apps/web/src/data/advanced-contracts.unit.test.ts",
+      "layer": "unit",
+      "targets": [
+        "apps/web/src/data/advanced-contracts.ts"
+      ],
+      "reason": "Pure rebuild and version contracts with synthetic inputs and in-memory response streams; no UI, network, service, provider or repository.",
+      "sha256": "e4f4908b57cf29ccb8912151d0499fcb808f0b7355e1aa90b4621e7262567fae"
+    },
+    {
       "path": "apps/web/src/data/provider-status.unit.test.ts",
       "layer": "unit",
       "targets": [
