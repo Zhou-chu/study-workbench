@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Put workspace search results with an unavailable score below all measured results, including zero or negative scores. Preserve server order for ties.
+
 - Confirm a saved source selection after refresh even when the response orders its JSON fields differently. Changes to the selected sources or reading position still require a matching confirmation.
 
 - Let users search immediately after editing a query or updating workspace scope, without waiting for obsolete results or errors.

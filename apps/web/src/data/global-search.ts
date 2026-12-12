@@ -9,3 +9,14 @@ export function parseSearch(value:unknown):SearchResponse {
  return {results:value.results,total_count:value.total_count,search_type:value.search_type};
 }
 export function resultScore(row:SearchResult):number|null {for(const key of ['relevance','similarity','score']){const v=row[key];if(typeof v==='number' && Number.isFinite(v))return v;}return null;}
+
+
+/** Rank only measured scores; tie order and unavailable scores retain response order. */
+export function rankSearchResults(rows: readonly SearchResult[]) {
+    return rows.map((row, index) => ({ row, index, score: resultScore(row) })).sort((a, b) => {
+        if (a.score === b.score) return a.index - b.index;
+        if (a.score === null) return 1;
+        if (b.score === null) return -1;
+        return b.score - a.score;
+    });
+}

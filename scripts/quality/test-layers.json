@@ -650,7 +650,7 @@
         "apps/web/src/features/library/GlobalSearchPage.tsx"
       ],
       "reason": "Every case uses actual route/session/query/registry/adapter scope, reference, metadata admission or palette navigation. Keyboard cases prove workflow admission, not an isolated form.",
-      "sha256": "0b02e9d9cba06ecfd5479c2b2b3b489c2d1c3b44c3f62119e1f39654d58192b0"
+      "sha256": "bff847b2b26f6d6aacbdb6b99052641d0aff422bbaf84a50ea963b111550a837"
     },
     {
       "path": "apps/web/src/features/library/library-accessibility.test.ts",
@@ -954,7 +954,7 @@
         "apps/web/src/data/global-search.ts"
       ],
       "reason": "Only pure response, scope and score helpers with synthetic workspace search results; no provider, DOM, transport or runtime.",
-      "sha256": "098f2594ce82c22f862d93a6f7b7010c0d2e100bd8d4cf50ed2ed9213a79ccfa"
+      "sha256": "98c7f885b9a778b9bf9f0ea3ae4dd9639c8d51395e6cb178c82d6ff17e19bb7c"
     },
     {
       "path": "apps/web/src/data/advanced-contracts.unit.test.ts",

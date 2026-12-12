@@ -152,3 +152,24 @@ it.each(embeddingCases)('I2 $key Enter cannot bypass $metadata embedding admissi
     await screen.findByText('Raw source');
     expect(requests.filter(r=>r.method==='POST')).toHaveLength(1);
 });
+
+it('ranks unavailable scores after all numeric scores, including zero and negative similarities', async () => {
+    const results = [
+        { title: 'Unscored first' },
+        { title: 'Negative match', similarity: -0.1 },
+        { title: 'Zero match', similarity: 0 },
+        { title: 'Positive match', similarity: 0.8 },
+        { title: 'Another zero', score: 0 },
+        { title: 'Unscored last' },
+    ];
+    globalServer(r => new URL(r.url).pathname === '/api/search' ? json({ results, total_count: 6, search_type: 'vector' }) : undefined);
+    await renderLibrary('/search?q=Energy storage');
+    fireEvent.change(await screen.findByLabelText('Search type'), { target: { value: 'vector' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search library' }));
+    const result = await screen.findByRole('heading', { name: 'Negative match' });
+    const list = result.closest('ul')!;
+    expect(within(list).getAllByRole('heading').map(row => row.textContent)).toEqual([
+        'Positive match', 'Zero match', 'Another zero', 'Negative match', 'Unscored first', 'Unscored last',
+    ]);
+    expect(within(list).getByText('Score: -0.1')).toBeVisible();
+});

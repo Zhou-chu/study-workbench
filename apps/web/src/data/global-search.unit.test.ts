@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSearch, resultScore, validScope } from './global-search';
+import { parseSearch, rankSearchResults, resultScore, validScope } from './global-search';
 
 describe('workspace search response', () => {
     it('retains both source and note rows and the total beyond the current page', () => {
@@ -45,4 +45,18 @@ describe('workspace search notebook scope', () => {
     it.each(['', ' ', 'problem set', 'notes\n'])('rejects an incomplete notebook key: %j', key => {
         expect(validScope(['valid-notebook', key])).toBe(false);
     });
+});
+
+
+it('keeps finite scores ahead of unavailable ones without mutating response order', () => {
+    const rows = Object.freeze([
+        { id: 'missing' }, { id: 'low', score: -0.7 }, { id: 'zero', relevance: 0 },
+        { id: 'higher', similarity: 0.7 }, { id: 'also-zero', score: 0 }, { id: 'nonfinite', score: Infinity },
+    ]);
+    expect(rankSearchResults(rows).map(({ row, index, score }) => [row.id, index, score])).toEqual([
+        ['higher', 3, 0.7], ['zero', 2, 0], ['also-zero', 4, 0], ['low', 1, -0.7],
+        ['missing', 0, null], ['nonfinite', 5, null],
+    ]);
+    expect(rows[0]?.id).toBe('missing');
+    expect(rankSearchResults([])).toEqual([]);
 });
