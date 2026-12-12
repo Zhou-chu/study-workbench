@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep a pending source selection and its linked notebook revision consistent from the first workspace update.
+
 - Allow users to select the same source file again after a temporary local read error without closing the upload dialog.
 
 - Treat incomplete NotebookLM submission receipts as unconfirmed rather than reporting success or silently submitting a second time.

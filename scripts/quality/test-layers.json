@@ -7192,7 +7192,7 @@
         "apps/web/src/features/sources/source-operations.ts"
       ],
       "reason": "Direct selection operation and workspace projection state transitions using fixture receipts and a fixed context; no mounted UI.",
-      "sha256": "fd86bdda9831ad8d79a1f8f82aeaf192da37ca5ed170f7e4f5a665fb9145bed3"
+      "sha256": "b2ad9b8fba0c8ab74e778cc86fd3335aedd6acb7d87ca6f566fc1deede1271a6"
     },
     {
       "path": "apps/web/src/features/sources/upload-recovery.unit.test.ts",

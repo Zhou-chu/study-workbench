@@ -101,7 +101,21 @@ export function createSourceOperations(onChange: () => void) {
     let snapshot: readonly SourceOperation[] = Object.freeze([]);
     const listeners = new Set<() => void>();
     const emit = () => { snapshot = Object.freeze([...rows.values()]); listeners.forEach(fn => fn()); onChange(); };
-    const add = (notebookId: string, payload: SourcePayload, context: DispatchContext, generation: number, file: File | null = null, signature: string | null = null) => { const id = crypto.randomUUID(); if (payload.kind === 'selection') advance(notebookId); rows.set(id, Object.freeze({ id, notebookId, file, fileSignature: signature, payload: freezePayload(payload), operation: createOperation(context, id, { serverIdempotency: false, sessionGeneration: generation }), retired: retiredEpochs.has(context.epoch), hidden: false, ...(payload.kind==='remote'?{selectionRevision:revisions.get(notebookId)??0}:{}) })); emit(); return id; };
+    const add = (notebookId: string, payload: SourcePayload, context: DispatchContext, generation: number,
+        file: File | null = null, signature: string | null = null, reservation?: { transaction: SourceOperation['transaction'] }) => {
+        const id = crypto.randomUUID();
+        if (payload.kind === 'selection') advance(notebookId);
+        rows.set(id, Object.freeze({
+            id, notebookId, file, fileSignature: signature, payload: freezePayload(payload),
+            operation: createOperation(context, id, { serverIdempotency: false, sessionGeneration: generation }),
+            retired: retiredEpochs.has(context.epoch), hidden: false,
+            ...(payload.kind === 'remote' ? { selectionRevision: revisions.get(notebookId) ?? 0 } : {}),
+            ...(reservation ? { reserved: true, ...(reservation.transaction
+                ? { transaction: Object.freeze({ ...reservation.transaction }) } : {}) } : {}),
+        }));
+        emit();
+        return id;
+    };
     return { get: (id: string) => rows.get(id), getSnapshot: () => snapshot, subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
         getSelectionRead: (notebookId: string) => selectionReads.get(notebookId),
         selectionRevision: (notebookId: string) => revisions.get(notebookId) ?? 0,
@@ -118,7 +132,7 @@ export function createSourceOperations(onChange: () => void) {
         selectionUnconfirmed: (notebookId:string,epoch:number|undefined)=>[...rows.values()].some(r=>unconfirmedSelection(r,notebookId,epoch)),
         reserveSelection(notebookId: string, selection: WorkbenchSelection, context: DispatchContext, generation: number, transaction?:Readonly<{providerRevision:number;remoteNotebookId:string}>) {
             if (!context.ready || !selectionFromView(selection) || [...rows.values()].some(r=>unconfirmedSelection(r,notebookId,context.epoch))) return null;
-            const id=add(notebookId,{kind:'selection',selection},context,generation); const row=rows.get(id)!; rows.set(id,Object.freeze({...row,reserved:true,...(transaction?{transaction:Object.freeze({...transaction})}:{})})); emit(); return id;
+            return add(notebookId, { kind: 'selection', selection }, context, generation, null, null, { transaction });
         },
         releaseUnsentReservation(id: string, evidence: unknown) { const row=rows.get(id); if (!asRequestNotDispatchedError(evidence) || !row?.reserved || row.operation.state!=='idle' || row.operation.token) return false; rows.delete(id); advance(row.notebookId); emit(); return true; },
         releaseSelection(id: string) { const row=rows.get(id); if (!row || row.retired || !row.reserved) return false; rows.set(id,Object.freeze({...row,reserved:false})); emit(); return true; },

@@ -73,3 +73,18 @@ it('admits first local choice only for a current exact-null, unlinked accepted r
     });
     expect(store.captureFirstLocalSelection('n', 'v-new', c, g)).toBeNull();
 });
+
+it('publishes a reserved selection and its provider revision in the first snapshot', () => {
+    const store = createDraftRegistry().sources, c = readTurnContext()!, g = sessionCoordinator.current();
+    const observed: Array<{ reserved: boolean | undefined; providerRevision: number | undefined }> = [];
+    const unsubscribe = store.subscribe(() => {
+        const row = store.getSnapshot()[0]!;
+        observed.push({ reserved: row.reserved, providerRevision: row.transaction?.providerRevision });
+    });
+    const id = store.reserveSelection('n', selection, c, g, { providerRevision: 7, remoteNotebookId: 'B' })!;
+    expect(id).toBeTruthy();
+    expect(observed).toEqual([{ reserved: true, providerRevision: 7 }]);
+    expect(store.releaseSelection(id)).toBe(true);
+    expect(observed[1]).toEqual({ reserved: false, providerRevision: 7 });
+    unsubscribe();
+});
