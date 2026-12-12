@@ -53,13 +53,17 @@ it('invalidates reading synchronously before deferred React cleanup can run', as
 it('rejects an old pending response while allowing the next explicit query to succeed', async () => {
   let finish!: (value: Response) => void;
   let searches = 0;
-  sourceServer(() => ++searches === 1 ? new Promise(resolve => { finish = resolve; }) : response('new result'));
+  const requests = sourceServer(() => ++searches === 1 ? new Promise(resolve => { finish = resolve; }) : response('new result'));
   const f = fixture(); await renderSourceFeature(f.element);
   search('old'); await waitFor(() => expect(finish).toBeDefined());
   fireEvent.click(screen.getByRole('button', { name: 'Replace workspace scope' }));
+  const submit = screen.getByRole('button', { name: 'Search extracted text' });
+  await waitFor(() => expect(submit).toBeEnabled());
+  expect(requests.find(request => request.method === 'POST')?.signal.aborted).toBe(true);
+  fireEvent.click(submit);
+  expect(await screen.findByText('new result')).toBeVisible();
   await act(async () => finish(response('obsolete')));
   expect(screen.queryByText('obsolete')).not.toBeInTheDocument();
-  search('new'); expect(await screen.findByText('new result')).toBeVisible();
   await act(async () => { await Promise.resolve(); });
   expect(screen.getByText('new result')).toBeVisible();
 });

@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Let users run an edited source search immediately without waiting for the previous query, and discard the previous result or error.
+- Let users search immediately after editing a query or updating workspace scope, without waiting for obsolete results or errors.
 
 - Keep valid answer text when a model returns a structured response containing a non-text fragment.
 

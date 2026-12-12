@@ -41,12 +41,17 @@ export function SelectedSourceSearch({ notebookId, selection, workspace, disable
             // Cache entries can be created by another component during render.
             // Retire reads immediately, but publish React state only after that stack ends.
             const invalidatedSequence = ++sequence.current;
+            const request = pending.current;
+            pending.current = null;
             const epoch = readTurnContext()?.epoch;
             const session = sessionCoordinator.current();
             queueMicrotask(() => {
-                if (active && mounted.current && sequence.current === invalidatedSequence
-                    && readTurnContext()?.epoch === epoch && sessionCoordinator.current() === session)
-                    setResult(null);
+                request?.abort();
+                if (!active || !mounted.current || sequence.current !== invalidatedSequence
+                    || readTurnContext()?.epoch !== epoch || sessionCoordinator.current() !== session) return;
+                setResult(null);
+                setError(false);
+                setBusy(false);
             });
         };
         const a = subscribeTurnContext(invalidate);

@@ -1172,7 +1172,7 @@
         "apps/web/src/features/sources/SelectedSourceSearch.tsx"
       ],
       "reason": "Real React parent useQuery and QueryClient cache notifications cooperate with SelectedSourceSearch, providers and controlled transport; exercises render ordering and cross-component ownership, not isolated unit coverage.",
-      "sha256": "1e6bffe562583ca81f61a4e54680db5d051b1be70fcb0bea9096d8d62fe354cd"
+      "sha256": "ed10cb90e258d86233e9a5f14c5e79d3675433060fe71c2ca45b2b3efd7914dc"
     },
     {
       "path": "apps/web/src/features/sources/selected-search.test.tsx",
