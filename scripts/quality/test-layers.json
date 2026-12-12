@@ -1181,7 +1181,7 @@
         "apps/web/src/features/sources/SelectedSourceSearch.tsx"
       ],
       "reason": "Actual source feature harness, AppProviders/session/transport and fetch interception; scope capture, render, request and read callback flow.",
-      "sha256": "61c6ea4bf94d00ce3976f25ab5ffffa4641d5cf1bc9b3ed784117abe302e6203"
+      "sha256": "9ee164926eddcc8c14670f6a9d516fa6fbcf3fc6816bc116bf49f1e40e5a0c81"
     },
     {
       "path": "apps/web/src/features/sources/selection-refresh.test.tsx",

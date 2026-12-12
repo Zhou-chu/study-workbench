@@ -9,3 +9,27 @@ it('searches only the explicit captured local scope, keeps reading separate, and
 it('does not dispatch during IME composition and retires an old query after A to B to A', async () => { let finish!: (r: Response) => void; const requests = sourceServer(() => new Promise(resolve => { finish = resolve; })); await renderSourceFeature(<SelectedSourceSearch notebookId="n" selection={selection} workspace={sourceWorkspace()} disabled={false} onRead={() => { }}/>); const input = screen.getByLabelText('Search selected local sources'); fireEvent.compositionStart(input); fireEvent.change(input, { target: { value: 'A' } }); fireEvent.submit(input.closest('form')!); expect(requests.some(r => r.method === 'POST')).toBe(false); fireEvent.compositionEnd(input); fireEvent.click(screen.getByRole('button', { name: 'Search extracted text' })); await waitFor(() => expect(requests.some(r => r.method === 'POST')).toBe(true)); fireEvent.change(input, { target: { value: 'B' } }); fireEvent.change(input, { target: { value: 'A' } }); await act(async () => finish(json({ hits: [{ evidence_id: 'e', source_version_id: 'v-old', quote: 'obsolete', locator: {} }] }))); expect(screen.queryByText('obsolete')).not.toBeInTheDocument(); });
 
 it('describes a known lexical fallback without exposing a protocol code',async()=>{sourceServer(()=>json({hits:[],retrieval:{requested_method:'hybrid',retrieval_method:'lexical_fallback',fallback_reason:'FEATURE_DISABLED',indexed_version_count:0,selected_version_count:1}}));await renderSourceFeature(<SelectedSourceSearch notebookId="n" selection={selection} workspace={sourceWorkspace()} disabled={false} onRead={()=>{}}/>);fireEvent.change(screen.getByLabelText('Search selected local sources'),{target:{value:'term'}});fireEvent.click(screen.getByRole('button',{name:'Search extracted text'}));expect(await screen.findByText(/Hybrid processing is disabled by the server/)).toBeVisible();expect(screen.queryByText(/FEATURE_DISABLED/)).not.toBeInTheDocument();});
+
+it('lets an edited search run before the old request finishes and never replaces the new result', async () => {
+    let finishOld!: (r: Response) => void;
+    const requests = sourceServer(async request => {
+        const { query } = await request.clone().json();
+        if (query === 'old query') return new Promise(resolve => { finishOld = resolve; });
+        return json({ hits: [{ evidence_id: 'new', source_version_id: 'v-old', quote: 'New result' }] });
+    });
+    await renderSourceFeature(<SelectedSourceSearch notebookId="n" selection={selection} workspace={sourceWorkspace()} disabled={false} onRead={() => {}}/>);
+    const input = screen.getByLabelText('Search selected local sources');
+    const submit = screen.getByRole('button', { name: 'Search extracted text' });
+    fireEvent.change(input, { target: { value: 'old query' } });
+    fireEvent.click(submit);
+    await waitFor(() => expect(finishOld).toBeTypeOf('function'));
+    const previous = requests.find(r => r.method === 'POST')!;
+    fireEvent.change(input, { target: { value: 'new query' } });
+    expect(submit).toBeEnabled();
+    expect(previous.signal.aborted).toBe(true);
+    fireEvent.click(submit);
+    expect(await screen.findByText('New result')).toBeVisible();
+    await act(async () => finishOld(json({ hits: [{ evidence_id: 'old', source_version_id: 'v-old', quote: 'Old result' }] })));
+    expect(screen.queryByText('Old result')).not.toBeInTheDocument();
+    expect(screen.getByText('New result')).toBeVisible();
+});
