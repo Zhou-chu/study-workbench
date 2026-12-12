@@ -211,6 +211,62 @@ class TestVectorSearchOrdering:
         assert unordered[6]["similarity"] == "0.42"
 
 
+class TestVectorSearchFailureContract:
+    @pytest.mark.asyncio
+    async def test_blank_query_never_reaches_model_or_database(self):
+        from open_notebook.domain import notebook as notebook_module
+        from open_notebook.exceptions import InvalidInputError
+
+        with (
+            patch("open_notebook.utils.embedding.generate_embedding") as embed,
+            patch.object(notebook_module, "repo_query") as query,
+        ):
+            with pytest.raises(InvalidInputError, match="keyword cannot be empty"):
+                await notebook_module.vector_search("", 10)
+        embed.assert_not_called()
+        query.assert_not_called()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("failure_at", ["embedding", "database", None])
+    async def test_distinguishes_unavailable_search_from_no_matches(self, failure_at):
+        from open_notebook.domain import notebook as notebook_module
+        from open_notebook.exceptions import DatabaseOperationError
+
+        with (
+            patch(
+                "open_notebook.utils.embedding.generate_embedding",
+                new_callable=AsyncMock,
+                return_value=[0.1],
+                side_effect=RuntimeError("model unavailable")
+                if failure_at == "embedding"
+                else None,
+            ) as embed,
+            patch.object(
+                notebook_module,
+                "repo_query",
+                new_callable=AsyncMock,
+                return_value=[],
+                side_effect=RuntimeError("database unavailable")
+                if failure_at == "database"
+                else None,
+            ) as query,
+        ):
+            if failure_at is None:
+                assert await notebook_module.vector_search("阅读笔记", 5) == []
+            else:
+                error = "model" if failure_at == "embedding" else "database"
+                with pytest.raises(
+                    DatabaseOperationError, match=f"{error} unavailable"
+                ):
+                    await notebook_module.vector_search("阅读笔记", 5)
+
+        embed.assert_awaited_once_with("阅读笔记")
+        if failure_at == "embedding":
+            query.assert_not_awaited()
+        else:
+            query.assert_awaited_once()
+
+
 class TestResolveNotebookScope:
     """resolve_notebook_scope() validates ids before any search runs (#574, #87)."""
 

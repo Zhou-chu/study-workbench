@@ -5254,7 +5254,7 @@
         "api/models.py"
       ],
       "reason": "Unchanged direct search-domain fallback, ordering, scoped binding and request-DTO nodes extracted from test_search_api.py. Database and embedding/vector fallback dependencies are doubles; RecordID/schema pure helpers remain real. No HTTP, subprocess or filesystem writes.",
-      "sha256": "47afe0300db34eefbfdef697ae8a18ce04fc3c6f95f81c2077e3b2a42785551a"
+      "sha256": "5be0e91ce47a1d336070e2e3913ba02ddc45810e1b6e011cf9ec41ac159e20ef"
     },
     {
       "path": "tests/test_selected_provider_logs.py",
