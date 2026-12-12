@@ -948,6 +948,15 @@
       "sha256": "4d2d955847afd63249941a651702546eb0287f1f82d8070f72c6a349c64076c1"
     },
     {
+      "path": "apps/web/src/data/global-search.unit.test.ts",
+      "layer": "unit",
+      "targets": [
+        "apps/web/src/data/global-search.ts"
+      ],
+      "reason": "Only pure response, scope and score helpers with synthetic workspace search results; no provider, DOM, transport or runtime.",
+      "sha256": "098f2594ce82c22f862d93a6f7b7010c0d2e100bd8d4cf50ed2ed9213a79ccfa"
+    },
+    {
       "path": "apps/web/src/data/provider-status.unit.test.ts",
       "layer": "unit",
       "targets": [
