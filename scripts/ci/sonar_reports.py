@@ -21,6 +21,10 @@ PARTITION_ROOTS = {
     "web": "apps/web",
     "web-transport": "packages/web-transport",
 }
+# Vitest's domain reporter writes this one sibling runtime relative to
+# packages/domain. Keep that path explicit; never normalize arbitrary "..".
+DOMAIN_SHARED_LCOV_PATH = "../turn-core/src/index.mjs"
+DOMAIN_SHARED_SOURCE = "packages/turn-core/src/index.mjs"
 JS_SUFFIXES = {".cjs", ".js", ".jsx", ".mjs", ".ts", ".tsx"}
 PYTHON_ROOTS = {"api", "open_notebook", "commands", "scripts", "deploy", "apps"}
 
@@ -55,10 +59,16 @@ def normalize_lcov(partition: str, data: bytes, tracked: set[str]) -> bytes:
         line = raw.rstrip(b"\r\n")
         if line.startswith(b"SF:"):
             path = text(line[3:])
-            canonical = f"{root}/{path}" if root else path
+            if partition == "domain" and path == DOMAIN_SHARED_LCOV_PATH:
+                canonical = DOMAIN_SHARED_SOURCE
+            elif valid_relative(path):
+                canonical = f"{root}/{path}" if root else path
+            else:
+                raise ReportError(
+                    f"Invalid, duplicate, or untracked LCOV source: {path}"
+                )
             if (
                 active
-                or not valid_relative(path)
                 or canonical in seen
                 or canonical not in tracked
                 or Path(canonical).suffix not in JS_SUFFIXES

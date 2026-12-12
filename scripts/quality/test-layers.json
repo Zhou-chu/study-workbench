@@ -5691,7 +5691,7 @@
         "scripts/ci/sonar_reports.py"
       ],
       "reason": "Pure report validation on synthetic byte strings and tracked path sets; no Git subprocess, filesystem writes, or service calls.",
-      "sha256": "7188fe32aa65337465a55b369caf4d22ac4ad5df8600ffb7e81421539ce51a84"
+      "sha256": "8c6dc1d304174f9d88a77b328bcdd5c5116bc98bdd8aa813e0b0c386504001bc"
     },
     {
       "path": "tests/test_ui_design_document_contract.py",

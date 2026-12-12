@@ -21,6 +21,20 @@ class SonarReportsTests(unittest.TestCase):
         root = source.replace(b"src/index.ts", b"scripts/x.mjs")
         self.assertEqual(normalize_lcov("node-tools", root, {"scripts/x.mjs"}), root)
 
+    def test_domain_shared_runtime_path_keeps_all_coverage_counters(self) -> None:
+        record = LCOV.replace(b"src/index.ts", b"../turn-core/src/index.mjs")
+        canonical = "packages/turn-core/src/index.mjs"
+        self.assertEqual(
+            normalize_lcov("domain", record, {canonical}),
+            record.replace(b"../turn-core/src/index.mjs", canonical.encode()),
+        )
+        for partition, tracked in (("domain", set()), ("web", {canonical})):
+            with (
+                self.subTest(partition=partition, tracked=tracked),
+                self.assertRaises(ReportError),
+            ):
+                normalize_lcov(partition, record, tracked)
+
     def test_bad_lcov_is_rejected(self) -> None:
         for source in (
             b"",
