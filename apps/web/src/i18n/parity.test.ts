@@ -106,6 +106,16 @@ it('preserves all reviewed native messages in their original key and locale orde
 });
 
 it('preserves all reviewed global messages in their original key and locale order', () => {
-    const digest = createHash('sha256').update(JSON.stringify(globalMessages)).digest('hex');
+    const original = Object.fromEntries(Object.entries(globalMessages).map(([locale, messages]) => [
+        locale, Object.fromEntries(Object.entries(messages).filter(([key]) => key !== 'selectResultType')),
+    ]));
+    const digest = createHash('sha256').update(JSON.stringify(original)).digest('hex');
     expect(digest).toBe('a8595f043dcee5ca05456be5ca0e4ce94ee5f0bc42e3ce32e1f73c2170d12e42');
+});
+
+it('publishes the explicit search result type instruction in every supported locale', () => {
+    for (const locale of codes as (keyof typeof globalMessages)[])
+        expect(globalMessages[locale].selectResultType.trim().length, locale).toBeGreaterThan(0);
+    expect(globalMessages['en-US'].selectResultType).toBe('Select sources, notes, or both to search.');
+    expect(globalMessages['zh-CN'].selectResultType).toBe('请选择资料、笔记，或同时搜索两者。');
 });

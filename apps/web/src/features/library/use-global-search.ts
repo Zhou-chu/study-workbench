@@ -6,7 +6,7 @@ import { readTurnContext, sessionCoordinator } from '@study/web-transport';
 import { useLibraryState } from './use-library-state';
 import { useNotebookConnection } from '../../data/use-notebook-connection';
 import type { GlobalQuery, AskModels } from '../../data/global-search';
-import { validScope } from '../../data/global-search';
+import { hasGlobalSearchTarget, validScope } from '../../data/global-search';
 import { readAskStream } from './global-ask-stream';
 import { failure } from './library-operations';
 export function useGlobalSearch() {
@@ -47,7 +47,7 @@ export function useGlobalSearch() {
             store.get(owner.id) === owner && owner.input.kind === 'global-query' &&
             !store.getSnapshot().some(r => r.input.kind === 'global-run' && r.input.intentId === (owner.input.kind === 'global-query' ? owner.input.intentId : '')) &&
             store.current(owner, readTurnContext(), sessionCoordinator.current()) && !!snapshot.question.trim() &&
-            validScope(snapshot.notebooks) && !runs.current.size && embedding;
+            validScope(snapshot.notebooks) && hasGlobalSearchTarget(snapshot) && !runs.current.size && embedding;
     }
     async function submit(snapshot: GlobalQuery, chosen?: AskModels, owner: LibraryDraft | undefined = s.row) {
         if (!canSubmit(snapshot, owner) || !owner || owner.input.kind !== 'global-query' || !context || !s.api)

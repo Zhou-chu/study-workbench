@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSearch, rankSearchResults, resultScore, validScope } from './global-search';
+import { hasGlobalSearchTarget, parseSearch, rankSearchResults, resultScore, validScope } from './global-search';
 
 describe('workspace search response', () => {
     it('retains both source and note rows and the total beyond the current page', () => {
@@ -59,4 +59,14 @@ it('keeps finite scores ahead of unavailable ones without mutating response orde
     ]);
     expect(rows[0]?.id).toBe('missing');
     expect(rankSearchResults([])).toEqual([]);
+});
+
+it.each([
+    { mode: 'search', includeSources: false, includeNotes: false, allowed: false },
+    { mode: 'search', includeSources: true, includeNotes: false, allowed: true },
+    { mode: 'search', includeSources: false, includeNotes: true, allowed: true },
+    { mode: 'search', includeSources: true, includeNotes: true, allowed: true },
+    { mode: 'ask', includeSources: false, includeNotes: false, allowed: true },
+] as const)('checks target selection only in search mode: %j', ({ allowed, ...query }) => {
+    expect(hasGlobalSearchTarget(query)).toBe(allowed);
 });

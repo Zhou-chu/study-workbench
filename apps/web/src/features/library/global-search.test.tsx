@@ -173,3 +173,29 @@ it('ranks unavailable scores after all numeric scores, including zero and negati
     ]);
     expect(within(list).getByText('Score: -0.1')).toBeVisible();
 });
+
+it.each(['text', 'vector'] as const)('blocks empty %s result scope on submit and keyboard, then uses the restored selection', async searchType => {
+    const requests = globalServer();
+    await renderLibrary('/search?q=Reading notes');
+    if (searchType === 'vector')
+        fireEvent.change(await screen.findByLabelText('Search type'), { target: { value: searchType } });
+    const input = await screen.findByLabelText('Library question');
+    const submit = screen.getByRole('button', { name: 'Search library' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(screen.getByLabelText('Include sources'));
+    fireEvent.click(screen.getByLabelText('Include notes'));
+    expect(submit).toBeDisabled();
+    expect(screen.getByText('Select sources, notes, or both to search.')).toBeVisible();
+    fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true });
+    fireEvent.keyDown(input, { key: 'Enter', metaKey: true });
+    fireEvent.submit(input.closest('form')!);
+    await act(async () => {});
+    expect(requests.filter(r => r.method === 'POST')).toHaveLength(0);
+    fireEvent.click(screen.getByLabelText('Include notes'));
+    expect(screen.queryByText('Select sources, notes, or both to search.')).toBeNull();
+    fireEvent.click(submit);
+    await screen.findByText('Raw note');
+    const searchRequests = requests.filter(r => new URL(r.url).pathname === '/api/search');
+    expect(searchRequests).toHaveLength(1);
+    expect(await searchRequests[0]!.clone().json()).toMatchObject({ type: searchType, search_sources: false, search_notes: true });
+});

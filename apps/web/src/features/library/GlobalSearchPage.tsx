@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { AppChrome } from '../../app/AppChrome';
 import { useI18n } from '../../i18n';
 import { Button } from '../../ui/Button';
-import type { GlobalQuery } from '../../data/global-search';
+import { hasGlobalSearchTarget, type GlobalQuery } from '../../data/global-search';
 import { useGlobalSearch } from './use-global-search';
 import { GlobalModelsDialog } from './GlobalModelsDialog';
 import { GlobalSearchResults } from './GlobalSearchResults';
@@ -30,6 +30,7 @@ export function GlobalSearchPage() {
  {p.notebooks.filter(id => !s.notebooks.data?.some(n => n.id === id)).map(id => <p key={id}>{id} · {t.common.unknown}</p>)}<Button onClick={() => s.edit({ notebooks: [] })}>{g.whole}</Button></fieldset>
  {p.mode === 'search' && <fieldset disabled={s.locked}><legend>{g.type}</legend><label>{g.type}<select value={p.searchType} onChange={e => s.edit({ searchType: e.target.value === 'vector' ? 'vector' : 'text' })}><option value="text">{g.text}</option><option value="vector">{g.vector}</option></select></label><label className="library-check"><input type="checkbox" checked={p.includeSources} onChange={e => s.edit({ includeSources: e.target.checked })}/>{g.sources}</label><label className="library-check"><input type="checkbox" checked={p.includeNotes} onChange={e => s.edit({ includeNotes: e.target.checked })}/>{g.notes}</label></fieldset>}
  {(p.mode === 'ask' || p.searchType === 'vector') && !s.defaults.isPending && !s.defaults.data?.default_embedding_model && <p role="alert">{t.searchPage.noEmbeddingModel}</p>}
+ {!hasGlobalSearchTarget(p) && <p role="status">{g.selectResultType}</p>}
  <Button variant="primary" type="submit" disabled={!s.canSubmit(p)}>{p.mode === 'ask' ? g.ask : g.search}</Button>
  </form>{(s.locked || s.submitted) && <Button disabled={!s.ready || busy} onClick={s.newQuestion}>{g.newIntent}</Button>}</>}
  {(s.notebooks.isError || s.models.isError || s.defaults.isError) && <p role="alert">{t.common.contentUnavailable.errorTitle}</p>}

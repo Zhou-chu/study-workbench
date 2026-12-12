@@ -650,7 +650,7 @@
         "apps/web/src/features/library/GlobalSearchPage.tsx"
       ],
       "reason": "Every case uses actual route/session/query/registry/adapter scope, reference, metadata admission or palette navigation. Keyboard cases prove workflow admission, not an isolated form.",
-      "sha256": "bff847b2b26f6d6aacbdb6b99052641d0aff422bbaf84a50ea963b111550a837"
+      "sha256": "483a2e68cc0232d252d0adc1acba9f67a2857914be9322871b95a9f36625a38b"
     },
     {
       "path": "apps/web/src/features/library/library-accessibility.test.ts",
@@ -954,7 +954,7 @@
         "apps/web/src/data/global-search.ts"
       ],
       "reason": "Only pure response, scope and score helpers with synthetic workspace search results; no provider, DOM, transport or runtime.",
-      "sha256": "98c7f885b9a778b9bf9f0ea3ae4dd9639c8d51395e6cb178c82d6ff17e19bb7c"
+      "sha256": "b0049a3d074e50489e2fb1bc149e7474a699971a4390f11f2882cca76dd4ade2"
     },
     {
       "path": "apps/web/src/data/advanced-contracts.unit.test.ts",
@@ -1359,7 +1359,7 @@
         "frontend/src/lib/locales/index.ts"
       ],
       "reason": "Pure imported locale-value key/interpolation/completeness and exact translation mapping assertions; no runtime translation service or source-text scanning.",
-      "sha256": "08617d058a130c770fd5d892fbd531f44dfcc9a3ccfdfd0eaa20f46157ea5b71"
+      "sha256": "e6a7c2039c11dad277fb4298d64642f3daaecaadc504aabdbb82efd458b7ee37"
     },
     {
       "path": "apps/web/src/theme/contrast.test.ts",
