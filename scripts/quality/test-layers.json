@@ -3383,7 +3383,7 @@
         "packages/web-transport/coverage.config.ts"
       ],
       "reason": "Direct configuration object and environment-dependent value checks with stubbed environment values; no tooling inventory scan.",
-      "sha256": "bbcf0cbb2a20afdd27d44636d26bafeaa138298e49debe665621d63ec10b8bd3"
+      "sha256": "bfd3f2e91913d55cd9e6072adf2698bc7074df32aba8f0fb34f3294b068d0718"
     },
     {
       "path": "scripts/tests/quality/configs-tooling-scan.test.ts",

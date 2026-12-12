@@ -3,7 +3,11 @@ import {coverageConfig} from '../../coverage-config';
 afterEach(()=>{vi.unstubAllEnvs();vi.resetModules();});
 it.each(['web','legacy-web','contracts','domain','bff','web-transport'])('coverage config retains untouched production src for %s',name=>{
  const config=coverageConfig(name);expect(config.envDir).toBe(false);
- expect(config.test?.coverage).toMatchObject({enabled:true,provider:'v8',include:['src/**/*.{ts,tsx,js,jsx,mjs,cjs}'],reportOnFailure:true});
+ const appSources='src/**/*.{ts,tsx,js,jsx,mjs,cjs}';
+ const sharedSources='../turn-core/src/**/*.mjs';
+ const domainOwnsSharedSources=name==='domain';
+ expect(config.test?.coverage).toMatchObject({enabled:true,provider:'v8',reportOnFailure:true,allowExternal:domainOwnsSharedSources});
+ expect(config.test?.coverage?.include).toEqual(domainOwnsSharedSources ? [appSources,sharedSources] : [appSources]);
  expect(config.test?.coverage?.exclude?.includes('src/test/**')).toBe(['web','legacy-web'].includes(name));
 });
 it('workspace coverage entrypoints retain their own report destinations',async()=>{
