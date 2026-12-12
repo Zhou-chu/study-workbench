@@ -162,7 +162,7 @@ class TestVectorSearchOrdering:
     ):
         from open_notebook.domain import notebook as notebook_module
 
-        unordered = [
+        unordered: list[dict[str, object]] = [
             {"id": "source:old", "similarity": "unavailable"},
             {"id": "source:low", "similarity": -0.1},
             {"id": "source:empty"},
