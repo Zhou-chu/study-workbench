@@ -91,3 +91,15 @@ type Policy<I extends Input, C extends Capture> = {
 /** Pure, document-owned metadata. No timer, transport, persistence or answer payload. */
 export declare function createRegistry<I extends Input, C extends Capture>(policy: Policy<I, C>): Registry<I, C>;
 export {};
+
+type Row = Record<string, unknown>;
+export declare function record(value: unknown): value is Row;
+export declare function text(value: unknown): value is string;
+export declare function has(row: Row, field: string): boolean;
+export declare function ids(value: unknown): value is string[];
+export declare function equalReceipt(a: Receipt, b: Receipt): boolean;
+export declare function readReceipt(value: unknown): Receipt | null;
+export declare function sameJson(a: unknown, b: unknown): boolean;
+export declare function makeTurnRequestNormalizer(retrievalFields: readonly string[], validRetrievalOptions: (request: Row) => boolean): (value: unknown) => Row | null;
+export declare function succeeded(value: Row): boolean;
+export declare function validCitations(value: unknown): boolean;

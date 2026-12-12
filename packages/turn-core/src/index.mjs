@@ -102,3 +102,62 @@ export function createRegistry(policy) {
         subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     };
 }
+
+// Shared, read-only validation; format-specific scope and receipt policies live in the adapters.
+export const record = (value) => !!value && typeof value === 'object' && !Array.isArray(value)
+export const text = (value) => typeof value === 'string' && value.trim().length > 0
+export const has = (row, field) => Object.prototype.hasOwnProperty.call(row, field)
+export const ids = (value) => Array.isArray(value) && Array.from(value).every(text)
+const nullableText = (value) => value === null || typeof value === 'string'
+
+export const equalReceipt = (a, b) => a.jobId === b.jobId && a.turnId === b.turnId
+export function readReceipt(value) {
+  if (!record(value) || Object.keys(value).length !== 4 || value.dispatch_ack !== 'unknown' || value.retry_safe !== false || !text(value.job_id) || !text(value.turn_id)) return null
+  return { jobId: value.job_id, turnId: value.turn_id }
+}
+
+/** Compare JSON content; object key order is irrelevant, array order is not. */
+export function sameJson(a, b) {
+  if (a === b && (a === null || ['string', 'boolean'].includes(typeof a) || (typeof a === 'number' && Number.isFinite(a)))) return true
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((value, index) => sameJson(value, b[index]))
+  if (!record(a) || !record(b)) return false
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length && keys.every(key => has(b, key) && sameJson(a[key], b[key]))
+}
+
+export function makeTurnRequestNormalizer(retrievalFields, validRetrievalOptions) {
+  const requestFields = new Set(['notebook_id', 'engine', 'message', 'selection_origin', 'source_version_ids', 'remote_notebook_id', 'remote_source_ids', 'idempotency_key', 'model_id', 'task', ...retrievalFields])
+  return function normalizedRequest(value) {
+    if (!record(value) || Object.keys(value).some(key => !requestFields.has(key))) return null
+    // These are the defaults in api.routers.evidence.TurnRequest, not hash logic.
+    const request = { selection_origin: 'local', source_version_ids: [], remote_notebook_id: null, remote_source_ids: [], model_id: null, task: 'question', ...value }
+    if (!validRetrievalOptions(request)) return null
+    if (!text(request.notebook_id) || !['independent', 'notebooklm'].includes(request.engine) || !text(request.message) || [...request.message].length > 50_000) return null
+    if (!text(request.idempotency_key) || [...request.idempotency_key].length > 200 || !['question', 'outline'].includes(request.task) || !['local', 'remote'].includes(request.selection_origin)) return null
+    if (!ids(request.source_version_ids) || request.source_version_ids.length > 20 || !ids(request.remote_source_ids) || request.remote_source_ids.length > 20 || !nullableText(request.remote_notebook_id) || !nullableText(request.model_id)) return null
+    return request
+  }
+}
+
+export function succeeded(value) {
+  return value.status === 'succeeded' && (!has(value, 'state') || value.state === 'succeeded') &&
+    (!has(value, 'generation_status') || value.generation_status === 'succeeded')
+}
+
+export function validCitations(value) {
+  return Array.isArray(value) && value.every(citation => {
+    if (!record(citation) || !text(citation.citation_id) || !['local_evidence', 'remote_text_snapshot', 'remote_unmapped', 'derived_snapshot'].includes(citation.kind) || typeof citation.quote !== 'string' || !text(citation.reference_validity)) return false
+    if (![citation.source_version_id, citation.evidence_id, citation.source_title].every(nullableText)) return false
+    // Retained nullable metadata is not proof of independent corroboration.
+    if (has(citation, 'independent_support') && citation.independent_support !== null && typeof citation.independent_support !== 'boolean') return false
+    if (has(citation, 'remote_reference') && citation.remote_reference !== null && !record(citation.remote_reference)) return false
+    if (has(citation, 'locator') && citation.locator !== null) {
+      const locator = citation.locator
+      if (!record(locator)) return false
+      if (['page_index', 'start_offset', 'end_offset'].some(key => has(locator, key) && locator[key] !== null && (!Number.isSafeInteger(locator[key]) || locator[key] < 0))) return false
+      if (['page_label', 'block_id'].some(key => has(locator, key) && !nullableText(locator[key]))) return false
+      if (has(locator, 'bbox') && locator.bbox !== null && (!Array.isArray(locator.bbox) || !locator.bbox.every(number => typeof number === 'number' && Number.isFinite(number)))) return false
+    }
+    return true
+  })
+}

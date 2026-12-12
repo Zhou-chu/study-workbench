@@ -1,3 +1,4 @@
+import { makeTurnRequestNormalizer, sameJson } from '@study/turn-core'
 import { describe, expect, it } from 'vitest'
 import type { TurnReceipt } from './turn-operations.js'
 import { reconcileTurn } from './turn-reconciliation.js'
@@ -8,6 +9,24 @@ const unknown = (reason?: string) => reason ? { kind: 'unknown', reason } : { ki
 const boundUnknown = (reason?: string) => ({ kind: 'bound', jobId: 'parent:one', turnId: 'turn:one', state: 'unknown', ...(reason ? { reason } : {}) })
 const receipt: TurnReceipt = { jobId: 'parent:one', turnId: 'turn:one' }
 function match(f = fixture(), known?: TurnReceipt) { return reconcileTurn(f.capture, f.workspace, f.history, known) }
+
+describe('shared reconciliation values', () => {
+  it('fills server defaults from an immutable ordinary request without altering it', () => {
+    const input = Object.freeze({ notebook_id: 'notebook:a', engine: 'independent', message: '总结资料', idempotency_key: 'request:a' })
+    const normalize = makeTurnRequestNormalizer([], () => true)
+    expect(normalize(input)).toEqual({ ...input, selection_origin: 'local', source_version_ids: [], remote_source_ids: [], remote_notebook_id: null, model_id: null, task: 'question' })
+    expect(input).not.toHaveProperty('source_version_ids')
+    expect(normalize({ ...input, unrelated: true })).toBeNull()
+    expect(makeTurnRequestNormalizer([], () => false)(input)).toBeNull()
+  })
+
+  it('agrees on object order but preserves citation order and JSON null', () => {
+    const left = { answer: '摘要', citations: [{ id: 'a', page: 1 }, { id: 'b', page: null }] }
+    expect(sameJson(left, { citations: [{ page: 1, id: 'a' }, { page: null, id: 'b' }], answer: '摘要' })).toBe(true)
+    expect(sameJson(left, { ...left, citations: [...left.citations].reverse() })).toBe(false)
+    expect(sameJson(left, { ...left, citations: [{ id: 'a', page: 1 }, { id: 'b' }] })).toBe(false)
+  })
+})
 
 describe('read-only turn reconciliation', () => {
   it('recovers the persisted independent local scope which omits remote_notebook_id', () => {
