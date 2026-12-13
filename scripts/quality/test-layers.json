@@ -784,8 +784,8 @@
         "apps/web/src/features/library/podcast-operations.ts",
         "apps/web/src/features/library/podcast-state.ts"
       ],
-      "reason": "Direct ordinary context preview and draft creation functions with in-memory producer values, no API, transport, storage or component workflow.",
-      "sha256": "9ddfe9457be72bdf82fdc81da9191607b4b8e1d8149893926368287893665bc3"
+      "reason": "Direct podcast preview, draft, dispatch and receipt decisions. Store, API and lifecycle dependencies use isolated in-memory boundaries; no component, HTTP, storage or service workflow.",
+      "sha256": "1e1c6f9484512d1d00ab7cabee528363a4b7ba01900c657da6121a5bfbf28ad8"
     },
     {
       "path": "apps/web/src/features/library/podcast-lifecycle.test.tsx",
