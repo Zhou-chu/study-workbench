@@ -986,6 +986,15 @@
       "sha256": "f31664fee874f7cdf340bcd78dcb4b0a38bb8609d336cde4c85369dfa645efe4"
     },
     {
+      "path": "apps/web/src/features/settings/model-discovery.unit.test.ts",
+      "layer": "unit",
+      "targets": [
+        "apps/web/src/features/settings/model-discovery.ts"
+      ],
+      "reason": "Direct deterministic model-name selection and registration projection, without React rendering, transport, filesystem, or external services.",
+      "sha256": "b665af90156a83eb3b10dc76f61fa66b84db3597749719761e67f2b91e4b9334"
+    },
+    {
       "path": "apps/web/src/features/settings/model-owner.test.ts",
       "layer": "unit",
       "targets": [

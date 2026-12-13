@@ -14,6 +14,7 @@ import { ConfigurationStatus } from './ConfigurationStatus';
 import { CredentialEditor } from './CredentialEditor';
 import { credentialSetupAnchor, CredentialSetupHint, ModelCredentialLink, ModelSetupGuide } from './ModelSetupGuide';
 import { useSetupMetadata } from './SetupWarning';
+import { discoveryOptions, registrationModels, toggleDiscoveredNames } from './model-discovery';
 export function ModelsPage() {
     const config = useConfiguration('models'), { row } = config, setup = useSetupMetadata();
     const { t, configuration: m, locale } = useI18n(), navigate = useNavigate(), location = useLocation();
@@ -142,8 +143,7 @@ export function ModelsPage() {
     const discovery = row?.discovery;
     const discoveryCurrent = !!discovery && row?.sources.credentials?.phase === 'ready' && row.sources.credentials.revision === discovery.credentialRevision;
     const typeLabel = (type: string) => ({ language: t.common.language, embedding: t.models.embedding, text_to_speech: t.models.tts, speech_to_text: t.models.stt }[type] ?? t.common.unknown + ': ' + type);
-    const filtered = discovery?.value.discovered.filter(model => model.name.toLowerCase().includes(discovery.search.toLowerCase())) ?? [];
-    const custom = !!discovery?.search.trim() && !discovery.value.discovered.some(model => model.name.toLowerCase() === discovery.search.trim().toLowerCase());
+    const { filtered, customName } = discoveryOptions(discovery);
     const updateDiscovery = (patch: Partial<NonNullable<typeof discovery>>) => {
         if (row && discovery) {
             touch();
@@ -156,12 +156,7 @@ export function ModelsPage() {
         const credential = credentials.find(c => c.id === discovery.value.credential_id && !c.decryption_problem && c.provider === discovery.value.provider);
         if (!credential)
             return;
-        const names = discovery.value.discovered.filter(model => discovery.selected.includes(model.name)).map(model => model.name);
-        if (discovery.custom && custom)
-            names.push(discovery.search.trim());
-        const seen = new Set<string>();
-        const selected: Registration[] = names.filter(name => { const key = name.toLowerCase() + '\u0000' + discovery.type; if (seen.has(key))
-            return false; seen.add(key); return true; }).map(name => ({ name, provider: credential.provider, model_type: discovery.type as Registration['model_type'] }));
+        const selected = registrationModels(discovery, credential.provider, discovery.type as Registration['model_type']);
         if (!selected.length)
             return;
         const token = config.capture({ kind: 'register', id: credential.id, models: Object.freeze(selected) });
@@ -240,9 +235,9 @@ export function ModelsPage() {
    <p>{t.models.modelTypeHint}</p>
    <label>{t.models.modelType}<select value={discovery.type} onChange={e => updateDiscovery({ type: e.target.value })}><option value="" disabled>{t.common.unknown}</option>{modelTypes.map(type => <option key={type} value={type}>{typeLabel(type)}</option>)}</select></label>
    <label>{t.common.search}<input value={discovery.search} onChange={e => updateDiscovery({ search: e.target.value, custom: false })}/></label>
-   <Button onClick={() => { const names = filtered.map(model => model.name), all = names.every(name => discovery.selected.includes(name)); updateDiscovery({ selected: all ? discovery.selected.filter(name => !names.includes(name)) : [...new Set([...discovery.selected, ...names])] }); }}>{m.toggleFiltered}</Button>
+   <Button onClick={() => updateDiscovery({ selected: toggleDiscoveredNames(discovery.selected, filtered.map(model => model.name)) })}>{m.toggleFiltered}</Button>
    {filtered.map(model => <label key={model.name}><input type="checkbox" checked={discovery.selected.includes(model.name)} onChange={e => updateDiscovery({ selected: e.target.checked ? [...discovery.selected, model.name] : discovery.selected.filter(name => name !== model.name) })}/>{model.name}</label>)}
-   {custom && <label><input type="checkbox" checked={discovery.custom} onChange={e => updateDiscovery({ custom: e.target.checked })}/>{t.models.addCustomModel.replace('{{name}}', discovery.search.trim())}</label>}
+   {customName && <label><input type="checkbox" checked={discovery.custom} onChange={e => updateDiscovery({ custom: e.target.checked })}/>{t.models.addCustomModel.replace('{{name}}', customName)}</label>}
    <Button disabled={config.locked || !complete || !discoveryCurrent} onClick={() => void register()}>{m.register}</Button>
   </section>}
   {result && <dl>{(['created', 'existing', 'deleted_models', 'migrated', 'skipped', 'not_configured', 'errors'] as const).filter(key => typeof result[key] === 'number').map(key => <div key={key}><dt>{m.counts[key]}</dt><dd>{String(result[key])}</dd></div>)}</dl>}
