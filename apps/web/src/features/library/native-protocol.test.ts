@@ -108,3 +108,21 @@ it('accepts a normal multiline event and preserves message order', async () => {
     expect(received).toEqual([{ type: 'ai_message', content: 'Study summary' }, { type: 'complete' }]);
     expect(response.body?.locked).toBe(false);
 });
+
+it('accepts the source-answer media type with case-insensitive type and optional parameters', async () => {
+    const response = new Response('data: {"type":"complete"}\n\n', {
+        headers: { 'content-type': 'Text/Event-Stream ; charset=UTF-8' },
+    });
+    const accept = vi.fn();
+    await readSourceStream(response, new AbortController().signal, accept);
+    expect(accept).toHaveBeenCalledExactlyOnceWith({ type: 'complete' });
+});
+
+it('does not process an ordinary non-stream response as a source answer', async () => {
+    const response = new Response('data: {"type":"complete"}\n\n', {
+        headers: { 'content-type': 'text/plain; title="text/event-stream"' },
+    });
+    const accept = vi.fn();
+    await expect(readSourceStream(response, new AbortController().signal, accept)).rejects.toThrow('Invalid source stream');
+    expect(accept).not.toHaveBeenCalled();
+});

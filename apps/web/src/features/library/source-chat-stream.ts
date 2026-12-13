@@ -11,8 +11,9 @@ export type SourceEvent = {
 };
 /** Whole-answer events, not token deltas. Canceling this reader only stops observation. */
 export async function readSourceStream(response: Response, signal: AbortSignal, accept: (event: SourceEvent) => void) {
-    if (!response.body || !response.headers.get('content-type')?.includes('text/event-stream')) {
-        void response.body?.cancel();
+    const contentType = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
+    if (!response.body || contentType !== 'text/event-stream') {
+        void response.body?.cancel().catch(() => { });
         throw new Error('Invalid source stream');
     }
     const reader = response.body.getReader(), decoder = new TextDecoder('utf-8', { fatal: true });

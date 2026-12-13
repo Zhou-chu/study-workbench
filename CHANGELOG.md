@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Recognize valid event-stream media types for source chat regardless of capitalization, and do not mark plain-text replies as completed streams.
+
 - Treat a cancelled Notebook request as cancelled even if it was still checking backend readiness, instead of reporting a service outage.
 
 - Ignore NotebookLM audio status responses that refer to a different generation task.
