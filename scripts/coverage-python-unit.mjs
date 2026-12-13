@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { resolve, relative, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isPythonUnitPath } from "./coverage-unit-plan.mjs";
 import { validateCurrentUnitSelection } from "./coverage-unit-selection.mjs";
 import {
   pythonSources,
@@ -106,9 +107,7 @@ function executePythonUnit(root, args, attempt) {
     file.endsWith(".py"),
   );
   assert.ok(
-    selected.every((file) =>
-      /^tests\/(?:.*\/)?(?:test_.*|.*_test)\.py$/.test(file),
-    ),
+    selected.every(isPythonUnitPath),
     "Unsupported Python unit path",
   );
   const sources = pythonSources(artifact.inventory),

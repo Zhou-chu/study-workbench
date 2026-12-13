@@ -3279,7 +3279,7 @@
         "scripts/coverage-unit-plan.mjs"
       ],
       "reason": "Pure explicit-file partition/config value tests with synthetic inputs; no Git/process/filesystem.",
-      "sha256": "fb04f6140096f067e8971333620d28dad8640e3ec97b2deaee0626ef3fd0d0fc"
+      "sha256": "66b9044c8dc9636f4b51656e9c6424a6284676f15d0c74a719496fe26074a2c8"
     },
     {
       "path": "scripts/coverage-unit-policy.test.mjs",
@@ -6378,7 +6378,7 @@
         "open_notebook/domain/evidence.py"
       ],
       "reason": "Direct in-memory schema validation and serialization for source snapshots; no HTTP, persistence, provider or worker.",
-      "sha256": "00e2c83bc03505055c8cfa64f2dafbcee39f4ce4103ce312843aa61f7b22161b"
+      "sha256": "bbaf0adbde2db84ea276bdbb2a4136f6e011f543d067f0f0021912f078beac50"
     },
     {
       "path": "tests/test_v1_source_snapshot_portable.py",

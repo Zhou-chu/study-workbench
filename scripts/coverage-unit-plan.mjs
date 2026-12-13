@@ -22,6 +22,18 @@ function safeFile(path) {
     path.split("/").every((part) => part && part !== "." && part !== "..")
   );
 }
+/** Use the same Python filename convention at planning and execution. */
+export function isPythonUnitPath(path) {
+  if (
+    !safeFile(path) ||
+    /[\u2028\u2029]/.test(path) ||
+    !path.startsWith("tests/") ||
+    !path.endsWith(".py")
+  )
+    return false;
+  const base = path.slice(path.lastIndexOf("/") + 1, -3);
+  return base.startsWith("test_") || base.endsWith("_test");
+}
 export function planUnitPartitions(files) {
   if (
     !Array.isArray(files) ||
@@ -35,7 +47,7 @@ export function planUnitPartitions(files) {
   );
   const pythonFiles = [];
   for (const file of [...files].sort(compareCoverageKeys)) {
-    if (/^tests\/(?:.*\/)?(?:test_.*|.*_test)\.py$/.test(file)) {
+    if (isPythonUnitPath(file)) {
       pythonFiles.push(file);
       continue;
     }

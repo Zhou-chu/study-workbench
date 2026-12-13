@@ -16,7 +16,9 @@ from api.source_snapshot_contracts import (
 )
 from open_notebook.exceptions import DatabaseOperationError
 
-REQUEST = TypeAdapter(SourceSnapshotRequest)
+REQUEST: TypeAdapter[NoteSnapshotRequest | TurnSnapshotRequest] = TypeAdapter(
+    SourceSnapshotRequest
+)
 NOTE = {
     "origin_kind": "note",
     "note_id": "note:field-notes",

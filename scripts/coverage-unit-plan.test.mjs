@@ -91,3 +91,17 @@ test("root node:test stays in the complete quality-tooling partition", async () 
     ["scripts/example.test.mjs"],
   );
 });
+
+test("planner and Python runner share the same regular pytest filename convention", async () => {
+  const { isPythonUnitPath, planUnitPartitions } = await planner();
+  const files = ["tests/test_source.py", "tests/nested/source_test.py"];
+  assert.deepEqual(files.filter(isPythonUnitPath), files);
+  assert.deepEqual(planUnitPartitions(files).pythonFiles, [...files].sort());
+  for (const path of [
+    "tests/source.py",
+    "tests/nested/test_source.pyc",
+    "other/test_source.py",
+    "tests/test_source.fixture.py.bak",
+  ])
+    assert.equal(isPythonUnitPath(path), false, path);
+});
