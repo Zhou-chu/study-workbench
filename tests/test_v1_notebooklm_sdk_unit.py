@@ -207,7 +207,9 @@ async def test_sdk_submissions_mapping_and_unknown_artifact_status(sdk_boundary)
             source_ids=("s-1",),
         ),
     ]
-    client.artifacts.poll_status.return_value = SimpleNamespace(status="unfamiliar")
+    client.artifacts.poll_status.return_value = SimpleNamespace(
+        task_id="a-1", status="unfamiliar"
+    )
     made = await bridge.create_notebook(CreateNotebookRequest(title="Study notes"))
     uploaded = await bridge.upload_source(
         UploadSourceRequest(
@@ -559,3 +561,21 @@ async def test_unreadable_notebook_titles_do_not_verify_connection(sdk_boundary)
     assert (await bridge.verify_connection()).state == "connected"
     assert (await bridge.list_notebooks()).items[0].title == "Study"
     assert activity == ["open", "close"] * 4
+
+
+@pytest.mark.asyncio
+async def test_audio_poll_waits_for_the_requested_task_receipt(sdk_boundary):
+    bridge, _, client, activity = sdk_boundary
+    client.artifacts.poll_status.side_effect = [
+        SimpleNamespace(task_id="audio-older", status="completed"),
+        SimpleNamespace(task_id="audio-new", status="processing"),
+    ]
+
+    with pytest.raises(BridgeError) as stale:
+        await bridge.get_artifact("notebook-one", "audio-new")
+    assert stale.value.code == "REMOTE_SCHEMA_CHANGED"
+    assert bridge.connection_status().reason == "REMOTE_SCHEMA_CHANGED"
+    row = await bridge.get_artifact("notebook-one", "audio-new")
+    assert (row.id, row.status) == ("audio-new", "processing")
+    assert client.artifacts.poll_status.await_count == 2
+    assert activity == ["open", "close"] * 2

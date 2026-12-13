@@ -369,8 +369,13 @@ class SDKNotebookLMBridge:
             lambda c: c.artifacts.poll_status(remote_notebook_id, remote_task_id)
         )
         try:
+            if row.task_id != remote_task_id:
+                raise BridgeError(
+                    "REMOTE_SCHEMA_CHANGED",
+                    "Audio status does not identify the requested task.",
+                )
             return RemoteArtifact(id=remote_task_id, status=artifact_state(row.status))
-        except (AttributeError, TypeError) as exc:
+        except (AttributeError, TypeError, BridgeError) as exc:
             raise self._record_failure(exc) from None
 
     async def download_artifact(self, request: DownloadRequest) -> DownloadedAsset:
