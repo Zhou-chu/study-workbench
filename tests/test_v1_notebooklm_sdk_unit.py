@@ -423,3 +423,24 @@ async def test_canonical_source_cursor_advances_to_last_page(sdk_boundary):
     assert [row.id for row in second.items] == ["s-50"]
     assert second.listing_complete and second.next_cursor is None
     assert activity == ["open", "close"] * 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("returned_id", ["s-other", ""])
+async def test_source_text_rejects_a_provider_response_for_a_different_source(
+    sdk_boundary, returned_id
+):
+    bridge, _, client, activity = sdk_boundary
+    client.sources.get_fulltext.return_value = SimpleNamespace(
+        source_id=returned_id, title="Unmatched response", content="Synthetic text."
+    )
+    with pytest.raises(BridgeError) as failure:
+        await bridge.fetch_source_text(
+            FetchTextRequest(remote_notebook_id="n-1", remote_source_id="s-2")
+        )
+    assert failure.value.code == "REMOTE_SCHEMA_CHANGED"
+    assert bridge.connection_status().reason == "REMOTE_SCHEMA_CHANGED"
+    client.sources.get_fulltext.assert_awaited_once_with(
+        "n-1", "s-2", output_format="text"
+    )
+    assert activity == ["open", "close"]

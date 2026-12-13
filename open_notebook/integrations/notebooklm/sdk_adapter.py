@@ -311,6 +311,11 @@ class SDKNotebookLMBridge:
             )
         )
         try:
+            if row.source_id != request.remote_source_id:
+                raise BridgeError(
+                    "REMOTE_SCHEMA_CHANGED",
+                    "The provider returned text for a different source.",
+                )
             return RemoteTextResult(
                 remote_source_id=row.source_id, title=row.title, content=row.content
             )
