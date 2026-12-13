@@ -12,6 +12,7 @@ from open_notebook.integrations.notebooklm.contracts import (
     AudioRequest,
     BridgeError,
     CreateNotebookRequest,
+    DownloadRequest,
     FetchTextRequest,
     UploadSourceRequest,
 )
@@ -89,7 +90,10 @@ def sdk_boundary():
         list=AsyncMock(), add_file=AsyncMock(), get_fulltext=AsyncMock()
     )
     artifacts = SimpleNamespace(
-        list=AsyncMock(), poll_status=AsyncMock(), generate_audio=AsyncMock()
+        list=AsyncMock(),
+        poll_status=AsyncMock(),
+        generate_audio=AsyncMock(),
+        get=AsyncMock(),
     )
     client = SimpleNamespace(notebooks=notebooks, sources=sources, artifacts=artifacts)
     activity = []
@@ -313,3 +317,67 @@ async def test_create_receipt_without_identity_marks_remote_schema_unavailable(
     assert bridge.connection_status().reason == "REMOTE_SCHEMA_CHANGED"
     assert activity == ["open", "close"]
     client.notebooks.create.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("operation", ["poll", "download"])
+async def test_artifact_schema_changes_surface_a_typed_unavailable_status(
+    sdk_boundary, operation
+):
+    bridge, _, client, activity = sdk_boundary
+    client.artifacts.poll_status.return_value = SimpleNamespace()
+    client.artifacts.get.return_value = SimpleNamespace(id="audio-one")
+    with pytest.raises(BridgeError) as failure:
+        if operation == "poll":
+            await bridge.get_artifact("notebook-one", "audio-one")
+        else:
+            await bridge.download_artifact(
+                DownloadRequest(
+                    remote_notebook_id="notebook-one",
+                    remote_artifact_id="audio-one",
+                    output_path="unused-audio.mp3",
+                )
+            )
+    assert failure.value.code == "REMOTE_SCHEMA_CHANGED"
+    assert failure.value.submission_state == "not_submitted"
+    assert bridge.connection_status().reason == "REMOTE_SCHEMA_CHANGED"
+    assert activity == ["open", "close"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("overrides", "code"),
+    [
+        ({"id": "another-audio"}, "ARTIFACT_NOT_READY"),
+        ({"kind": SimpleNamespace(value="quiz")}, "ARTIFACT_NOT_READY"),
+        ({"is_completed": False}, "ARTIFACT_NOT_READY"),
+        ({"url": None}, "ARTIFACT_DOWNLOAD_UNAVAILABLE"),
+    ],
+)
+async def test_download_distinguishes_ordinary_unready_artifacts_without_network(
+    sdk_boundary, monkeypatch, overrides, code
+):
+    bridge, _, client, _ = sdk_boundary
+    row = {
+        "id": "audio-one",
+        "kind": SimpleNamespace(value="audio"),
+        "is_completed": True,
+        "url": "https://example.invalid/overview.mp3",
+        **overrides,
+    }
+    client.artifacts.get.return_value = SimpleNamespace(**row)
+    download = AsyncMock()
+    monkeypatch.setattr(
+        "open_notebook.integrations.notebooklm.sdk_adapter.download_signed_asset",
+        download,
+    )
+    with pytest.raises(BridgeError) as unavailable:
+        await bridge.download_artifact(
+            DownloadRequest(
+                remote_notebook_id="notebook-one",
+                remote_artifact_id="audio-one",
+                output_path="unused-audio.mp3",
+            )
+        )
+    assert unavailable.value.code == code
+    download.assert_not_awaited()

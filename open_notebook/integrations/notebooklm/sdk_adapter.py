@@ -23,6 +23,8 @@ from .contracts import (
     CapabilityMatrix,
     ConnectionStatus,
     CreateNotebookRequest,
+    DownloadedAsset,
+    DownloadRequest,
     FetchTextRequest,
     NotebookPage,
     RemoteArtifact,
@@ -361,9 +363,12 @@ class SDKNotebookLMBridge:
         row = await self._call(
             lambda c: c.artifacts.poll_status(remote_notebook_id, remote_task_id)
         )
-        return RemoteArtifact(id=remote_task_id, status=artifact_state(row.status))
+        try:
+            return RemoteArtifact(id=remote_task_id, status=artifact_state(row.status))
+        except (AttributeError, TypeError) as exc:
+            raise self._record_failure(exc) from None
 
-    async def download_artifact(self, request):
+    async def download_artifact(self, request: DownloadRequest) -> DownloadedAsset:
         import httpx
 
         row = await self._call(
@@ -371,16 +376,21 @@ class SDKNotebookLMBridge:
                 request.remote_notebook_id, request.remote_artifact_id
             )
         )
-        if (
-            row.id != request.remote_artifact_id
-            or str(row.kind.value) != "audio"
-            or not row.is_completed
-        ):
+        try:
+            ready = (
+                row.id == request.remote_artifact_id
+                and str(row.kind.value) == "audio"
+                and row.is_completed
+            )
+            url = row.url if ready else None
+        except (AttributeError, TypeError) as exc:
+            raise self._record_failure(exc) from None
+        if not ready:
             raise BridgeError(
                 "ARTIFACT_NOT_READY",
                 "The verified artifact is not a completed audio overview.",
             )
-        if not row.url:
+        if not url:
             raise BridgeError(
                 "ARTIFACT_DOWNLOAD_UNAVAILABLE",
                 "The SDK supplied no downloadable asset URL.",
@@ -390,7 +400,7 @@ class SDKNotebookLMBridge:
         ) as client:
             async with asyncio.timeout(300):
                 return await download_signed_asset(
-                    row.url, Path(request.output_path), request.max_bytes, client
+                    url, Path(request.output_path), request.max_bytes, client
                 )
 
 
@@ -647,8 +657,6 @@ async def download_signed_asset(url, output_path: Path, max_bytes: int, client):
                 # Rename remains the commit point; cancellation during a completed
                 # commit may leave the valid final asset, never a partial target.
                 await _asset_file_operation(asset_file.commit, target, sha.hexdigest())
-                from .contracts import DownloadedAsset
-
                 return DownloadedAsset(
                     path=str(target),
                     mime_type=mime,

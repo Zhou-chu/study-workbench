@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Report an unavailable NotebookLM audio status when the remote response format changes instead of failing with an internal error.
+
 - Vector search keeps valid matches when a stored similarity score is unavailable, and ranks unscored matches after measured ones.
 
 - Workspace Search now asks users to select sources or notes when both are unchecked, and does not send a search with no selected result types. Ask mode is unchanged.
