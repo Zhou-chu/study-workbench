@@ -151,3 +151,15 @@ it('opens profile configuration from a direct workflow link', async()=>{
  expect(await screen.findByText(ep.name)).toBeVisible();
  expect(screen.getByRole('button',{name:'Profiles'})).toHaveAttribute('aria-pressed','true');
 });
+
+it('keeps the episode visible and does not replay deletion after a blank acknowledgment', async () => {
+    const req = podcastServer(r => r.method === 'DELETE' ? json({ episode_id: episode.id, message: ' ' }) : undefined);
+    await renderLibrary('/podcasts');
+    await screen.findByText(episode.name);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(dialog().getByRole('button', { name: 'Delete' }));
+    expect(await dialog().findByText('Outcome unknown. No automatic retry.')).toBeVisible();
+    fireEvent.click(dialog().getByRole('button', { name: 'Close' }));
+    expect(screen.getByText(episode.name)).toBeVisible();
+    expect(req.filter(r => r.method === 'DELETE')).toHaveLength(1);
+});

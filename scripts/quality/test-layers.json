@@ -342,7 +342,7 @@
         "apps/web/src/data/library-api.ts"
       ],
       "reason": "Direct library DTO, multipart and error identity checks use a fake send and fresh context fixtures; no session lifecycle transition is exercised.",
-      "sha256": "624fcbeb4afc1d49db37a1fcff2b76ea8ffda5d8b7410b76e670c1ca1a786c11"
+      "sha256": "616a0cd2bac2a5aada619acc8f93c564e0b8f11aacfe63fbdb6a56ab09ff5d13"
     },
     {
       "path": "apps/web/src/data/library-api-session.test.ts",
@@ -823,7 +823,7 @@
         "apps/web/src/features/library/PodcastsPage.tsx"
       ],
       "reason": "Real routed generation/context/profile/receipt/audio and setup-navigation workflows with fake transport. Page, store, controller and adapter collaborate; no actual audio playback.",
-      "sha256": "a8fecbce255d42c6de2397b05f6eddf6573a600b52ee283d7b16080caab64aa6"
+      "sha256": "f8d35075b09044addb29ea9fedc0777824a013b758226d9b1890c0371a9aeffd"
     },
     {
       "path": "apps/web/src/features/notebooks/notebooks.test.tsx",

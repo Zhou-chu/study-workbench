@@ -375,3 +375,24 @@ it.each([
         await expect(operation()).rejects.toMatchObject({ kind: 'invalid' });
     expect(calls).toHaveLength(operations.length);
 });
+
+it.each([{ message: '  ' }, { message: 'Not applied', success: false }])(
+    'does not confirm podcast mutations when the service cannot acknowledge them: %j', async receipt => {
+        const c = sourceContext(), calls: RequestSpec[] = [], target = 'podcast:one';
+        const input = { episode_profile: 'episode:one', speaker_profile: 'speaker:one', episode_name: 'Lecture', content: 'Excerpt' };
+        const api = createLibraryApi({ send: async request => {
+            calls.push(request);
+            return json({ ...input, status: 'submitted', episode_id: target, job_id: 'job:one', ...receipt });
+        } });
+        const operations = [
+            () => api.episodeProfiles.delete('episode:one', c, 'delete-profile'),
+            () => api.speakerProfiles.delete('speaker:one', c, 'delete-speaker'),
+            () => api.podcasts.delete(target, c, 'delete'),
+            () => api.podcasts.generate(input, c, 'generate'),
+            () => api.podcasts.retry(target, c, 'retry'),
+        ];
+        const results = await Promise.allSettled(operations.map(operation => operation()));
+        expect(results).toEqual(operations.map(() => ({ status: 'rejected', reason: expect.objectContaining({ kind: 'invalid' }) })));
+        expect(calls.map(r => r.operationKey)).toEqual(['delete-profile', 'delete-speaker', 'delete', 'generate', 'retry']);
+    }
+);

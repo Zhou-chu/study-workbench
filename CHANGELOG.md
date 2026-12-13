@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep podcast generation, retry and deletion unconfirmed when the server returns a blank or failed receipt; do not automatically repeat the action.
+
 - Keep source and insight deletion and notebook link updates unconfirmed when the server returns an unreadable success receipt.
 
 - Keep repeated NotebookLM source entries from creating extra pages; reject conflicting source status or revision rather than showing an ambiguous list.

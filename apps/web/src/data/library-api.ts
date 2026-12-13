@@ -77,10 +77,11 @@ const id = (v: unknown) => {
     return s;
 };
 const nullable = (v: unknown) => v == null ? null : str(v);
-function requireLibraryReceipt(value: unknown): void {
+function requireLibraryReceipt(value: unknown) {
     const receipt = record(value);
     if (!str(receipt.message).trim() || receipt.success === false)
         throw new LibraryError('invalid');
+    return receipt;
 }
 const array = (v: unknown) => {
     if (!Array.isArray(v))
@@ -182,7 +183,7 @@ export function createLibraryApi(transport: WebTransport) {
                 throw new LibraryError('invalid'); return value; },
             async duplicate(target: string, c: DispatchContext, key: string) { const value = parse(await request('POST', path + '/' + encodeURIComponent(id(target)) + '/duplicate', c, undefined, undefined, key)); if (value.id === target)
                 throw new LibraryError('invalid'); return value; },
-            async delete(target: string, c: DispatchContext, key: string) { const value = record(await request('DELETE', path + '/' + encodeURIComponent(id(target)), c, undefined, undefined, key)); str(value.message); }
+            async delete(target: string, c: DispatchContext, key: string) { requireLibraryReceipt(await request('DELETE', path + '/' + encodeURIComponent(id(target)), c, undefined, undefined, key)); }
         };
     }
     return {
@@ -193,15 +194,14 @@ export function createLibraryApi(transport: WebTransport) {
             async generate(payload: GenerationRequest, c: DispatchContext, key: string) {
                 if (!payload.episode_profile.trim() || !payload.speaker_profile.trim() || !payload.episode_name.trim() || !payload.content.trim())
                     throw new RequestNotDispatchedError('configuration');
-                const r = record(await request('POST', '/podcasts/generate', c, undefined, JSON.stringify(payload), key));
+                const r = requireLibraryReceipt(await request('POST', '/podcasts/generate', c, undefined, JSON.stringify(payload), key));
                 if (r.status !== 'submitted' || r.episode_profile !== payload.episode_profile || r.episode_name !== payload.episode_name)
                     throw new LibraryError('invalid');
-                str(r.message);
                 return { job_id: id(r.job_id), status: 'submitted' as const };
             },
-            async retry(target: string, c: DispatchContext, key: string) { const r = record(await request('POST', '/podcasts/episodes/' + encodeURIComponent(id(target)) + '/retry', c, undefined, undefined, key)); str(r.message); return { job_id: id(r.job_id) }; },
-            async delete(target: string, c: DispatchContext, key: string) { const r = record(await request('DELETE', '/podcasts/episodes/' + encodeURIComponent(id(target)), c, undefined, undefined, key)); if (r.episode_id !== target)
-                throw new LibraryError('invalid'); str(r.message); },
+            async retry(target: string, c: DispatchContext, key: string) { const r = requireLibraryReceipt(await request('POST', '/podcasts/episodes/' + encodeURIComponent(id(target)) + '/retry', c, undefined, undefined, key)); return { job_id: id(r.job_id) }; },
+            async delete(target: string, c: DispatchContext, key: string) { const r = requireLibraryReceipt(await request('DELETE', '/podcasts/episodes/' + encodeURIComponent(id(target)), c, undefined, undefined, key)); if (r.episode_id !== target)
+                throw new LibraryError('invalid'); },
             async audio(episode: PodcastEpisode, c: DispatchContext, signal: AbortSignal) { const path = podcastAudioPath(episode); if (!path)
                 throw new RequestNotDispatchedError('configuration'); const { res, current } = await response('GET', path, c, signal); const blob = await res.blob(); if (!current())
                 throw new TransportResponseError('retired'); return { blob, disposition: res.headers.get('content-disposition') }; }
