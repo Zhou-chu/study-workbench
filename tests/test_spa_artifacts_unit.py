@@ -251,3 +251,76 @@ def test_bff_reports_a_missing_bundled_module(artifact_boundary):
     a.parser.return_value = SimpleNamespace(stdout='["./worker.js"]')
     with pytest.raises(ValueError, match="External/missing BFF dependency"):
         a.verify()
+
+
+@pytest.mark.parametrize("kind", ["web", "bff"])
+def test_source_inventory_hashes_only_checked_in_inputs_for_the_selected_runtime(
+    monkeypatch, kind
+):
+    check = checker()
+    app = "apps/" + kind
+    authored = f"{app}/src/main.ts"
+    contents = {
+        ".dockerignore": (b"node_modules\n", "0644"),
+        authored: (b"export const build = 'notebook';\n", "0755"),
+    }
+    git = Mock(return_value=f"{authored}\0{app}/dist/ignored.js\0.dockerignore\0")
+    read = Mock(side_effect=lambda path, **_: contents[path.as_posix()])
+    monkeypatch.setattr(check, "git", git)
+    monkeypatch.setattr(check, "read_file", read)
+    monkeypatch.setattr(check, "ROOT", Path("."))
+    rows = check.source_inventory(kind)
+
+    assert rows == [
+        {
+            "path": path,
+            "size": len(data),
+            "mode": mode,
+            "sha256": hashlib.sha256(data).hexdigest(),
+        }
+        for path, (data, mode) in sorted(contents.items())
+    ]
+    assert read.call_args_list == [
+        call(Path(".dockerignore"), scan=False),
+        call(Path(authored), scan=False),
+    ]
+    paths = git.call_args.args
+    assert paths[:3] == ("ls-files", "-z", "--")
+    assert "contracts/v1/openapi.json" in paths and app in paths
+    for dependency in (
+        "packages/domain",
+        "packages/turn-core",
+        "packages/web-transport",
+        "frontend/src/lib/locales",
+    ):
+        assert (dependency in paths) is (kind == "web")
+
+
+@pytest.mark.parametrize("result", ["match", "different", "unavailable"])
+def test_cli_distinguishes_verified_build_bytes_from_runtime_acceptance(
+    monkeypatch, capsys, result
+):
+    check = checker()
+
+    def verify(path, kind, contract):
+        if result == "unavailable" and kind == "bff":
+            raise FileNotFoundError("internal build path must not escape")
+        return {"source_commit": "1" * 40 if result == "match" else kind}
+
+    verifier = Mock(side_effect=verify)
+    monkeypatch.setattr(check, "verify", verifier)
+    code = check.main(
+        ["--web", "web-output", "--bff", "bff-output", "--contract", "contract.json"]
+    )
+    assert verifier.call_args_list == [
+        call("web-output", "web", "contract.json"),
+        call("bff-output", "bff", "contract.json"),
+    ]
+    output = capsys.readouterr().out
+    if result == "match":
+        assert code == 0
+        assert output.startswith("PASS:")
+        assert "Runtime/served bytes NOT_RUN." in output
+    else:
+        assert code == 1
+        assert output == "FAIL: artifact/source/contract validation rejected\n"
