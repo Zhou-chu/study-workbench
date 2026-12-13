@@ -228,6 +228,7 @@ class SDKNotebookLMBridge:
         return await self._call(submit_and_decode, mutation=True)
 
     async def list_notebooks(self, cursor: str | None = None) -> NotebookPage:
+        offset = cursor_offset(cursor)
         rows = await self._call(lambda c: c.notebooks.list())
         if not isinstance(rows, list):
             raise self._record_failure(
@@ -239,7 +240,7 @@ class SDKNotebookLMBridge:
             items = [RemoteNotebook(id=r.id, title=r.title) for r in rows]
         except Exception as exc:
             raise self._record_failure(exc) from None
-        selected, next_cursor = page(items, cursor)
+        selected, next_cursor = page(items, offset)
         self._verified["list_notebooks"] = now()
         return NotebookPage(
             items=selected,
@@ -251,6 +252,7 @@ class SDKNotebookLMBridge:
     async def list_sources(
         self, remote_notebook_id: str, cursor: str | None = None
     ) -> RemoteSourcePage:
+        offset = cursor_offset(cursor)
         rows = await self._call(
             lambda c: c.sources.list(remote_notebook_id, strict=True)
         )
@@ -272,7 +274,7 @@ class SDKNotebookLMBridge:
             ]
         except Exception as exc:
             raise self._record_failure(exc) from None
-        selected, next_cursor = page(items, cursor)
+        selected, next_cursor = page(items, offset)
         self._verified["list_sources"] = now()
         return RemoteSourcePage(
             items=selected,
@@ -404,13 +406,17 @@ class SDKNotebookLMBridge:
                 )
 
 
-def page(items, cursor):
+def cursor_offset(cursor: str | None) -> int:
     try:
         offset = 0 if cursor is None else int(cursor)
         if offset < 0 or str(offset) != (cursor or "0"):
             raise ValueError()
     except ValueError:
         raise BridgeError("INVALID_CURSOR", "Invalid listing cursor.") from None
+    return offset
+
+
+def page(items, offset: int):
     return items[offset : offset + 50], str(offset + 50) if offset + 50 < len(
         items
     ) else None

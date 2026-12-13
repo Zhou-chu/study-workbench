@@ -381,3 +381,45 @@ async def test_download_distinguishes_ordinary_unready_artifacts_without_network
         )
     assert unavailable.value.code == code
     download.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cursor", ["", "-1", "050", "+50", "50.0"])
+async def test_invalid_paging_cursor_is_rejected_without_contacting_provider(
+    sdk_boundary, cursor
+):
+    bridge, _, client, activity = sdk_boundary
+    client.notebooks.list.return_value = [SimpleNamespace(id="notebook-a")]
+    assert (await bridge.verify_connection()).state == "connected"
+    client.notebooks.list.reset_mock()
+    client.notebooks.list.side_effect = TimeoutError("provider is slow")
+    client.sources.list.side_effect = TimeoutError("provider is slow")
+
+    for operation in (
+        lambda: bridge.list_notebooks(cursor),
+        lambda: bridge.list_sources("notebook-a", cursor),
+    ):
+        with pytest.raises(BridgeError) as rejected:
+            await operation()
+        assert rejected.value.code == "INVALID_CURSOR"
+
+    client.notebooks.list.assert_not_awaited()
+    client.sources.list.assert_not_awaited()
+    assert activity == ["open", "close"]
+    assert bridge.connection_status().state == "connected"
+
+
+@pytest.mark.asyncio
+async def test_canonical_source_cursor_advances_to_last_page(sdk_boundary):
+    bridge, _, client, activity = sdk_boundary
+    client.sources.list.return_value = [
+        SimpleNamespace(id=f"s-{i}", title=f"Source {i}", is_ready=True)
+        for i in range(51)
+    ]
+    first = await bridge.list_sources("notebook-a", "0")
+    second = await bridge.list_sources("notebook-a", first.next_cursor)
+    assert len(first.items) == 50 and first.next_cursor == "50"
+    assert not first.listing_complete
+    assert [row.id for row in second.items] == ["s-50"]
+    assert second.listing_complete and second.next_cursor is None
+    assert activity == ["open", "close"] * 2

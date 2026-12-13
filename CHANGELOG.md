@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Reject invalid NotebookLM notebook/source pagination cursors before opening the provider connection, so local input errors cannot be mistaken for a provider outage.
+
 - Report an unavailable NotebookLM audio status when the remote response format changes instead of failing with an internal error.
 
 - Vector search keeps valid matches when a stored similarity score is unavailable, and ranks unscored matches after measured ones.
