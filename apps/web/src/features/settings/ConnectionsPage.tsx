@@ -6,6 +6,7 @@ import {useI18n} from '../../i18n';
 import {Button} from '../../ui/Button';
 import {SettingsRequestError,canObserveCreate} from '../../data/settings-api';
 import {useSettings} from './use-settings';
+import {connectionAdmission} from './connection-admission';
 import type {SettingsFields} from './settings-store';
 import {useSourceOperations} from '../sources/use-source-operations';
 import {useSourceSelection} from '../sources/use-source-selection';
@@ -19,9 +20,12 @@ export function ConnectionsPage({notebookId,owner:h}:{notebookId:string;owner:Re
  const [busy,setBusy]=useState(false),[error,setError]=useState<number|null|'read'>(null),[confirm,setConfirm]=useState<Confirm|null>(null);
  const flight=useRef(false);
  const evidence=h.state?.providerVerification;
- const proof=!!evidence&&h.ready&&evidence.status?.state==='connected'&&evidence.revision===h.state?.providerEvidenceRevision&&evidence.generation===sessionCoordinator.current()&&canDispatch(evidence.context,h.context)&&!h.state?.providerNeedsReauth&&!h.state?.providerChecking;
- const caps=row?.metadata.capabilities,capCurrent=proof&&row?.metadata.capabilitiesRevision===evidence?.revision;
- const available=(name:string)=>capCurrent&&caps?.filter(c=>c.name===name).length===1&&caps.find(c=>c.name===name)?.support==='available';
+ const caps=row?.metadata.capabilities;
+ const {proof,available}=connectionAdmission({
+   context:h.context,ready:h.ready,generation:sessionCoordinator.current(),revision:h.state?.providerEvidenceRevision,
+   checking:h.state?.providerChecking,needsReauth:h.state?.providerNeedsReauth,evidence,
+   capabilitiesRevision:row?.metadata.capabilitiesRevision,capabilities:caps,
+ });
  const locked=!h.ready||busy||!!row?.command&&['pending','unknown'].includes(row.command.status);
  const fence=(g:number,revision?:number)=>h.current()&&g===sessionCoordinator.current()&&(revision===undefined||controller?.getSnapshot().providerEvidenceRevision===revision&&!controller?.getSnapshot().providerNeedsReauth&&!controller?.getSnapshot().providerChecking);
  const read=async(work:(g:number)=>Promise<void>)=>{if(!row||!api||!h.ready||flight.current)return;flight.current=true;setBusy(true);setError(null);const g=sessionCoordinator.current();try{await work(g)}catch(e){setError(e instanceof SettingsRequestError?e.status:'read')}finally{flight.current=false;setBusy(false)}};

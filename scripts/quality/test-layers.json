@@ -984,6 +984,15 @@
       "sha256": "69b4143aea5295a028112067bfabddc8f43f68d89f196a0b71c112ca3c663b32"
     },
     {
+      "path": "apps/web/src/features/settings/connection-admission.unit.test.ts",
+      "layer": "unit",
+      "targets": [
+        "apps/web/src/features/settings/connection-admission.ts"
+      ],
+      "reason": "Deterministic provider evidence and capability predicates without rendering, transport requests or external services.",
+      "sha256": "601aff818849d0a6e613c0ef64ca60bf3582616725813b8897cbed3a37b9da5d"
+    },
+    {
       "path": "apps/web/src/features/settings/contracts.test.ts",
       "layer": "unit",
       "targets": [
