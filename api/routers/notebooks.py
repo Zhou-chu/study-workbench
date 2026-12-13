@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException, Query
@@ -22,8 +23,15 @@ from open_notebook.exceptions import (
 router = APIRouter()
 
 
-def _last_viewed_sort_key(item: RecentlyViewedResponse) -> str:
-    return item.last_viewed_at
+def _last_viewed_sort_key(item: RecentlyViewedResponse) -> tuple[bool, datetime]:
+    # Merge both lists by instant, not by the spelling of an ISO timestamp.
+    try:
+        viewed_at = datetime.fromisoformat(item.last_viewed_at)
+    except ValueError:
+        return False, datetime.min.replace(tzinfo=UTC)
+    if viewed_at.tzinfo is None:
+        viewed_at = viewed_at.replace(tzinfo=UTC)
+    return True, viewed_at
 
 
 async def _stamp_notebook_view(notebook_id: str) -> None:

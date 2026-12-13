@@ -300,3 +300,27 @@ async def test_notebook_unarchive_returns_refreshed_counts(
     assert notebook.archived is False
     assert (result.archived, result.source_count, result.note_count) == (False, 8, 2)
     save.assert_awaited_once()
+
+
+async def test_recent_items_sort_by_instant_across_timestamp_representations(
+    query: AsyncMock,
+) -> None:
+    query.side_effect = [
+        [
+            {"id": "notebook:fractional", "last_viewed_at": "2026-12-13T12:00:00.1Z"},
+            {"id": "notebook:whole", "last_viewed_at": "2026-12-13 12:00:00"},
+        ],
+        [
+            {"id": "source:newest", "last_viewed_at": "2026-12-13T07:00:01-05:00"},
+            {"id": "source:older", "last_viewed_at": "2026-12-13T20:59:59+09:00"},
+            {"id": "source:unknown", "last_viewed_at": "legacy unknown"},
+        ],
+    ]
+    result = await notebooks.get_recently_viewed(limit=4)
+    assert [item.id for item in result] == [
+        "source:newest",
+        "notebook:fractional",
+        "notebook:whole",
+        "source:older",
+    ]
+    assert result[0].last_viewed_at == "2026-12-13T07:00:01-05:00"

@@ -4652,7 +4652,7 @@
         "api/routers/notebooks.py"
       ],
       "reason": "Direct notebook list/recent/detail/update decision functions and real models/order validator; repo_query and domain get/save replaced. No ASGI/HTTP, database or persistent view stamp.",
-      "sha256": "718beb24673c6ad15171bd2ee9ea275ca5bff65458cbe41d741d4d27cf6678e2"
+      "sha256": "4110c0ba394e90374e3edfbab51324a2c0fa92bc68becb301f96d585e8674035"
     },
     {
       "path": "tests/test_notebook_context_scope_unit.py",

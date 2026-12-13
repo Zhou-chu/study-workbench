@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Sort recently viewed notebooks and sources by the actual time viewed, including records with different timezone formats.
+
 - Report an interrupted source read when the uncompressed response body does not match its advertised byte length.
 
 - Make the split Notebook UI reject malformed runtime and session status instead of choosing an incompatible login mode.
