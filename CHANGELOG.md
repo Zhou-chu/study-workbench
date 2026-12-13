@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Treat a cancelled Notebook request as cancelled even if it was still checking backend readiness, instead of reporting a service outage.
+
 - Ignore NotebookLM audio status responses that refer to a different generation task.
 
 - Do not report NotebookLM as connected when its notebook list has an unreadable response format.

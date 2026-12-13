@@ -573,8 +573,10 @@ export function createSessionProxy(inputConfig: WebSessionConfig, options: Proxy
         return auth ? webAuth(req, route, cookie) : resource(req, route, cookie, path)
       })
     } catch (error) {
-      if (error instanceof ProxyFailure) return failure(error.code, error.status, error.retryAfter)
+      // Readiness may have wrapped the cancellation as an upstream failure.
+      // An internal deadline does not abort the caller's own request signal.
       if (req.signal.aborted) return new Response(null, { status: 499, headers: BASE_HEADERS })
+      if (error instanceof ProxyFailure) return failure(error.code, error.status, error.retryAfter)
       return failure('UPSTREAM_UNAVAILABLE', 502)
     }
   }

@@ -126,6 +126,15 @@
       "sha256": "ecdf1b5550d768d815226eb78aa371adb282cb68113bd94138ea99e887900984"
     },
     {
+      "path": "apps/bff/test/proxy-cancellation.unit.test.ts",
+      "layer": "unit",
+      "targets": [
+        "apps/bff/src/proxy.ts"
+      ],
+      "reason": "Direct Request/Response cancellation checks with an injected fetch, no real HTTP server, filesystem, browser, or backend process.",
+      "sha256": "88b9b768895f079ac3b895537f3db45dda145d5dc38cd8b64eaf1603e53bfb3d"
+    },
+    {
       "path": "apps/bff/test/proxy-parity.test.ts",
       "layer": "api-integration",
       "targets": [
