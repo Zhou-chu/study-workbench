@@ -444,3 +444,59 @@ async def test_source_text_rejects_a_provider_response_for_a_different_source(
         "n-1", "s-2", output_format="text"
     )
     assert activity == ["open", "close"]
+
+
+@pytest.mark.asyncio
+async def test_artifact_listing_maps_progress_and_terminal_statuses_without_merging_sources(
+    sdk_boundary,
+):
+    bridge, _, client, activity = sdk_boundary
+    client.artifacts.list.return_value = [
+        SimpleNamespace(
+            id=f"overview-{index}",
+            title=f"Overview {index}",
+            kind=SimpleNamespace(value="audio"),
+            status_str=status,
+            source_ids=(f"source-{index}",),
+        )
+        for index, status in enumerate(("queued", "ready", "error", "new-status"))
+    ]
+    rows = await bridge.list_artifacts("notebook-one")
+    assert [(row.id, row.status, row.remote_source_ids) for row in rows] == [
+        ("overview-0", "processing", ["source-0"]),
+        ("overview-1", "ready", ["source-1"]),
+        ("overview-2", "failed", ["source-2"]),
+        ("overview-3", "unknown", ["source-3"]),
+    ]
+    client.artifacts.list.assert_awaited_once_with("notebook-one")
+    assert activity == ["open", "close"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("error_class", "code", "connection"),
+    [
+        ("AuthExtractionError", "NEEDS_REAUTH", "needs_reauth"),
+        ("RateLimitError", "QUOTA_LIMIT", "connected"),
+        ("ResponseDecodeError", "REMOTE_SCHEMA_CHANGED", "unavailable"),
+        ("NetworkError", "REMOTE_UNAVAILABLE", "unavailable"),
+    ],
+)
+async def test_artifact_listing_distinguishes_provider_failures_and_connection_health(
+    sdk_boundary, error_class, code, connection
+):
+    bridge, _, client, activity = sdk_boundary
+    client.notebooks.list.return_value = [SimpleNamespace(id="notebook-one")]
+    assert (await bridge.verify_connection()).state == "connected"
+    private_message = "provider detail: synthetic-account@example.invalid"
+    client.artifacts.list.side_effect = type(error_class, (Exception,), {})(
+        private_message
+    )
+
+    with pytest.raises(BridgeError) as failure:
+        await bridge.list_artifacts("notebook-one")
+    assert failure.value.code == code
+    assert failure.value.submission_state == "not_submitted"
+    assert private_message not in str(failure.value)
+    assert bridge.connection_status().state == connection
+    assert activity == ["open", "close"] * 2
