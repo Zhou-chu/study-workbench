@@ -6370,6 +6370,17 @@
       "sha256": "67094cd9c19bbbb8045c38dc9c95c1ed140384cdee73c2685e2f9a7ca44b73ac"
     },
     {
+      "path": "tests/test_v1_source_snapshot_contracts_unit.py",
+      "layer": "unit",
+      "targets": [
+        "api/source_snapshot_contracts.py",
+        "open_notebook/database/note_contract.py",
+        "open_notebook/domain/evidence.py"
+      ],
+      "reason": "Direct in-memory schema validation and serialization for source snapshots; no HTTP, persistence, provider or worker.",
+      "sha256": "00e2c83bc03505055c8cfa64f2dafbcee39f4ce4103ce312843aa61f7b22161b"
+    },
+    {
       "path": "tests/test_v1_source_snapshot_portable.py",
       "layer": "tool-integration",
       "targets": [
