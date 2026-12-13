@@ -91,6 +91,35 @@ def decode_notebooks(rows: object) -> list[RemoteNotebook]:
     return list(items.values())
 
 
+def decode_sources(rows: object) -> list[RemoteSource]:
+    def schema_error() -> BridgeError:
+        return BridgeError("REMOTE_SCHEMA_CHANGED", "Unexpected source listing schema.")
+
+    if not isinstance(rows, list):
+        raise schema_error()
+    items: dict[str, RemoteSource] = {}
+    for row in rows:
+        source_id = getattr(row, "id", None)
+        title = getattr(row, "title", None)
+        ready = getattr(row, "is_ready", None)
+        revision = getattr(row, "revision_id", None)
+        if not isinstance(source_id, str) or not source_id.strip():
+            raise schema_error()
+        if (title is not None and not isinstance(title, str)) or not isinstance(
+            ready, bool
+        ):
+            raise schema_error()
+        candidate = RemoteSource(
+            id=source_id,
+            title=title or "Untitled source",
+            status="ready" if ready else "processing",
+            revision_id=revision,
+        )
+        if items.setdefault(source_id, candidate) != candidate:
+            raise schema_error()
+    return list(items.values())
+
+
 class SDKNotebookLMBridge:
     def __init__(self, storage_path: Path | None = None, client_factory=None):
         self.storage_path = storage_path or Path(
@@ -271,22 +300,8 @@ class SDKNotebookLMBridge:
         rows = await self._call(
             lambda c: c.sources.list(remote_notebook_id, strict=True)
         )
-        if not isinstance(rows, list):
-            raise self._record_failure(
-                BridgeError(
-                    "REMOTE_SCHEMA_CHANGED", "Unexpected source listing schema."
-                )
-            )
         try:
-            items = [
-                RemoteSource(
-                    id=r.id,
-                    title=r.title or "Untitled source",
-                    status="ready" if r.is_ready else "processing",
-                    revision_id=getattr(r, "revision_id", None),
-                )
-                for r in rows
-            ]
+            items = decode_sources(rows)
         except Exception as exc:
             raise self._record_failure(exc) from None
         selected, next_cursor = page(items, offset)

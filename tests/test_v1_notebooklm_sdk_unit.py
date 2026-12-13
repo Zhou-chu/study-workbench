@@ -611,3 +611,61 @@ async def test_ambiguous_notebook_id_does_not_verify_connection(sdk_boundary, ro
     with pytest.raises(BridgeError) as exc:
         await bridge.list_notebooks()
     assert exc.value.code == "REMOTE_SCHEMA_CHANGED"
+
+
+@pytest.mark.asyncio
+async def test_duplicate_source_receipts_do_not_create_an_extra_page(sdk_boundary):
+    bridge, _, client, _ = sdk_boundary
+    rows = [
+        SimpleNamespace(id=f"s-{i}", title=f"Source {i}", is_ready=True)
+        for i in range(50)
+    ]
+    client.sources.list.return_value = [rows[0], *rows]
+    page = await bridge.list_sources("n-1")
+
+    assert [item.id for item in page.items] == [row.id for row in rows]
+    assert page.next_cursor is None
+    assert page.listing_complete
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"id": " "},
+        {"title": False},
+        {"is_ready": "false"},
+        {"is_ready": False},
+        {"revision_id": "new-revision"},
+    ],
+)
+async def test_ambiguous_source_rows_never_become_a_partial_listing(
+    sdk_boundary, fields
+):
+    bridge, _, client, activity = sdk_boundary
+    source = {"id": "s-1", "title": "Notes", "is_ready": True, "revision_id": "r-1"}
+    client.sources.list.return_value = [
+        SimpleNamespace(**source),
+        SimpleNamespace(**(source | fields)),
+    ]
+
+    with pytest.raises(BridgeError) as exc:
+        await bridge.list_sources("n-1")
+    assert exc.value.code == "REMOTE_SCHEMA_CHANGED"
+    capabilities = {
+        item.name: item for item in (await bridge.capabilities()).operations
+    }
+    assert capabilities["list_sources"].last_verified_at is None
+    assert activity == ["open", "close"]
+
+
+@pytest.mark.asyncio
+async def test_source_with_no_title_keeps_fallback_and_processing_state(sdk_boundary):
+    bridge, _, client, _ = sdk_boundary
+    client.sources.list.return_value = [
+        SimpleNamespace(id="s-1", title=None, is_ready=False),
+    ]
+    result = await bridge.list_sources("n-1")
+    assert [
+        (item.id, item.title, item.status, item.revision_id) for item in result.items
+    ] == [("s-1", "Untitled source", "processing", None)]
