@@ -13,6 +13,8 @@ from pathlib import Path
 from typing import Any, BinaryIO
 from uuid import uuid4
 
+from pydantic import ValidationError
+
 from .contracts import (
     SDK_VERSION,
     AudioRequest,
@@ -469,7 +471,7 @@ def classify_error(exc: Exception, *, mutation: bool = False) -> BridgeError:
     elif (
         "Parse" in name
         or "Decod" in name
-        or isinstance(exc, (AttributeError, TypeError, KeyError))
+        or isinstance(exc, (AttributeError, TypeError, KeyError, ValidationError))
     ):
         code, message = (
             "REMOTE_SCHEMA_CHANGED",

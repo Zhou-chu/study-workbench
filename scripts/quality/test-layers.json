@@ -6248,7 +6248,7 @@
         "open_notebook/integrations/notebooklm/sdk_adapter.py"
       ],
       "reason": "Pinned SDK options, file-cancel drain policy, bridge verification, paging, mapping and failure contracts. SDK construction/operations and filesystem metadata/actions replaced by in-memory doubles; no credential, file, subprocess or network.",
-      "sha256": "e73b85feba290e41e9cf8717d4c125ebede8fe928e3db498a966a48231cb0b83"
+      "sha256": "94f443507b6db9b8fa278d8a58323b802b754abb06d3fcd25667de5b33aaec4f"
     },
     {
       "path": "tests/test_v1_notebooklm_sources.py",

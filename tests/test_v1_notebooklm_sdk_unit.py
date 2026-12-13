@@ -500,3 +500,38 @@ async def test_artifact_listing_distinguishes_provider_failures_and_connection_h
     assert private_message not in str(failure.value)
     assert bridge.connection_status().state == connection
     assert activity == ["open", "close"] * 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("operation", ["source-list", "source-text", "audio-list"])
+async def test_invalid_provider_field_types_are_schema_errors(sdk_boundary, operation):
+    bridge, _, client, activity = sdk_boundary
+    client.sources.list.return_value = [
+        SimpleNamespace(id="s-1", title=42, is_ready=True)
+    ]
+    client.sources.get_fulltext.return_value = SimpleNamespace(
+        source_id="s-1", title="Notes", content={"unexpected": "shape"}
+    )
+    client.artifacts.list.return_value = [
+        SimpleNamespace(
+            id="audio-one",
+            title=42,
+            kind=SimpleNamespace(value="audio"),
+            status_str="queued",
+            source_ids=["s-1"],
+        )
+    ]
+
+    with pytest.raises(BridgeError) as failure:
+        if operation == "source-list":
+            await bridge.list_sources("n-1")
+        elif operation == "source-text":
+            await bridge.fetch_source_text(
+                FetchTextRequest(remote_notebook_id="n-1", remote_source_id="s-1")
+            )
+        else:
+            await bridge.list_artifacts("n-1")
+    assert failure.value.code == "REMOTE_SCHEMA_CHANGED"
+    assert "unexpected" not in str(failure.value)
+    assert bridge.connection_status().reason == "REMOTE_SCHEMA_CHANGED"
+    assert activity == ["open", "close"]
