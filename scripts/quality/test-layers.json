@@ -7602,8 +7602,8 @@
       "targets": [
         "scripts/v1/check_spa_artifacts.py"
       ],
-      "reason": "Direct canonical digest and path validation on literals. The tracked verifier module is loaded but no artifact or external tool runs.",
-      "sha256": "f026611e52e5788cec0fef9207b1b92609df13f5ade4ac034703ba7fe18e0dfa"
+      "reason": "Direct verifier decisions for release association, bundle and contract integrity. File reads, inventory and Git are in-memory doubles; no artifact, subprocess or external service runs.",
+      "sha256": "67b5987b5d6d6caed441730f3e72a779eb70b421fe59b1656ae694d64e0a229a"
     },
     {
       "path": "apps/web/scripts/build-manifest.unit.test.mjs",
