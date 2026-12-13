@@ -67,11 +67,28 @@ async def sdk_client(path: Path):
 
 
 def decode_notebooks(rows: object) -> list[RemoteNotebook]:
-    if not isinstance(rows, list) or any(not getattr(row, "id", None) for row in rows):
-        raise BridgeError(
+    def schema_error() -> BridgeError:
+        return BridgeError(
             "REMOTE_SCHEMA_CHANGED", "Unexpected notebook listing schema."
         )
-    return [RemoteNotebook(id=row.id, title=row.title) for row in rows]
+
+    if not isinstance(rows, list):
+        raise schema_error()
+    items: dict[str, RemoteNotebook] = {}
+    for row in rows:
+        notebook_id = getattr(row, "id", None)
+        title = getattr(row, "title", None)
+        if not isinstance(notebook_id, str) or not notebook_id.strip():
+            raise schema_error()
+        if not isinstance(title, str):
+            raise schema_error()
+        previous = items.get(notebook_id)
+        if previous is not None and previous.title != title:
+            raise schema_error()
+        # Preserve first occurrence order so repeats cannot shift page offsets.
+        if previous is None:
+            items[notebook_id] = RemoteNotebook(id=notebook_id, title=title)
+    return list(items.values())
 
 
 class SDKNotebookLMBridge:

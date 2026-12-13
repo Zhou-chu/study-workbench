@@ -579,3 +579,35 @@ async def test_audio_poll_waits_for_the_requested_task_receipt(sdk_boundary):
     assert (row.id, row.status) == ("audio-new", "processing")
     assert client.artifacts.poll_status.await_count == 2
     assert activity == ["open", "close"] * 2
+
+
+@pytest.mark.asyncio
+async def test_duplicate_notebook_receipts_do_not_distort_pagination(sdk_boundary):
+    bridge, _, client, _ = sdk_boundary
+    rows = [SimpleNamespace(id=f"n-{i}", title=f"Notebook {i}") for i in range(50)]
+    client.notebooks.list.return_value = [rows[0], *rows]
+    result = await bridge.list_notebooks()
+    assert [row.id for row in result.items] == [row.id for row in rows]
+    assert result.next_cursor is None
+    assert not result.listing_complete
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "row",
+    [
+        SimpleNamespace(id="n-1", title="Different title"),
+        SimpleNamespace(id="  ", title="Missing identity"),
+    ],
+)
+async def test_ambiguous_notebook_id_does_not_verify_connection(sdk_boundary, row):
+    bridge, _, client, _ = sdk_boundary
+    client.notebooks.list.return_value = [
+        SimpleNamespace(id="n-1", title="Study"),
+        row,
+    ]
+    result = await bridge.verify_connection()
+    assert (result.state, result.reason) == ("unavailable", "REMOTE_SCHEMA_CHANGED")
+    with pytest.raises(BridgeError) as exc:
+        await bridge.list_notebooks()
+    assert exc.value.code == "REMOTE_SCHEMA_CHANGED"
