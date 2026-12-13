@@ -156,7 +156,10 @@ it('keeps source processing receipts, notebook association and insight operation
         if (r.path.endsWith('/insights')) return r.method === 'GET' ? json([insight]) : json({ status: 'pending', source_id: id, transformation_id: 'summary', command_id: 'command:summary' });
         if (r.path.startsWith('/insights/') && r.method === 'GET') return json(insight);
         if (r.path.endsWith('/retry')) return json(sourceDetail);
-        return json({ success: true });
+        if (r.path.startsWith('/notebooks/')) return json({ message: r.method === 'POST'
+            ? 'Source linked to notebook successfully' : 'Source removed from notebook successfully' });
+        if (r.path.startsWith('/insights/')) return json({ message: 'Insight deleted successfully' });
+        return json({ message: 'Source deleted successfully' });
     } });
     expect(await api.sources.retry(id, c, 'retry')).toMatchObject({ id });
     await api.associations.set('n', id, true, c, 'link');
@@ -350,4 +353,25 @@ it('preserves the source and command identifiers when retry submission is uncert
     });
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ method: 'POST', path: '/sources/source%3Aalpha%3Afull/retry', operationKey: 'retry-once' });
+});
+
+it.each([
+    null,
+    [],
+    { success: true },
+    { message: ' \n ' },
+    { message: 42 },
+    { message: 'not applied', success: false },
+].map(payload => ({ payload })))('does not report a library mutation successful without a usable receipt: $payload', async ({ payload }) => {
+    const c = sourceContext(), calls: RequestSpec[] = [], id = legacySource.id;
+    const api = createLibraryApi({ send: async request => { calls.push(request); return json(payload); } });
+    const operations = [
+        () => api.sources.delete(id, c, 'delete-source'),
+        () => api.insights.delete('insight:one', c, 'delete-insight'),
+        () => api.associations.set('notebook:one', id, true, c, 'link'),
+        () => api.associations.set('notebook:one', id, false, c, 'unlink'),
+    ];
+    for (const operation of operations)
+        await expect(operation()).rejects.toMatchObject({ kind: 'invalid' });
+    expect(calls).toHaveLength(operations.length);
 });

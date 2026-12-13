@@ -342,7 +342,7 @@
         "apps/web/src/data/library-api.ts"
       ],
       "reason": "Direct library DTO, multipart and error identity checks use a fake send and fresh context fixtures; no session lifecycle transition is exercised.",
-      "sha256": "ecf2995dc2c05335554b5f5180e1c2701bce7a1a1d5bc55272dfe4bbf94dcf5e"
+      "sha256": "624fcbeb4afc1d49db37a1fcff2b76ea8ffda5d8b7410b76e670c1ca1a786c11"
     },
     {
       "path": "apps/web/src/data/library-api-session.test.ts",
@@ -727,7 +727,7 @@
         "apps/web/src/features/library/LibraryPage.tsx"
       ],
       "reason": "Actual library/router/session/query/draft stack follows import, detail, association, command, deletion and retained-creation workflows using fake HTTP responses; no live browser/server.",
-      "sha256": "532c2ab9870504abdf1cbc9cc51ef51cfc4fa95f5a6432a5de4c11e5234e68cf"
+      "sha256": "7b2f07840dcb7d9b4acc999b39e95a12aa5034e519ed0f29bf2027f91ba7cbd9"
     },
     {
       "path": "apps/web/src/features/library/native-lifecycle.test.tsx",

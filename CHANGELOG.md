@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep source and insight deletion and notebook link updates unconfirmed when the server returns an unreadable success receipt.
+
 - Keep repeated NotebookLM source entries from creating extra pages; reject conflicting source status or revision rather than showing an ambiguous list.
 
 - Keep NotebookLM notebook pagination stable when identical entries repeat, and stop verification if a notebook identity is ambiguous.

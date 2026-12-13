@@ -144,3 +144,16 @@ it('B3 inspector observes retained pending/unknown creation without opening an e
     expect(within(screen.getByRole('dialog')).getByText('Retained input')).toBeVisible();
     void sessionCoordinator;
 });
+
+it('keeps the source open when a delete response does not confirm the change', async () => {
+    const requests = libraryServer(r => r.method === 'DELETE' ? json(null) : undefined);
+    const h = await renderLibrary(detailPath);
+    await screen.findByText('Original source body');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Source' }));
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Confirm' }));
+    expect(await dialog.findByText(/Work may already be running/)).toBeVisible();
+    expect(dialog.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+    expect(h.router.state.location.pathname).toBe(detailPath);
+    expect(requests.filter(r => r.method === 'DELETE')).toHaveLength(1);
+});

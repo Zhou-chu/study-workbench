@@ -77,6 +77,11 @@ const id = (v: unknown) => {
     return s;
 };
 const nullable = (v: unknown) => v == null ? null : str(v);
+function requireLibraryReceipt(value: unknown): void {
+    const receipt = record(value);
+    if (!str(receipt.message).trim() || receipt.success === false)
+        throw new LibraryError('invalid');
+}
 const array = (v: unknown) => {
     if (!Array.isArray(v))
         throw new LibraryError('invalid');
@@ -287,7 +292,7 @@ export function createLibraryApi(transport: WebTransport) {
                     throw new LibraryError('invalid');
                 return out;
             },
-            async delete(s: string, c: DispatchContext, key: string) { await request('DELETE', sourcePath(s), c, undefined, undefined, key); },
+            async delete(s: string, c: DispatchContext, key: string) { requireLibraryReceipt(await request('DELETE', sourcePath(s), c, undefined, undefined, key)); },
             async retry(s: string, c: DispatchContext, key: string) {
                 const out = parseLibrarySource(await request('POST', sourcePath(s) + '/retry', c, undefined, undefined, key), true);
                 if (out.id !== s)
@@ -304,7 +309,7 @@ export function createLibraryApi(transport: WebTransport) {
             async available(s: string, c: DispatchContext, signal?: AbortSignal) { await response('HEAD', sourcePath(s) + '/download', c, signal); return true; }
         },
         associations: {
-            async set(n: string, s: string, linked: boolean, c: DispatchContext, key: string) { await request(linked ? 'POST' : 'DELETE', `/notebooks/${encodeURIComponent(id(n))}/sources/${encodeURIComponent(id(s))}`, c, undefined, undefined, key); },
+            async set(n: string, s: string, linked: boolean, c: DispatchContext, key: string) { requireLibraryReceipt(await request(linked ? 'POST' : 'DELETE', `/notebooks/${encodeURIComponent(id(n))}/sources/${encodeURIComponent(id(s))}`, c, undefined, undefined, key)); },
             async search(query: string, c: DispatchContext, signal?: AbortSignal) {
                 const r = record(await request('POST', '/search', c, signal, JSON.stringify({ query, type: 'text', search_sources: true, search_notes: false, limit: 100, minimum_score: 0.01 })));
                 const seen = new Set<string>();
@@ -335,7 +340,7 @@ export function createLibraryApi(transport: WebTransport) {
                     throw new LibraryError('invalid');
                 return { commandId: nullable(r.command_id), sourceId: s, transformationId: t };
             },
-            async delete(i: string, c: DispatchContext, key: string) { await request('DELETE', '/insights/' + encodeURIComponent(id(i)), c, undefined, undefined, key); }
+            async delete(i: string, c: DispatchContext, key: string) { requireLibraryReceipt(await request('DELETE', '/insights/' + encodeURIComponent(id(i)), c, undefined, undefined, key)); }
         },
         async embed(s: string, c: DispatchContext, key: string) {
             const r = record(await request('POST', '/embed', c, undefined, JSON.stringify({ item_id: s, item_type: 'source', async_processing: false }), key));
