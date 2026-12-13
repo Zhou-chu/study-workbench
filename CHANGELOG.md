@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Report an interrupted source read when the uncompressed response body does not match its advertised byte length.
+
 - Make the split Notebook UI reject malformed runtime and session status instead of choosing an incompatible login mode.
 
 - Keep podcast generation, retry and deletion unconfirmed when the server returns a blank or failed receipt; do not automatically repeat the action.

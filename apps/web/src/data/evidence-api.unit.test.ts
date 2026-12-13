@@ -41,3 +41,16 @@ it.each([
  expect(value).toHaveProperty('retainedMarkdown',expected);
  expect(JSON.stringify(value)).not.toMatch(/file_path|private|retained\\.md/);
 });
+
+it('rejects a shortened reader response even when the remaining JSON is readable', async () => {
+    const payload = JSON.stringify(readerDetail());
+    const length = new TextEncoder().encode(payload).byteLength;
+    const read = (headers: HeadersInit) => createEvidenceApi({
+        send: async () => new Response(payload, { headers }),
+    }).detail(request, sourceContext(), sessionCoordinator.current());
+    for (const headers of [{ 'Content-Length': String(length) }, {}, { 'Content-Length': '128', 'Content-Encoding': 'gzip' }] satisfies HeadersInit[]) {
+        await expect(read(headers)).resolves.toMatchObject({ extraction: { extraction_id: 'x-old' } });
+    }
+    await expect(read({ 'Content-Length': String(length + 1), 'Content-Encoding': 'identity' })).rejects.toMatchObject({ reason: 'interrupted' });
+    await expect(read({ 'Content-Length': String(length - 1) })).rejects.toMatchObject({ reason: 'interrupted' });
+});

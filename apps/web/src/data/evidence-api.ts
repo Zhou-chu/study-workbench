@@ -122,6 +122,9 @@ export function createEvidenceApi(transport: WebTransport) {
         }
         if (!r.body)
             throw new EvidenceReadError('interrupted');
+        // Fetch exposes decoded bytes; encoded responses advertise a wire length.
+        const encoding = r.headers.get('content-encoding')?.trim().toLowerCase();
+        const expectedLength = header !== null && (!encoding || encoding === 'identity') ? Number(header) : null;
         const reader = r.body.getReader(), chunks: Uint8Array[] = [];
         let size = 0;
         const abort = () => { void reader.cancel(); };
@@ -138,6 +141,8 @@ export function createEvidenceApi(transport: WebTransport) {
                     throw new EvidenceReadError('invalid');
                 chunks.push(next.value);
             }
+            if (expectedLength !== null && size !== expectedLength)
+                throw new EvidenceReadError('interrupted');
             const bytes = new Uint8Array(size);
             let offset = 0;
             for (const part of chunks) {
