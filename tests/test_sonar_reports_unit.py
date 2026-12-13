@@ -1,8 +1,17 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
-from scripts.ci.sonar_reports import ReportError, normalize_cobertura, normalize_lcov
+from scripts.ci.sonar_reports import (
+    PARTITION_ROOTS,
+    ReportError,
+    normalize_cobertura,
+    normalize_lcov,
+    prepare,
+)
 
 LCOV = b"TN:\nSF:src/index.ts\nFN:1,f\nFNDA:2,f\nDA:1,2\nBRDA:1,0,0,2\nLF:1\nLH:1\nend_of_record\n"
 COBERTURA = b"""<coverage version="7.14.3" lines-valid="1" lines-covered="1"
@@ -70,3 +79,37 @@ class SonarReportsTests(unittest.TestCase):
         ):
             with self.subTest(source=source), self.assertRaises(ReportError):
                 normalize_cobertura(source, {"api/test.py"})
+
+    def test_prepare_requires_unique_partition_ownership_before_writing(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle, output = root / "bundle", root / "normalized"
+            tracked = {"api/test.py"}
+            expected = {}
+            for partition, source_root in PARTITION_ROOTS.items():
+                relative = f"src/{partition}.ts"
+                canonical = f"{source_root}/{relative}" if source_root else relative
+                tracked.add(canonical)
+                record = LCOV.replace(b"src/index.ts", relative.encode())
+                partition_dir = bundle / partition
+                partition_dir.mkdir(parents=True)
+                (partition_dir / "lcov.info").write_bytes(record)
+                expected[f"{partition}.lcov.info"] = LCOV.replace(
+                    b"src/index.ts", canonical.encode()
+                )
+            (bundle / "python.xml").write_bytes(COBERTURA)
+            expected["python.xml"] = COBERTURA
+
+            duplicate = bundle / "quality-tooling" / "lcov.info"
+            original = duplicate.read_bytes()
+            duplicate.write_bytes((bundle / "node-tools" / "lcov.info").read_bytes())
+            revision = "a" * 40
+            with patch("scripts.ci.sonar_reports.tracked_files", return_value=tracked):
+                with self.assertRaisesRegex(ReportError, "multiple partitions"):
+                    prepare(root, revision, bundle, output)
+                self.assertFalse(output.exists())
+                duplicate.write_bytes(original)
+                prepare(root, revision, bundle, output)
+            self.assertEqual(
+                {p.name: p.read_bytes() for p in output.iterdir()}, expected
+            )
