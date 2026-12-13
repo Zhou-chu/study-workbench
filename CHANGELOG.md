@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Do not report NotebookLM as connected when its notebook list has an unreadable response format.
+
 - Distinguish an unsupported NotebookLM response format from a service outage when validating source text, source lists, or audio overviews.
 
 - Reject NotebookLM source text when the provider returns a different source ID, rather than associating the wrong text with the selected source.

@@ -66,6 +66,14 @@ async def sdk_client(path: Path):
         yield client
 
 
+def decode_notebooks(rows: object) -> list[RemoteNotebook]:
+    if not isinstance(rows, list) or any(not getattr(row, "id", None) for row in rows):
+        raise BridgeError(
+            "REMOTE_SCHEMA_CHANGED", "Unexpected notebook listing schema."
+        )
+    return [RemoteNotebook(id=row.id, title=row.title) for row in rows]
+
+
 class SDKNotebookLMBridge:
     def __init__(self, storage_path: Path | None = None, client_factory=None):
         self.storage_path = storage_path or Path(
@@ -114,13 +122,7 @@ class SDKNotebookLMBridge:
         self._status = ConnectionStatus(state="verifying")
         try:
             async with self._client() as client:
-                rows = await client.notebooks.list()
-                if not isinstance(rows, list) or any(
-                    not getattr(row, "id", None) for row in rows
-                ):
-                    raise BridgeError(
-                        "REMOTE_SCHEMA_CHANGED", "Unexpected notebook listing schema."
-                    )
+                decode_notebooks(await client.notebooks.list())
             verified_at = now()
             self._status = ConnectionStatus(
                 state="connected", last_verified_at=verified_at
@@ -232,14 +234,8 @@ class SDKNotebookLMBridge:
     async def list_notebooks(self, cursor: str | None = None) -> NotebookPage:
         offset = cursor_offset(cursor)
         rows = await self._call(lambda c: c.notebooks.list())
-        if not isinstance(rows, list):
-            raise self._record_failure(
-                BridgeError(
-                    "REMOTE_SCHEMA_CHANGED", "Unexpected notebook listing schema."
-                )
-            )
         try:
-            items = [RemoteNotebook(id=r.id, title=r.title) for r in rows]
+            items = decode_notebooks(rows)
         except Exception as exc:
             raise self._record_failure(exc) from None
         selected, next_cursor = page(items, offset)

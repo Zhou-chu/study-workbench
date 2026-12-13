@@ -143,7 +143,7 @@ async def test_missing_profile_is_not_opened_and_disconnect_clears_verification(
     sdk_boundary,
 ):
     bridge, profile, client, activity = sdk_boundary
-    client.notebooks.list.return_value = [SimpleNamespace(id="n")]
+    client.notebooks.list.return_value = [SimpleNamespace(id="n", title="Study")]
     assert (await bridge.verify_connection()).state == "connected"
     profile.is_file.return_value = False
     assert (await bridge.verify_connection()).reason == "PROFILE_MISSING"
@@ -389,7 +389,9 @@ async def test_invalid_paging_cursor_is_rejected_without_contacting_provider(
     sdk_boundary, cursor
 ):
     bridge, _, client, activity = sdk_boundary
-    client.notebooks.list.return_value = [SimpleNamespace(id="notebook-a")]
+    client.notebooks.list.return_value = [
+        SimpleNamespace(id="notebook-a", title="Study")
+    ]
     assert (await bridge.verify_connection()).state == "connected"
     client.notebooks.list.reset_mock()
     client.notebooks.list.side_effect = TimeoutError("provider is slow")
@@ -486,7 +488,9 @@ async def test_artifact_listing_distinguishes_provider_failures_and_connection_h
     sdk_boundary, error_class, code, connection
 ):
     bridge, _, client, activity = sdk_boundary
-    client.notebooks.list.return_value = [SimpleNamespace(id="notebook-one")]
+    client.notebooks.list.return_value = [
+        SimpleNamespace(id="notebook-one", title="Study")
+    ]
     assert (await bridge.verify_connection()).state == "connected"
     private_message = "provider detail: synthetic-account@example.invalid"
     client.artifacts.list.side_effect = type(error_class, (Exception,), {})(
@@ -535,3 +539,23 @@ async def test_invalid_provider_field_types_are_schema_errors(sdk_boundary, oper
     assert "unexpected" not in str(failure.value)
     assert bridge.connection_status().reason == "REMOTE_SCHEMA_CHANGED"
     assert activity == ["open", "close"]
+
+
+@pytest.mark.asyncio
+async def test_unreadable_notebook_titles_do_not_verify_connection(sdk_boundary):
+    bridge, _, client, activity = sdk_boundary
+    client.notebooks.list.return_value = [SimpleNamespace(id="n-1", title=42)]
+
+    verified = await bridge.verify_connection()
+    assert (verified.state, verified.reason) == ("unavailable", "REMOTE_SCHEMA_CHANGED")
+    capabilities = {row.name: row for row in (await bridge.capabilities()).operations}
+    assert capabilities["list_notebooks"].support == "temporarily_unavailable"
+    assert capabilities["list_notebooks"].last_verified_at is None
+    with pytest.raises(BridgeError) as exc:
+        await bridge.list_notebooks()
+    assert exc.value.code == "REMOTE_SCHEMA_CHANGED"
+
+    client.notebooks.list.return_value = [SimpleNamespace(id="n-1", title="Study")]
+    assert (await bridge.verify_connection()).state == "connected"
+    assert (await bridge.list_notebooks()).items[0].title == "Study"
+    assert activity == ["open", "close"] * 4
