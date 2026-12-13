@@ -19,9 +19,9 @@ export async function loadRuntimeConfig(signal?: AbortSignal): Promise<RuntimeCo
     if (!response.ok)
         throw new TransportResponseError('unavailable',response.status);
     const value = record(await response.json());
-    if (value.apiUrl !== '' || value.ui_transport_protocol !== 1 || !Array.isArray(value.client_contracts) || !value.client_contracts.every(item => typeof item === 'string') || !value.client_contracts.includes('workspace-view-v1') || !['legacy_password', 'device_sessions'].includes(String(value.auth_mode)) || (value.auth_mode === 'device_sessions' ? value.web_session_protocol !== 'bff-memory-v1' : value.web_session_protocol !== null))
+    if (value.apiUrl !== '' || value.ui_transport_protocol !== 1 || !Array.isArray(value.client_contracts) || !value.client_contracts.every(item => typeof item === 'string') || !value.client_contracts.includes('workspace-view-v1') || (value.auth_mode !== 'legacy_password' && value.auth_mode !== 'device_sessions') || (value.auth_mode === 'device_sessions' ? value.web_session_protocol !== 'bff-memory-v1' : value.web_session_protocol !== null))
         throw new ConfigurationError();
-    return Object.freeze({ apiUrl: '', auth_mode: value.auth_mode as RuntimeConfig['auth_mode'], web_session_protocol: value.web_session_protocol as RuntimeConfig['web_session_protocol'], client_contracts: Object.freeze([...value.client_contracts] as string[]), ui_transport_protocol: 1 });
+    return Object.freeze({ apiUrl: '', auth_mode: value.auth_mode, web_session_protocol: value.web_session_protocol as RuntimeConfig['web_session_protocol'], client_contracts: Object.freeze([...value.client_contracts] as string[]), ui_transport_protocol: 1 });
 }
 /** The config authorizes transport selection, never API feature readiness. */
 export async function loadClientCapabilities(context: DispatchContext, signal?: AbortSignal): Promise<ClientCapabilitiesV1> {
@@ -38,9 +38,12 @@ export type SessionMetadata = Readonly<{
     access_expires_at: string;
     refresh_expires_at: string;
 }>;
+const sessionKeys = new Set(['access_expires_at', 'generation', 'refresh_expires_at', 'session_id']);
+const statusPhases = new Set<string>(['anonymous', 'pending', 'authenticated', 'refresh-needed', 'reauth-required', 'unavailable']);
 export function parseSessionMetadata(value: unknown): SessionMetadata {
     const data = record(value);
-    if (Object.keys(data).sort().join(',') !== 'access_expires_at,generation,refresh_expires_at,session_id' || typeof data.session_id !== 'string' || !data.session_id || data.session_id.length > 80 || typeof data.access_expires_at !== 'string' || !Number.isFinite(Date.parse(data.access_expires_at)) || typeof data.refresh_expires_at !== 'string' || !Number.isFinite(Date.parse(data.refresh_expires_at)) || !Number.isSafeInteger(data.generation) || (data.generation as number) < 0)
+    const keys = Object.keys(data);
+    if (keys.length !== sessionKeys.size || keys.some(key => !sessionKeys.has(key)) || typeof data.session_id !== 'string' || !data.session_id || data.session_id.length > 80 || typeof data.access_expires_at !== 'string' || !Number.isFinite(Date.parse(data.access_expires_at)) || typeof data.refresh_expires_at !== 'string' || !Number.isFinite(Date.parse(data.refresh_expires_at)) || !Number.isSafeInteger(data.generation) || (data.generation as number) < 0)
         throw new ConfigurationError();
     return Object.freeze({ session_id: data.session_id, generation: data.generation as number, access_expires_at: data.access_expires_at, refresh_expires_at: data.refresh_expires_at });
 }
@@ -50,7 +53,7 @@ export function parseWebStatus(value: unknown): {
 } {
     const data = record(value);
     const web = record(data.web);
-    if (data.auth_enabled !== true || data.auth_mode !== 'device_sessions' || data.protocol_version !== 1 || !['anonymous', 'pending', 'authenticated', 'refresh-needed', 'reauth-required', 'unavailable'].includes(String(web.phase)))
+    if (data.auth_enabled !== true || data.auth_mode !== 'device_sessions' || data.protocol_version !== 1 || typeof web.phase !== 'string' || !statusPhases.has(web.phase))
         throw new ConfigurationError();
     const session = web.session === null ? null : parseSessionMetadata(web.session);
     if (web.phase === 'authenticated' && !session)

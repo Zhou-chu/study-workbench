@@ -7735,7 +7735,7 @@
         "apps/web/src/data/config.ts"
       ],
       "reason": "Direct runtime config and session metadata validation with a stubbed fetch and no mounted router, controller or live session.",
-      "sha256": "1e6e45472c34d7992c5b80cb1a4bb2d42ec9d93043ff9ece37cbb7bffc7cb99b"
+      "sha256": "4e70c74b35fd53f1f4af49229f166fb81fd6997971ef30cf6368ad767628655e"
     },
     {
       "path": "apps/web/src/features/library/classic-reference.unit.test.ts",
