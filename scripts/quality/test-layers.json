@@ -7395,7 +7395,7 @@
         "apps/web/src/features/sources/source-selection.ts"
       ],
       "reason": "Direct selection projection, explicit include and input limits using a synthetic selection object.",
-      "sha256": "e7f03e9c089a65c58d10e70a3dcd3a22348c6efbd33a445e791ef5c000486b5e"
+      "sha256": "a53c18040f4cb354cbc56ea30c82e20e067dda25996b44d035a5ea57d28acc89"
     },
     {
       "path": "apps/web/src/features/reader/reader.unit.test.ts",

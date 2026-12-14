@@ -32,29 +32,43 @@ export function sameSelection(a: SelectionIntent, b: SelectionIntent): boolean {
         left.page_index === right.page_index && left.evidence_id === right.evidence_id;
 }
 
-function versionInstant(value: unknown): number {
-    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/.test(value))
-        return NaN;
-    const day = value.slice(0, 10), midnight = new Date(day + 'T00:00:00Z');
-    // Date.parse alone normalizes impossible calendar dates.
-    return Number.isFinite(midnight.getTime()) && midnight.toISOString().slice(0, 10) === day ? Date.parse(value) : NaN;
+type VersionInstant = { wholeSecond: number; fraction: string };
+
+function versionInstant(value: unknown): VersionInstant | null {
+    const parts = typeof value === 'string'
+        ? /^(\d{4}-\d{2}-\d{2})(?:(T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:\d{2}))?$/.exec(value)
+        : null;
+    if (!parts) return null;
+    const [, day, time = '', fraction = '', zone = ''] = parts;
+    const midnight = new Date(day + 'T00:00:00Z');
+    // Date.parse normalizes impossible calendar days and truncates fractional precision.
+    const wholeSecond = Date.parse(day + time + zone);
+    if (!Number.isFinite(wholeSecond) || !Number.isFinite(midnight.getTime()) || midnight.toISOString().slice(0, 10) !== day)
+        return null;
+    return { wholeSecond, fraction: fraction.replace(/0+$/, '') };
+}
+
+function compareVersionInstants(left: VersionInstant, right: VersionInstant): number {
+    if (left.wholeSecond !== right.wholeSecond) return left.wholeSecond - right.wholeSecond;
+    return left.fraction === right.fraction ? 0 : left.fraction > right.fraction ? 1 : -1;
 }
 
 function latestVersionId(versions: readonly unknown[]): string | null {
     const seen = new Set<string>();
-    let latest: string | null = null, latestTime = -Infinity, tied = false;
+    let latest: string | null = null, latestTime: VersionInstant | null = null, tied = false;
     for (const version of versions) {
         if (isRecord(version) && version.projection_status) continue;
         if (!isRecord(version) || typeof version.source_version_id !== 'string' || !version.source_version_id.trim()) return null;
         const id = version.source_version_id, instant = versionInstant(version.created_at);
         // Do not treat stale known versions as current when another eligible row cannot be ordered.
-        if (!Number.isFinite(instant) || seen.has(id)) return null;
+        if (!instant || seen.has(id)) return null;
         seen.add(id);
-        if (instant > latestTime) {
+        const order = latestTime ? compareVersionInstants(instant, latestTime) : 1;
+        if (order > 0) {
             latest = id;
             latestTime = instant;
             tied = false;
-        } else if (instant === latestTime) {
+        } else if (order === 0) {
             tied = true;
         }
     }

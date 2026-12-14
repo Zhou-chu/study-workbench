@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Resolve the latest source revision when two versions were saved within the same millisecond. Keep equal instants ambiguous.
+
 - Skip cancelled source searches and discard obsolete responses before reading them.
 
 - Release retired reader requests without waiting for the previous response stream to finish cleaning up.

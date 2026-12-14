@@ -73,3 +73,17 @@ it('does not confirm a different scope or reading position', () => {
     expect(sameSelection(withoutReading, { ...withoutReading })).toBe(true);
     expect(sameSelection({ ...withoutReading, reading: null }, { ...withoutReading, reading: null })).toBe(true);
 });
+
+it('opens the newest source revision when two saved versions differ only below a millisecond', () => {
+    const older = {source_version_id:'older', created_at:'2026-12-14T01:02:03.123401Z'};
+    const newer = {source_version_id:'newer', created_at:'2026-12-14T09:02:03.123402+08:00'};
+    expect(defaultReadableVersionId([newer, older])).toBe('newer');
+    expect(latestEligibleVersionIds([{source_id:'s', versions:[older, newer]}])).toEqual(['newer']);
+});
+
+it('does not choose arbitrarily when equivalent time zones or trailing zeros describe the same instant', () => {
+    const utc = {source_version_id:'utc', created_at:'2026-12-14T01:02:03.1234Z'};
+    const other = {source_version_id:'other', created_at:'2026-12-14T09:02:03.123400+08:00'};
+    expect(defaultReadableVersionId([utc, other])).toBeNull();
+    expect(latestEligibleVersionIds([{source_id:'s', versions:[other, utc]}])).toEqual([]);
+});
