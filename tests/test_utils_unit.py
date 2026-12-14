@@ -108,12 +108,12 @@ class TestTextUtilities:
         assert thinking == ""
         assert cleaned == "123"
 
-    def test_parse_thinking_content_large_content(self):
-        """Test that very large content is not processed."""
+    def test_parse_thinking_content_large_plain_content(self):
+        """Large plain answers remain unchanged."""
         large_content = "x" * 200000  # > 100KB limit
         thinking, cleaned = parse_thinking_content(large_content)
 
-        # Should return unchanged due to size limit
+        # Plain answers are not truncated
         assert thinking == ""
         assert cleaned == large_content
 
@@ -276,3 +276,21 @@ def test_structured_chat_only_uses_visible_text_parts():
 def test_structured_metadata_alone_is_not_a_completed_answer():
     with pytest.raises(IncompleteGenerationError, match="empty response"):
         require_visible_chat_text([{"type": "reasoning", "text": "synthetic draft"}])
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ("<think>first</think>公开答案<think>unfinished", "公开答案"),
+        ("公开答案<think>unfinished", "公开答案"),
+        ("old draft</think>公开答案<think>second</think>。", "公开答案。"),
+        ("<think>" + "x" * 100_001 + "</think>公开答案", "公开答案"),
+    ],
+)
+def test_visible_reply_filters_unfinished_or_large_thinking_blocks(raw, expected):
+    assert require_visible_chat_text(raw) == expected
+
+
+def test_large_incomplete_thinking_block_is_not_a_reply():
+    with pytest.raises(IncompleteGenerationError, match="empty response"):
+        require_visible_chat_text("<think>" + "x" * 100_001)

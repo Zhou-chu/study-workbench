@@ -9,11 +9,8 @@ from typing import Tuple
 
 from open_notebook.exceptions import IncompleteGenerationError
 
-# Patterns for matching thinking content in AI responses
-# Standard pattern: <think>...</think>
-THINK_PATTERN = re.compile(r"<think>(.*?)</think>", re.DOTALL)
-# Pattern for malformed output: content</think> (missing opening tag)
-THINK_PATTERN_NO_OPEN = re.compile(r"^(.*?)</think>", re.DOTALL)
+THINK_OPEN = "<think>"
+THINK_CLOSE = "</think>"
 
 
 def remove_non_ascii(text: str) -> str:
@@ -68,41 +65,36 @@ def parse_thinking_content(content: str) -> Tuple[str, str]:
     if not isinstance(content, str):
         return "", str(content) if content is not None else ""
 
-    # Limit processing for very large content (100KB limit)
-    if len(content) > 100000:
+    opening = content.find(THINK_OPEN)
+    closing = content.find(THINK_CLOSE)
+    if opening < 0 and closing < 0:
         return "", content
 
-    # Find all well-formed thinking blocks
-    thinking_matches = THINK_PATTERN.findall(content)
+    visible: list[str] = []
+    hidden: list[str] = []
+    position = 0
+    # Some providers omit the first opening marker.
+    if closing >= 0 and (opening < 0 or closing < opening):
+        hidden.append(content[:closing].strip())
+        position = closing + len(THINK_CLOSE)
 
-    if thinking_matches:
-        # Join all thinking content with double newlines
-        thinking_content = "\n\n".join(match.strip() for match in thinking_matches)
+    while True:
+        opening = content.find(THINK_OPEN, position)
+        if opening < 0:
+            visible.append(content[position:])
+            break
+        visible.append(content[position:opening])
+        inside = opening + len(THINK_OPEN)
+        closing = content.find(THINK_CLOSE, inside)
+        if closing < 0:
+            # A generation can end mid-block even after emitting visible text.
+            hidden.append(content[inside:].strip())
+            break
+        hidden.append(content[inside:closing].strip())
+        position = closing + len(THINK_CLOSE)
 
-        # Remove all <think>...</think> blocks from the original content
-        cleaned_content = THINK_PATTERN.sub("", content)
-
-        # Clean up extra whitespace
-        cleaned_content = re.sub(r"\n\s*\n\s*\n", "\n\n", cleaned_content).strip()
-
-        return thinking_content, cleaned_content
-
-    # Handle malformed output: content</think> (missing opening tag)
-    # Some models like Nemotron output thinking without the opening <think> tag
-    malformed_match = THINK_PATTERN_NO_OPEN.match(content)
-    if malformed_match:
-        thinking_content = malformed_match.group(1).strip()
-        # Remove the thinking content and </think> tag
-        cleaned_content = content[malformed_match.end() :].strip()
-        return thinking_content, cleaned_content
-
-    # Handle truncated output: <think>content (no closing tag). The model ran
-    # out of output budget while still reasoning, so nothing is a real answer.
-    stripped = content.lstrip()
-    if stripped.startswith("<think>"):
-        return stripped[len("<think>") :].strip(), ""
-
-    return "", content
+    cleaned = re.sub(r"\n\s*\n\s*\n", "\n\n", "".join(visible)).strip()
+    return "\n\n".join(hidden), cleaned
 
 
 def clean_thinking_content(content: str) -> str:
