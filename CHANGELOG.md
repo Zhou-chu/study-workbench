@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Studio no longer confirms an explicit NotebookLM audio download when the provider only reports a remotely generated artifact without a local file.
+
 - Treat malformed NotebookLM audio readiness and download URL responses as provider schema errors rather than attempting a download.
 
 - Report NotebookLM source text and audio listing as verified only after a successful, validated read; preserve the verification history when reconnecting is required.

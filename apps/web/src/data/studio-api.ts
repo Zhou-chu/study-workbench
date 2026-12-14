@@ -182,6 +182,9 @@ export function parseStudioJob(value: unknown, binding: JobBinding): StudioJob {
             const artifact = parseLocalArtifact(a, binding.notebookId);
             return { ...out, downloaded: true, artifact };
         }
+        // Remote generation may finish before saving locally; an explicit download may not.
+        if (binding.operation === 'download')
+            invalid();
         return { ...out, downloaded: false, artifact: parseRemoteArtifact(a) };
     }
     return out;

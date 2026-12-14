@@ -134,3 +134,33 @@ it('downloads a generated audio artifact and preserves its MIME type and size',a
     expect(blob.type).toBe('audio/wav');
     expect(blob.size).toBe(data.length);
 });
+
+it('does not confirm an audio download that only reported remote generation', async () => {
+    const remote = {id:'remote-audio',title:'Seminar',kind:'audio',status:'ready',remote_source_ids:['s']};
+    const c = sourceContext();
+    const api = createStudioApi({send: async r => {
+        expect(r.path).toBe('/personal/notebooklm/artifacts/remote-audio/download');
+        expect(JSON.parse(String(r.body))).toEqual({notebook_id:'n',remote_notebook_id:'remote',idempotency_key:'k'});
+        return json({job_id:'j',notebook_id:'n',operation:'download',idempotency_key:'k',
+            state:'succeeded',submission_state:'not_submitted',result:{downloaded:false,artifact:remote}});
+    }});
+    await expect(api.downloadRemote('n','remote','remote-audio','k',c)).rejects.toMatchObject({kind:'invalid'});
+});
+
+it('accepts a finished download only with a local artifact receipt', async () => {
+    const c = sourceContext();
+    const artifact = {artifact_id:'audio:2',notebook_id:'n',mime_type:'audio/wav',sha256:'a'.repeat(64),byte_size:128};
+    const api = createStudioApi({send: async () => json({job_id:'j',notebook_id:'n',operation:'download',
+        idempotency_key:'k',state:'succeeded',submission_state:'not_submitted',result:{downloaded:true,artifact}})});
+    expect(await api.downloadRemote('n','remote','remote-audio','k',c)).toMatchObject({state:'succeeded',downloaded:true,artifact});
+});
+
+it('keeps a queued remote download observable without promising it has been saved', async () => {
+    const c = sourceContext();
+    const api = createStudioApi({send: async () => json({job_id:'j',notebook_id:'n',operation:'download',
+        idempotency_key:'k',state:'queued',submission_state:'not_submitted'},202)});
+    const result = await api.downloadRemote('n','remote','remote-audio','k',c);
+    expect(result).toMatchObject({state:'queued',jobId:'j'});
+    expect(result.downloaded).toBeUndefined();
+    expect(result.artifact).toBeUndefined();
+});
