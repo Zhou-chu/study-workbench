@@ -3209,7 +3209,7 @@
         "scripts/coverage-inventory.mjs"
       ],
       "reason": "Writes a real directory/source fixture and invokes filesystem inventory ordering, then removes it. UTF-16 policy assertions do not make real filesystem assembly a unit.",
-      "sha256": "422f39f7a95ce7ba2bd9a913a1ac0a783371146eee1fb5209ad718fb7111f3cb"
+      "sha256": "2dd7dc82599b9d74c9b4b2f494bf56508c5e2945738d61f3d713721482889184"
     },
     {
       "path": "scripts/coverage-inventory.test.mjs",
@@ -3325,7 +3325,7 @@
         "scripts/coverage-node-tests.mjs"
       ],
       "reason": "Real subprocess/filesystem/Git fixtures verify exact input and real empty-selection instrumenter behavior; separate reporter doubles only test dispatch, not coverage.",
-      "sha256": "4d9e016326ef89c7a8150e438ea4946aefb554b773ec858aabe41562d9e76b1a"
+      "sha256": "eb4aad5e5fcf075ae2f66e45e312f327d7d7717490052c9e493b5d29a1e2405d"
     },
     {
       "path": "scripts/coverage-unit-selection.test.mjs",
@@ -3401,18 +3401,19 @@
         "scripts/coverage-node-tests.mjs"
       ],
       "reason": "Creates real synthetic Git/source/package trees, executes actual Node child runners and interrupts a process group; fake report producers isolate workload but cannot make this unit. No real project test run is represented by fixture reports.",
-      "sha256": "973a05f710383f2a4a3ea8ba6c7764e9b675f19b6de6c7cf679e5c2f67f41a7b"
+      "sha256": "f52736b3d28fd83d4ec4aab9e24e9d49ed6d255e95bb2a12684c64703ba42369"
     },
     {
       "path": "scripts/tests/quality/config-node.test.mjs",
       "layer": "tool-integration",
       "targets": [
         "apps/web/vite.config.ts",
+        "apps/web/vite.preview.config.ts",
         "frontend/vitest.config.ts",
         "scripts/coverage-quality.config.ts"
       ],
       "reason": "Real esbuild bundles configs to disk, verifies source maps and evaluates generated CommonJS; compiler/build/filesystem integration, even without serving.",
-      "sha256": "15fc42a8ce08312b6b4ae736bdd35886edd856f8e8bd6c7df1995032764c7766"
+      "sha256": "be65c50063306e97578e23b11ccfc807268f4fc85d92ba590ca8dc84fa35eafe"
     },
     {
       "path": "scripts/tests/quality/configs.test.ts",
@@ -3452,7 +3453,7 @@
         "scripts/coverage-scope.mjs"
       ],
       "reason": "Exercises actual file inventories and temporary environments, Git fixture directories and child processes.",
-      "sha256": "624d22aba0dfd54698cb2ad1d3ff65a6963a503c8aab3a6e262de732ea58223a"
+      "sha256": "64f22e98c98674e07469c57021ffef7fcac9cffb1c0ff5cef69debbb4d5518ef"
     },
     {
       "path": "scripts/tests/quality/trusted-git.test.ts",

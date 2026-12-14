@@ -25,7 +25,7 @@ test('inventory preserves UTF-16 order, not numeric or locale collation', () => 
   const helperPaths=names.map(n=>join(root,'scripts','coverage-'+n+'.mjs'));
   assert.equal(JSON.stringify(qualityToolingFiles(root)),JSON.stringify(helperPaths.sort()));
   assert.deepEqual(qualityToolingFiles(root),order.map(n=>join(root,'scripts','coverage-'+n+'.mjs')));
-  assert.deepEqual(qualityConfigFiles(root),['apps/web/vite.config.ts','frontend/vitest.config.ts','scripts/coverage-quality.config.ts'].map(n=>join(root,n)));
+  assert.deepEqual(qualityConfigFiles(root),['apps/web/vite.config.ts','apps/web/vite.preview.config.ts','frontend/vitest.config.ts','scripts/coverage-quality.config.ts'].map(n=>join(root,n)));
   assert.deepEqual(inventory(root,'deployment-config','.'),['examples/easypanel/index.ts','frontend/next.config.ts'].map(n=>join(root,n)));
  } finally {rmSync(root,{recursive:true,force:true});}
 });

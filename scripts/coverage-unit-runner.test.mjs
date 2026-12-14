@@ -319,6 +319,7 @@ test("validated same-checkout artifact dispatches all eleven partitions and pres
   }
   for (const file of [
     "apps/web/vite.config.ts",
+    "apps/web/vite.preview.config.ts",
     "frontend/vitest.config.ts",
     "scripts/coverage-quality.config.ts",
     "scripts/coverage-deployment.config.ts",

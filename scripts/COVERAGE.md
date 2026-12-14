@@ -33,7 +33,7 @@ The legacy workspace must have its own compatible dependency installation before
 
 ## Repository-wide inventory and strict gate
 
-`npm run coverage:scope` audits tracked and untracked nonignored JS/TS against the declared partitions. It writes `coverage/scope-audit.json`. Build/lint/test configuration entrypoints are included across quality-tooling, quality-configs and deployment-config; the three TypeScript config modules use the dedicated c8 runtime harness. `examples/easypanel/index.ts` and `frontend/next.config.ts` are measured in deployment-config. Inclusion alone does not prove their coverage thresholds pass. `apps/web/public/theme-bootstrap.js` is included in node-tools, not discarded as a static asset.
+`npm run coverage:scope` audits tracked and untracked nonignored JS/TS against the declared partitions. It writes `coverage/scope-audit.json`. Build/lint/test configuration entrypoints are included across quality-tooling, quality-configs and deployment-config; the four TypeScript config modules use the dedicated c8 runtime harness. `examples/easypanel/index.ts` and `frontend/next.config.ts` are measured in deployment-config. Inclusion alone does not prove their coverage thresholds pass. `apps/web/public/theme-bootstrap.js` is included in node-tools, not discarded as a static asset.
 
 `npm run coverage:gate` requires every partition's last formal wrapper run to pass, have no missing/unexpected files, and match the current source digest. It compares raw integer counts (`10*covered > 9*total`) for all four metrics. Equal-to-90%, zero-total/N/A, malformed counts, missing or stale results fail. `npm run coverage:test` checks these policies and untouched-file inventory behavior.
 
@@ -67,7 +67,7 @@ The original 24-file tooling scope is now split into disjoint inventories:
   CLI and workspace configuration files, one worker. CLI entrypoints that would
   invoke full suites are deliberately not executed; their source remains at zero.
 - `npm run coverage -- --only=quality-configs`: official c8 + Node 24 + esbuild,
-  three real source files: `apps/web/vite.config.ts`, `frontend/vitest.config.ts`,
+  four real source files: `apps/web/vite.config.ts`, `apps/web/vite.preview.config.ts`, `frontend/vitest.config.ts`,
   and `scripts/coverage-quality.config.ts`. They are not dropped from the project
   denominator, only moved out of Vitest's unavoidable configuration exclusions.
 
@@ -78,7 +78,7 @@ workspace's ignored `coverage/quality-config-runtime` directory, so external
 packages resolve from the correct workspace. Tests assert each map resolves to
 the original source path and embeds its exact bytes. Stable per-source output
 paths plus require-cache invalidation preserve V8 branch accumulation across
-multiple environment cases. c8 remaps the actual native V8 counters to the three
+multiple environment cases. c8 remaps the actual native V8 counters to the four
 source files; neither counts nor maps are manually synthesized. Generated files
 are not first-party production source. Final source audits reject missing and
 unexpected paths independently for both partitions.

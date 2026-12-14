@@ -22,7 +22,7 @@ import {
 } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve, relative } from "node:path";
-import { auditReport, compareCoverageKeys, sourceDigest, inventory } from "./coverage-inventory.mjs";
+import { auditReport, compareCoverageKeys, sourceDigest, inventory, qualityConfigFiles } from "./coverage-inventory.mjs";
 // Vite's bundle loader follows relative local imports. A file: URL is
 // externalized to native ESM, which cannot resolve the base TS config's
 // extensionless imports (including those in the legacy frontend config).
@@ -205,9 +205,7 @@ export function runCoverage(
           "--src=apps/web",
           "--src=frontend",
           "--src=scripts",
-          "--include=apps/web/vite.config.ts",
-          "--include=frontend/vitest.config.ts",
-          "--include=scripts/coverage-quality.config.ts",
+          ...qualityConfigFiles(root).map(file => "--include=" + relative(root, file)),
           "--include=coverage/quality-config-runtime/*.cjs",
           "--include=frontend/coverage/quality-config-runtime/*.cjs",
           "--exclude-after-remap",

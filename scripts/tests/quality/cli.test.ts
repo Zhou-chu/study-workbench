@@ -18,7 +18,7 @@ function fixture(mode='valid'){
  const root=mkdtempSync(join(tmpdir(),'quality CLI space '));roots.push(root);execFileSync('git',['init','--quiet'],{cwd:root});
  put(root,'.gitignore','coverage/\nnode_modules/\n');
  put(root,'package.json',JSON.stringify({scripts:{pretest:'node -e "process.exit(0)"'}}));
- for(const file of ['examples/easypanel/index.ts','frontend/next.config.ts','apps/web/public/theme-bootstrap.js','frontend/start-server.js','apps/web/vite.config.ts','frontend/vitest.config.ts','scripts/coverage-quality.config.ts'])put(root,file,'export default {};');
+ for(const file of ['examples/easypanel/index.ts','frontend/next.config.ts','apps/web/public/theme-bootstrap.js','frontend/start-server.js','apps/web/vite.config.ts','apps/web/vite.preview.config.ts','frontend/vitest.config.ts','scripts/coverage-quality.config.ts'])put(root,file,'export default {};');
  for(const dir of ['packages/contracts','packages/domain','packages/web-transport','apps/bff','apps/web','frontend'])put(root,dir+'/src/main.ts','export const value=1;');
  put(root,'frontend/node_modules/next/package.json','{}');
  const sources=Object.fromEntries(Object.entries(coveragePartitions).map(([name,dir])=>[name,inventory(root,name,dir)]));

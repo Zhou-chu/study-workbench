@@ -53,10 +53,10 @@ it('repository scope marks tooling measured while retaining unknown executable g
 
 it('tool configs remain a separate complete disjoint denominator, including unexecuted files',()=>{
  const root=temp();mkdirSync(join(root,'scripts'),{recursive:true});mkdirSync(join(root,'apps/web'),{recursive:true});mkdirSync(join(root,'frontend'),{recursive:true});
- for(const file of ['scripts/coverage-quality.config.ts','apps/web/vite.config.ts','frontend/vitest.config.ts','scripts/coverage-unused.mjs'])writeFileSync(join(root,file),'export default {};');
- expect(qualityConfigFiles(root)).toHaveLength(3);expect(qualityToolingFiles(root)).toEqual([join(root,'scripts/coverage-unused.mjs')]);
- expect(auditReport(root,'quality-configs',null).missing).toHaveLength(3);
- expect(new Set([...qualityConfigFiles(root),...qualityToolingFiles(root)]).size).toBe(4);
+ for(const file of ['scripts/coverage-quality.config.ts','apps/web/vite.config.ts','apps/web/vite.preview.config.ts','frontend/vitest.config.ts','scripts/coverage-unused.mjs'])writeFileSync(join(root,file),'export default {};');
+ expect(qualityConfigFiles(root)).toHaveLength(4);expect(qualityToolingFiles(root)).toEqual([join(root,'scripts/coverage-unused.mjs')]);
+ expect(auditReport(root,'quality-configs',null).missing).toHaveLength(4);
+ expect(new Set([...qualityConfigFiles(root),...qualityToolingFiles(root)]).size).toBe(5);
 });
 
 it('production inventory distinguishes fixtures, declarations, tests and entrypoints for every workspace kind',()=>{

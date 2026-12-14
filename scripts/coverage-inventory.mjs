@@ -10,12 +10,12 @@ export function compareCoverageKeys(left, right) {
  return 0;
 }
 export function qualityConfigFiles(root) {
- return ['apps/web/vite.config.ts','frontend/vitest.config.ts','scripts/coverage-quality.config.ts'].map(file=>resolve(root,file)).sort(compareCoverageKeys);
+ return ['apps/web/vite.config.ts','apps/web/vite.preview.config.ts','frontend/vitest.config.ts','scripts/coverage-quality.config.ts'].map(file=>resolve(root,file)).sort(compareCoverageKeys);
 }
 export function qualityToolingFiles(root) {
  const scripts=resolve(root,'scripts');
  const helpers=existsSync(scripts)?readdirSync(scripts).filter(name=>/^coverage-.*\.(?:mjs|ts)$/.test(name)&&!/(?:\.test\.|\.d\.ts$)/.test(name)).map(name=>'scripts/'+name):[];
- const configs=['apps/web/coverage.config.ts','apps/bff/coverage.config.ts','packages/contracts/coverage.config.ts','packages/domain/coverage.config.ts','packages/web-transport/coverage.config.ts','frontend/coverage.config.ts','apps/web/vite.config.ts','eslint.config.mjs','frontend/eslint.config.mjs','frontend/postcss.config.mjs','frontend/vitest.config.ts'];
+ const configs=['apps/web/coverage.config.ts','apps/bff/coverage.config.ts','packages/contracts/coverage.config.ts','packages/domain/coverage.config.ts','packages/web-transport/coverage.config.ts','frontend/coverage.config.ts','apps/web/vite.config.ts','apps/web/vite.preview.config.ts','eslint.config.mjs','frontend/eslint.config.mjs','frontend/postcss.config.mjs','frontend/vitest.config.ts'];
  return [...helpers,...configs].filter(file=>existsSync(resolve(root,file))).map(file=>resolve(root,file)).filter(file=>!qualityConfigFiles(root).includes(file)).sort(compareCoverageKeys);
 }
 export function inventory(root,partition,directory) {

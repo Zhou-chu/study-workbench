@@ -39,3 +39,18 @@ test('official esbuild/Node loader preserves absent and explicit artifact identi
   await assert.rejects(loadConfig(resolve('apps/web/vite.config.ts')),SyntaxError);
  }finally{if(previous===undefined)delete process.env.SPA_ARTIFACT_IDENTITY;else process.env.SPA_ARTIFACT_IDENTITY=previous;}
 });
+
+test('Vercel preview uses only the synthetic entry and fails closed on HTML drift', async () => {
+ const {config}=await loadConfig(resolve('apps/web/vite.preview.config.ts'));
+ const plugin=config.plugins.find(entry=>entry.name==='notebook-synthetic-preview');
+ const {handler}=plugin.transformIndexHtml;
+ const shell=readFileSync(resolve('apps/web/index.html'),'utf8');
+ const output=handler(shell);
+ assert.ok(shell.includes('src="/src/main.tsx"'));
+ assert.ok(!output.includes('src="/src/main.tsx"'));
+ assert.ok(output.includes('src="/src/preview.tsx"'));
+ assert.ok(output.includes("connect-src 'none'; form-action 'none'; base-uri 'none'"));
+ assert.ok(output.includes('name="robots" content="noindex, nofollow"'));
+ assert.throws(()=>handler(shell.replace('src="/src/main.tsx"','src="/src/other.tsx"')), /could not be isolated/);
+ assert.throws(()=>handler(shell.replace('<head>','<head data-changed>')), /could not be isolated/);
+});
