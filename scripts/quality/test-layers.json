@@ -351,7 +351,7 @@
         "apps/web/src/data/library-api.ts"
       ],
       "reason": "The actual session generation advances while a synthetic JSON response is pending, coupling the library adapter and coordinator without a live network.",
-      "sha256": "ef4abfb5a6276d644e52a7c186d85f6cbe3d750ed8eff560979dcb806b4b88fc"
+      "sha256": "52efaa03bf4a4c994968581692f304dc5d65f36ac663f0b4451ad13f718bf7ee"
     },
     {
       "path": "apps/web/src/data/notebook-api.test.ts",

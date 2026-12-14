@@ -115,7 +115,7 @@ export function createLibraryApi(transport: WebTransport) {
             throw new RequestNotDispatchedError('superseded');
         const res = await transport.send({ method, path, context, ...(signal ? { signal } : {}), ...(body !== undefined ? { body } : {}), ...(key ? { operationKey: key } : {}) });
         if (!current()) {
-            void res.body?.cancel();
+            void res.body?.cancel().catch(() => {});
             throw new TransportResponseError('retired');
         }
         if (!res.ok) {
@@ -142,6 +142,8 @@ export function createLibraryApi(transport: WebTransport) {
             value = await res.json();
         }
         catch {
+            if (!current())
+                throw new TransportResponseError('retired');
             throw new LibraryError('invalid');
         }
         if (!current())

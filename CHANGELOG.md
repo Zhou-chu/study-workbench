@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Ignore library read failures from a previous session without hiding malformed responses from the current session.
+
 - Resolve the latest source revision when two versions were saved within the same millisecond. Keep equal instants ambiguous.
 
 - Skip cancelled source searches and discard obsolete responses before reading them.
