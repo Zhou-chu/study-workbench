@@ -1,4 +1,3 @@
-import { hasHtmlArtifactAttachmentMetadata } from '@study/contracts'
 import type { RecoveryPhase } from './session-coordinator.js'
 export function classifyAuthFailure(status: number, body: unknown): RecoveryPhase | null {
   const code = body && typeof body === 'object' && 'error' in body && body.error && typeof body.error === 'object' && 'code' in body.error ? body.error.code : undefined
@@ -13,12 +12,25 @@ export function classifyAuthFailure(status: number, body: unknown): RecoveryPhas
  * Attachment syntax is a compatibility boundary, never authentication evidence.
  */
 function htmlArtifactAttachment(response: Response, path: string): boolean {
-  if (!/^\/personal\/artifacts\/(?:[a-zA-Z0-9_:-]|%3[aA])+\/download$/.test(path)) return false
-  return hasHtmlArtifactAttachmentMetadata({
-    status: response.status,
-    hasLocation: response.headers.has('location'),
-    contentDisposition: response.headers.get('content-disposition'),
-  })
+  if (!/^\/personal\/artifacts\/(?:[a-zA-Z0-9_:-]|%3[aA])+\/download$/.test(path)
+    || ![200, 206].includes(response.status) || response.headers.has('location')) return false
+  const disposition = response.headers.get('content-disposition')?.trim()
+  if (!disposition || !/^attachment(?=\s*(?:;|$))/i.test(disposition)) return false
+  let rest = disposition.slice('attachment'.length).trim()
+  const names = new Set<string>()
+  while (rest) {
+    const part = /^;\s*([!#$%&'*+.^_`|~0-9a-z-]+)\s*=\s*("(?:[\x20-\x21\x23-\x5b\x5d-\x7e]|\\[\x20-\x7e])*"|[!#$%&'*+.^_`|~0-9a-z-]+)\s*/i.exec(rest)
+    if (!part) return false
+    const name = part[1]!.toLowerCase(), value = part[2]!
+    if (names.has(name)) return false
+    names.add(name)
+    if (name === 'filename*') {
+      if (!/^utf-8''(?:[!#$&+.^_`|~0-9a-z-]|%[0-9a-f]{2})+$/i.test(value)) return false
+      try { decodeURIComponent(value.slice(7)) } catch { return false }
+    }
+    rest = rest.slice(part[0].length)
+  }
+  return true
 }
 export function classifyIngressResponse(response: Response, path: string): 'ingress-unavailable' | 'unexpected-response' | null {
   if (response.redirected || response.type === 'opaqueredirect' || response.type === 'opaque' || response.status >= 300 && response.status < 400) return 'ingress-unavailable'

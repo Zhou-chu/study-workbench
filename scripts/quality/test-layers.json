@@ -2992,12 +2992,11 @@
       "path": "packages/contracts/src/boundaries.test.ts",
       "layer": "unit",
       "targets": [
-        "packages/contracts/src/artifact-attachment.ts",
         "packages/contracts/src/operation.ts",
         "packages/contracts/src/workspace-view.ts"
       ],
       "reason": "Logical public-wire parser boundary: raw POST outcome/receipt and projection cases use literal records and assert parse results. Internal parseDispatchReceipt is implementation logic, not an independently exercised protocol service; no I/O.",
-      "sha256": "dbe2c2be9b951382f9af390b14bafa3b2d6eb3448ce8a05f656f729e39cc69b7"
+      "sha256": "183115646d94eb5be554c8a1a5c929ccc4d7f6b16adb20e147b771acef7b17c3"
     },
     {
       "path": "packages/contracts/src/consumer.test.ts",
