@@ -4026,6 +4026,17 @@
       "sha256": "8810826f810f53bf4f16c25a339eda162edb3ec0030d891ebb6bb1e153c279a8"
     },
     {
+      "path": "tests/test_command_status_unit.py",
+      "layer": "unit",
+      "targets": [
+        "api/command_service.py",
+        "api/podcast_service.py",
+        "open_notebook/utils/command_status.py"
+      ],
+      "reason": "Direct response contract with synthetic status objects and mocked command lookups; no database, network or worker.",
+      "sha256": "2dfed67dfee317ad0035f31f549d07b715c507ba2f3be5c4fb0d969440722217"
+    },
+    {
       "path": "tests/test_domain_source_records_unit.py",
       "layer": "unit",
       "targets": [

@@ -8,6 +8,7 @@ from surreal_commands import get_command_status
 from open_notebook.domain.notebook import Notebook
 from open_notebook.exceptions import CommandSubmissionUnknownError
 from open_notebook.podcasts.models import EpisodeProfile, PodcastEpisode, SpeakerProfile
+from open_notebook.utils.command_status import serialize_command_status
 from open_notebook.utils.command_submission import submit_command
 
 
@@ -123,21 +124,7 @@ class PodcastService:
         """Get status of a podcast generation job"""
         try:
             status = await get_command_status(job_id)
-            return {
-                "job_id": job_id,
-                "status": status.status if status else "unknown",
-                "result": status.result if status else None,
-                "error_message": getattr(status, "error_message", None)
-                if status
-                else None,
-                "created": str(status.created)
-                if status and hasattr(status, "created") and status.created
-                else None,
-                "updated": str(status.updated)
-                if status and hasattr(status, "updated") and status.updated
-                else None,
-                "progress": getattr(status, "progress", None) if status else None,
-            }
+            return serialize_command_status(job_id, status)
         except Exception as e:
             logger.error(f"Failed to get podcast job status: {e}")
             raise HTTPException(status_code=500, detail="Failed to get job status")
