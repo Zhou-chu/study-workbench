@@ -894,7 +894,7 @@
         "apps/web/src/features/auth/session.ts"
       ],
       "reason": "Real reader owner/selection writes/controller recovery and late completion fences; PDF engine and network fake, independent application lifecycle remains real.",
-      "sha256": "5a31d025b25a028b9d17ff34a4ba39b40b5c1a2f36a8ad71143b888e168d90b7"
+      "sha256": "b67d1ec588436d430e21cedde030c628d0db360474ebcd9938f5a86daaa3bd99"
     },
     {
       "path": "apps/web/src/features/reader/reader.test.tsx",

@@ -200,3 +200,26 @@ it.each([null, 2])('does not guess PDF pagination after parse failure with extra
         expect(next).toBeDisabled();
     }
 });
+
+it('retries a failed manual download without reloading the reader or losing its search', async () => {
+    const value = readerDetail();
+    Object.assign(value.version, { original_status: 'available', byte_size: 12, sha256: 'a'.repeat(64) });
+    let reads = 0, downloads = 0;
+    sourceServer(request => {
+        const path = new URL(request.url).pathname;
+        if (path.endsWith('/download')) { downloads++; return json({}, 503); }
+        if (path.includes('/source-versions/')) { reads++; return json(value); }
+        return json({});
+    });
+    await renderSourceFeature(<Panel/>, '/notebooks/n');
+    fireEvent.click(screen.getByRole('button', { name: 'Open retained source' }));
+    const download = await screen.findByRole('button', { name: 'Download original version' });
+    const search = screen.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: 'proof' } });
+    fireEvent.click(download);
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(downloads).toBe(2));
+    expect(reads).toBe(1);
+    expect(search).toHaveValue('proof');
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible();
+});

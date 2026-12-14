@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Retry a failed original-file download directly without reloading the current reader view.
+
 - Skip cancelled Notebook navigation requests and release late responses without reading them.
 
 - Sort recently viewed notebooks and sources by the actual time viewed, including records with different timezone formats.

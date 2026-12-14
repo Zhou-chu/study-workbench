@@ -25,7 +25,7 @@ function ReaderDocument({ intent, onClose, onPositionChange, positionSave, maint
     const { transport } = useAppData(), { t, reader: m } = useI18n();
     const session = useWorkbenchSnapshot();
     const api = useMemo(() => transport ? createEvidenceApi(transport) : null, [transport]);
-    const [detail, setDetail] = useState<ReaderDetail | null>(null), [blob, setBlob] = useState<Blob | null>(null), [page, setPage] = useState(intent.initialPage), [search, setSearch] = useState(''), [zoom, setZoom] = useState<PdfZoom>('fit'), [revision, setRevision] = useState(0), [loading, setLoading] = useState(false), [failure, setFailure] = useState<string | null>(null), [downloadFailure, setDownloadFailure] = useState<string | null>(null), [downloading, setDownloading] = useState(false);
+    const [detail, setDetail] = useState<ReaderDetail | null>(null), [blob, setBlob] = useState<Blob | null>(null), [page, setPage] = useState(intent.initialPage), [search, setSearch] = useState(''), [zoom, setZoom] = useState<PdfZoom>('fit'), [revision, setRevision] = useState(0), [loading, setLoading] = useState(false), [failure, setFailure] = useState<string | null>(null), [downloadFailure, setDownloadFailure] = useState<{ reason: EvidenceReadError['reason']; action: 'preview' | 'download' } | null>(null), [downloading, setDownloading] = useState(false);
     const [pdfPageEvidence, setPdfPageEvidence] = useState<PdfPageEvidence | null>(null);
     const queuedPage = useRef<{ page: number; generation: number } | null>(null);
     const positionChange = useRef(onPositionChange);
@@ -91,7 +91,7 @@ function ReaderDocument({ intent, onClose, onPositionChange, positionSave, maint
                         const original = await api.download(value.version, request.context, request.generation, abort.signal);
                         if (ownsRead()) setBlob(original);
                     } catch (error) {
-                        if (ownsRead()) setDownloadFailure(error instanceof EvidenceReadError ? error.reason : 'interrupted');
+                        if (ownsRead()) setDownloadFailure({ reason: error instanceof EvidenceReadError ? error.reason : 'interrupted', action: 'preview' });
                     }
                 }
             } catch (error) {
@@ -116,7 +116,7 @@ function ReaderDocument({ intent, onClose, onPositionChange, positionSave, maint
         manual.current = true; const next = pageCount ? Math.min(value, pageCount - 1) : value; setPage(next); setTextPosition({ kind: 'page', page: next }); if (intent.source_version_id)
         onPositionChange({ source_version_id: intent.source_version_id, page_index: next }); };
     const download = async () => {
-        if (!api || !detail || downloadOwner.current || !current()) return;
+        if (!api || !detail || loading || downloadOwner.current || !current()) return;
         const abort = new AbortController(), request = { ...intent, context: freezeDispatchContext(readTurnContext()!), generation: sessionCoordinator.current() };
         downloadOwner.current = abort;
         const ownsRead = () => downloadOwner.current === abort && !abort.signal.aborted && readerIsCurrent(request) && current();
@@ -131,11 +131,19 @@ function ReaderDocument({ intent, onClose, onPositionChange, positionSave, maint
             a.click();
             setTimeout(() => URL.revokeObjectURL(url), 0);
         } catch (error) {
-            if (ownsRead()) setDownloadFailure(error instanceof EvidenceReadError ? error.reason : 'interrupted');
+            if (ownsRead()) setDownloadFailure({ reason: error instanceof EvidenceReadError ? error.reason : 'interrupted', action: 'download' });
         } finally {
             off();
             if (downloadOwner.current === abort) { downloadOwner.current = null; setDownloading(false); }
         }
+    };
+    const retry = () => {
+        if (!failure && downloadFailure?.action === 'download') {
+            void download();
+            return;
+        }
+        setDownloadFailure(null);
+        setRevision(n => n + 1);
     };
     return <section ref={pane} className="reader-pane" role={narrow ? 'dialog' : 'region'} aria-modal={narrow ? true : undefined} aria-label={t.workbench.reader} onKeyDown={e => { if (e.key === 'Escape') {
         e.stopPropagation();
@@ -157,7 +165,7 @@ function ReaderDocument({ intent, onClose, onPositionChange, positionSave, maint
         // A later explicit page action can still supply a fresh request.
         if (event.target === event.currentTarget)
             setTextPosition(null);
-    }}><CitationContext citation={intent.citation} provenance={evidence?.provenance ?? detail?.version.provenance} independentSupport={evidence?.independent_support}/>{!intent.source_version_id && <p role="status">{intent.citation?.kind === 'remote_unmapped' ? t.workbench.remoteUnmapped : m.unavailable}</p>}{loading && <p role="status">{t.common.loading}</p>}{failure && <p role="alert">{failure === 'unavailable' ? m.unavailable : t.workbench.readerLoadFailed}</p>}{(failure || downloadFailure) && <Button disabled={loading || !ready} onClick={() => { setDownloadFailure(null); setRevision(n => n + 1); }}>{t.workbench.retry}</Button>}{downloadFailure && <p role="alert">{downloadFailure === 'missing' ? t.workbench.originalMissing : downloadFailure === 'invalid' ? m.invalid : t.workbench.readerDownloadFailed}</p>}{detail && <>{maintenance?.(detail)}{detail.version.original_status !== 'available' ? <p role="status">{t.workbench.originalMissing}</p> : <Button disabled={downloading || !ready} onClick={() => { void download(); }}>{t.workbench.downloadOriginal}</Button>}{detail.version.mime_type === 'application/pdf' && <>{blob ? <PdfView blob={blob} pageIndex={page} zoom={zoom} onZoomChange={setZoom} onPageEvidence={setPdfPageEvidence} fallbackText={blocks.filter(b => b.page_index === page).map(b => b.text).join('\n')}/> : !loading && <PdfTextFallback text={blocks.filter(b => b.page_index === page).map(b => b.text).join('\n')}/>}<p className="panel-hint">{t.workbench.highlightUnavailable}</p></>}{intent.citation && !locator && <p className="panel-hint">{t.workbench.quoteMismatch}</p>}<TextView position={detail.version.mime_type === 'application/pdf' ? null : textPosition} blocks={blocks} search={search} onSearchChange={setSearch} locator={locator} quote={typeof intent.citation?.quote === 'string' ? intent.citation.quote : null} onPage={changePage}/></>}</div>{positionSave && <div className="reader-save-notice"><p role="status">{m.unsaved}</p><Button disabled={positionSave.blocked} onClick={() => {
+    }}><CitationContext citation={intent.citation} provenance={evidence?.provenance ?? detail?.version.provenance} independentSupport={evidence?.independent_support}/>{!intent.source_version_id && <p role="status">{intent.citation?.kind === 'remote_unmapped' ? t.workbench.remoteUnmapped : m.unavailable}</p>}{loading && <p role="status">{t.common.loading}</p>}{failure && <p role="alert">{failure === 'unavailable' ? m.unavailable : t.workbench.readerLoadFailed}</p>}{(failure || downloadFailure) && <Button disabled={loading || downloading || !ready} onClick={retry}>{t.workbench.retry}</Button>}{downloadFailure && <p role="alert">{downloadFailure.reason === 'missing' ? t.workbench.originalMissing : downloadFailure.reason === 'invalid' ? m.invalid : t.workbench.readerDownloadFailed}</p>}{detail && <>{maintenance?.(detail)}{detail.version.original_status !== 'available' ? <p role="status">{t.workbench.originalMissing}</p> : <Button disabled={loading || downloading || !ready} onClick={() => { void download(); }}>{t.workbench.downloadOriginal}</Button>}{detail.version.mime_type === 'application/pdf' && <>{blob ? <PdfView blob={blob} pageIndex={page} zoom={zoom} onZoomChange={setZoom} onPageEvidence={setPdfPageEvidence} fallbackText={blocks.filter(b => b.page_index === page).map(b => b.text).join('\n')}/> : !loading && <PdfTextFallback text={blocks.filter(b => b.page_index === page).map(b => b.text).join('\n')}/>}<p className="panel-hint">{t.workbench.highlightUnavailable}</p></>}{intent.citation && !locator && <p className="panel-hint">{t.workbench.quoteMismatch}</p>}<TextView position={detail.version.mime_type === 'application/pdf' ? null : textPosition} blocks={blocks} search={search} onSearchChange={setSearch} locator={locator} quote={typeof intent.citation?.quote === 'string' ? intent.citation.quote : null} onPage={changePage}/></>}</div>{positionSave && <div className="reader-save-notice"><p role="status">{m.unsaved}</p><Button disabled={positionSave.blocked} onClick={() => {
         positionSave.onSave();
         // Keep focus in the reader when successful recovery removes this action.
         pane.current?.querySelector<HTMLButtonElement>('.reader-header button')?.focus({ preventScroll: true });
