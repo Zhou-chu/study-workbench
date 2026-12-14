@@ -669,3 +669,69 @@ async def test_source_with_no_title_keeps_fallback_and_processing_state(sdk_boun
     assert [
         (item.id, item.title, item.status, item.revision_id) for item in result.items
     ] == [("s-1", "Untitled source", "processing", None)]
+
+
+@pytest.mark.asyncio
+async def test_successful_source_text_and_audio_listing_publish_verified_capabilities(
+    sdk_boundary,
+):
+    bridge, _, client, _ = sdk_boundary
+    client.notebooks.list.return_value = [SimpleNamespace(id="n", title="Study")]
+    await bridge.verify_connection()
+    client.sources.get_fulltext.return_value = SimpleNamespace(
+        source_id="s", title="Notes", content="Synthetic text"
+    )
+    client.artifacts.list.return_value = []
+
+    async def capabilities():
+        return {row.name: row for row in (await bridge.capabilities()).operations}
+
+    operations = ("fetch_source_text", "list_artifacts")
+    before = await capabilities()
+    assert [before[name].support for name in operations] == ["unverified"] * 2
+    await bridge.fetch_source_text(
+        FetchTextRequest(remote_notebook_id="n", remote_source_id="s")
+    )
+    assert await bridge.list_artifacts("n") == []
+
+    after = await capabilities()
+    assert [after[name].support for name in operations] == ["available"] * 2
+    assert all(after[name].last_verified_at for name in operations)
+    assert after["download_artifact"].support == "unverified"
+    assert after["ask"].support == "unsupported"
+
+    auth_error = type("AuthError", (Exception,), {})
+    client.sources.get_fulltext.side_effect = auth_error("synthetic failure")
+    with pytest.raises(BridgeError) as reauth:
+        await bridge.fetch_source_text(
+            FetchTextRequest(remote_notebook_id="n", remote_source_id="s")
+        )
+    assert reauth.value.code == "NEEDS_REAUTH"
+    unavailable = await capabilities()
+    for name in operations:
+        assert unavailable[name].support == "temporarily_unavailable"
+        assert unavailable[name].last_verified_at == after[name].last_verified_at
+
+
+@pytest.mark.asyncio
+async def test_invalid_artifact_and_source_receipts_do_not_verify_operations(
+    sdk_boundary,
+):
+    bridge, _, client, _ = sdk_boundary
+    client.artifacts.list.return_value = SimpleNamespace()
+    client.sources.get_fulltext.return_value = SimpleNamespace(
+        source_id="not-the-selected-source", title="Notes", content="Synthetic text"
+    )
+
+    with pytest.raises(BridgeError) as invalid:
+        await bridge.list_artifacts("n")
+    assert invalid.value.code == "REMOTE_SCHEMA_CHANGED"
+    with pytest.raises(BridgeError) as mismatch:
+        await bridge.fetch_source_text(
+            FetchTextRequest(remote_notebook_id="n", remote_source_id="s")
+        )
+    assert mismatch.value.code == "REMOTE_SCHEMA_CHANGED"
+    capabilities = {row.name: row for row in (await bridge.capabilities()).operations}
+    for name in ("fetch_source_text", "list_artifacts"):
+        assert capabilities[name].last_verified_at is None
+        assert capabilities[name].support == "temporarily_unavailable"

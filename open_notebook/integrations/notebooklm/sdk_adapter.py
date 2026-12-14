@@ -346,11 +346,13 @@ class SDKNotebookLMBridge:
                     "REMOTE_SCHEMA_CHANGED",
                     "The provider returned text for a different source.",
                 )
-            return RemoteTextResult(
+            result = RemoteTextResult(
                 remote_source_id=row.source_id, title=row.title, content=row.content
             )
         except Exception as exc:
             raise self._record_failure(exc) from None
+        self._verified["fetch_source_text"] = now()
+        return result
 
     async def ask(self, request: BridgeAskRequest) -> BridgeAnswer:
         # There is no safe environment-variable bypass. Real isolation validation
@@ -381,7 +383,7 @@ class SDKNotebookLMBridge:
                 )
             )
         try:
-            return [
+            items = [
                 RemoteArtifact(
                     id=r.id,
                     title=r.title,
@@ -393,6 +395,8 @@ class SDKNotebookLMBridge:
             ]
         except Exception as exc:
             raise self._record_failure(exc) from None
+        self._verified["list_artifacts"] = now()
+        return items
 
     async def get_artifact(
         self, remote_notebook_id: str, remote_task_id: str
