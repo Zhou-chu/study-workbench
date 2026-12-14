@@ -423,12 +423,19 @@ class SDKNotebookLMBridge:
             )
         )
         try:
-            ready = (
-                row.id == request.remote_artifact_id
-                and str(row.kind.value) == "audio"
-                and row.is_completed
+            matches = (
+                row.id == request.remote_artifact_id and str(row.kind.value) == "audio"
             )
+            ready = False
+            if matches:
+                if not isinstance(row.is_completed, bool):
+                    raise TypeError(
+                        "The SDK returned a non-boolean audio readiness flag."
+                    )
+                ready = row.is_completed
             url = row.url if ready else None
+            if url is not None and not isinstance(url, str):
+                raise TypeError("The SDK returned a non-text audio URL.")
         except (AttributeError, TypeError) as exc:
             raise self._record_failure(exc) from None
         if not ready:
@@ -436,7 +443,7 @@ class SDKNotebookLMBridge:
                 "ARTIFACT_NOT_READY",
                 "The verified artifact is not a completed audio overview.",
             )
-        if not url:
+        if not url or not url.strip():
             raise BridgeError(
                 "ARTIFACT_DOWNLOAD_UNAVAILABLE",
                 "The SDK supplied no downloadable asset URL.",

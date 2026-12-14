@@ -735,3 +735,85 @@ async def test_invalid_artifact_and_source_receipts_do_not_verify_operations(
     for name in ("fetch_source_text", "list_artifacts"):
         assert capabilities[name].last_verified_at is None
         assert capabilities[name].support == "temporarily_unavailable"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"is_completed": "processing"},
+        {"is_completed": None},
+        {"url": 22},
+        {"url": ["https://example.invalid/audio.mp3"]},
+    ],
+)
+async def test_malformed_audio_metadata_never_hands_off_to_downloader(
+    sdk_boundary,
+    monkeypatch,
+    overrides,
+):
+    bridge, _, client, _ = sdk_boundary
+    client.artifacts.get.return_value = SimpleNamespace(
+        **{
+            "id": "a",
+            "kind": SimpleNamespace(value="audio"),
+            "is_completed": True,
+            "url": "https://example.invalid/audio.mp3",
+            **overrides,
+        }
+    )
+    transport = AsyncMock()
+    monkeypatch.setattr(
+        "open_notebook.integrations.notebooklm.sdk_adapter.download_signed_asset",
+        transport,
+    )
+    with pytest.raises(BridgeError) as problem:
+        await bridge.download_artifact(
+            DownloadRequest(
+                remote_notebook_id="n",
+                remote_artifact_id="a",
+                output_path="unused.mp3",
+            )
+        )
+    assert problem.value.code == "REMOTE_SCHEMA_CHANGED"
+    assert bridge.connection_status().reason == "REMOTE_SCHEMA_CHANGED"
+    transport.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_audio_download_passes_validated_identity_and_budget_to_transport(
+    sdk_boundary,
+    monkeypatch,
+):
+    bridge, _, client, _ = sdk_boundary
+    client.artifacts.get.return_value = SimpleNamespace(
+        id="a",
+        kind=SimpleNamespace(value="audio"),
+        is_completed=True,
+        url="https://example.invalid/audio.mp3",
+    )
+    result = SimpleNamespace(path="unused.mp3")
+    transport = AsyncMock(return_value=result)
+    monkeypatch.setattr(
+        "open_notebook.integrations.notebooklm.sdk_adapter.download_signed_asset",
+        transport,
+    )
+    assert (
+        await bridge.download_artifact(
+            DownloadRequest(
+                remote_notebook_id="n",
+                remote_artifact_id="a",
+                output_path="unused.mp3",
+                max_bytes=4096,
+            )
+        )
+        is result
+    )
+    client.artifacts.get.assert_awaited_once_with("n", "a")
+    transport.assert_awaited_once()
+    url, path, max_bytes, _ = transport.await_args.args
+    assert (url, path, max_bytes) == (
+        "https://example.invalid/audio.mp3",
+        Path("unused.mp3"),
+        4096,
+    )
