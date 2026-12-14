@@ -101,6 +101,10 @@ export function parseReaderDetail(value: unknown, expected: ReaderRequest): Read
 }
 export const MAX_ORIGINAL_BYTES = 64 * 1024 * 1024;
 const MAX_DETAIL_BYTES = 16 * 1024 * 1024;
+// Stream cleanup is best-effort and must not delay an already determined outcome.
+function releaseBody(body: { cancel: () => Promise<void> } | null) {
+    void body?.cancel().catch(() => {});
+}
 export function createEvidenceApi(transport: WebTransport) {
     function fence(context: DispatchContext, generation: number, signal?: AbortSignal) { if (signal?.aborted || !canDispatch(context, readTurnContext()) || generation !== sessionCoordinator.current())
         throw new TransportResponseError('retired'); }
@@ -108,16 +112,16 @@ export function createEvidenceApi(transport: WebTransport) {
         fence(context, generation, signal);
     }
     catch (e) {
-        void r.body?.cancel();
+        releaseBody(r.body);
         throw e;
     } if (!r.ok) {
-        void r.body?.cancel();
+        releaseBody(r.body);
         throw new EvidenceReadError(r.status === 404 ? 'unavailable' : 'interrupted');
     } return r; }
     async function readBounded(r: Response, limit: number, context: DispatchContext, generation: number, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
         const header = r.headers.get('content-length');
         if (header !== null && (!/^\d+$/.test(header) || Number(header) > limit)) {
-            void r.body?.cancel();
+            releaseBody(r.body);
             throw new EvidenceReadError('invalid');
         }
         if (!r.body)
@@ -127,7 +131,7 @@ export function createEvidenceApi(transport: WebTransport) {
         const expectedLength = header !== null && (!encoding || encoding === 'identity') ? Number(header) : null;
         const reader = r.body.getReader(), chunks: Uint8Array[] = [];
         let size = 0;
-        const abort = () => { void reader.cancel(); };
+        const abort = () => { releaseBody(reader); };
         signal?.addEventListener('abort', abort, { once: true });
         try {
             while (true) {
@@ -152,7 +156,7 @@ export function createEvidenceApi(transport: WebTransport) {
             return bytes;
         }
         catch (error) {
-            await reader.cancel().catch(() => { });
+            releaseBody(reader);
             if (error instanceof TransportResponseError || error instanceof EvidenceReadError)
                 throw error;
             throw new EvidenceReadError('interrupted');
@@ -180,7 +184,7 @@ export function createEvidenceApi(transport: WebTransport) {
                 throw new EvidenceReadError('missing');
             throw e;
         } if (r.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== mime) {
-            void r.body?.cancel();
+            releaseBody(r.body);
             throw new EvidenceReadError('invalid');
         } const bytes = await readBounded(r, size, c, generation, signal); if (bytes.length !== size)
             throw new EvidenceReadError('interrupted'); if (mime === 'application/pdf' && new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-')

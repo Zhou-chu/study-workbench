@@ -54,3 +54,30 @@ it('rejects a shortened reader response even when the remaining JSON is readable
     await expect(read({ 'Content-Length': String(length + 1), 'Content-Encoding': 'identity' })).rejects.toMatchObject({ reason: 'interrupted' });
     await expect(read({ 'Content-Length': String(length - 1) })).rejects.toMatchObject({ reason: 'interrupted' });
 });
+
+it('retires a reader request even while the previous stream is still cleaning up', async () => {
+    let started!: () => void, release!: () => void;
+    const reading = new Promise<void>(resolve => { started = resolve; });
+    const cleanup = new Promise<void>(resolve => { release = resolve; });
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const stream = new ReadableStream<Uint8Array>({
+        start(controllerValue) { controller = controllerValue; },
+        pull() { started(); },
+        cancel() { return cleanup; },
+    }, { highWaterMark: 0 });
+    const api = createEvidenceApi({ send: async () => new Response(stream) });
+    const result = api.detail(request, sourceContext(), sessionCoordinator.current())
+        .then(() => 'read', error => error.kind);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        await reading;
+        sessionCoordinator.begin();
+        controller.enqueue(bytes);
+        const elapsed = new Promise(resolve => { timer = setTimeout(() => resolve('waiting for cleanup'), 100); });
+        await expect(Promise.race([result, elapsed])).resolves.toBe('retired');
+    } finally {
+        clearTimeout(timer);
+        release();
+        await result;
+    }
+});
