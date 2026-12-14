@@ -79,3 +79,32 @@ it('preserves an already-imported receipt without requiring a queued job', async
     const { api } = harness(() => json(existing));
     expect(await api.importWeb('n', result, 'key', readTurnContext()!)).toEqual(existing);
 });
+
+it('does not dispatch a source search that was cancelled before it started', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const {api, requests} = harness(() => json({hits: []}));
+    await expect(api.searchEvidence('n', 'new query', [], readTurnContext()!, controller.signal))
+        .rejects.toMatchObject({reason: 'superseded'});
+    expect(requests).toHaveLength(0);
+});
+
+it('cancels an old search response without reading it after a new search replaces it', async () => {
+    const controller = new AbortController();
+    let cancelled = 0, pulled = 0;
+    const stream = new ReadableStream<Uint8Array>({
+        pull(target) {
+            pulled++;
+            target.enqueue(new TextEncoder().encode('{"hits":[]}'));
+            target.close();
+        },
+        cancel() { cancelled++; },
+    }, {highWaterMark: 0});
+    const {api} = harness(async () => {
+        controller.abort();
+        return new Response(stream);
+    });
+    await expect(api.searchEvidence('n', 'previous query', [], readTurnContext()!, controller.signal))
+        .rejects.toMatchObject({kind: 'retired'});
+    expect([cancelled, pulled]).toEqual([1, 0]);
+});

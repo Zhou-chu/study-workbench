@@ -103,11 +103,11 @@ catch {
 export function createSourceApi(transport: WebTransport) {
     async function request(method: string, path: string, context: DispatchContext, body?: BodyInit, signal?: AbortSignal): Promise<unknown> {
         const generation = sessionCoordinator.current(), captured = freezeDispatchContext(context);
-        if (!canDispatch(captured, readTurnContext()))
+        if (signal?.aborted || !canDispatch(captured, readTurnContext()))
             throw new RequestNotDispatchedError('superseded');
         const response = await transport.send({ method, path, context: captured, ...(body !== undefined ? { body } : {}), ...(signal ? { signal } : {}) });
-        if (!canDispatch(captured, readTurnContext()) || generation !== sessionCoordinator.current()) {
-            void response.body?.cancel();
+        if (signal?.aborted || !canDispatch(captured, readTurnContext()) || generation !== sessionCoordinator.current()) {
+            void response.body?.cancel().catch(() => {});
             throw new TransportResponseError('retired');
         }
         const data: unknown = await response.json();
