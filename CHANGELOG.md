@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Find Japanese source passages by matching kana search terms, even when a question does not appear verbatim. Citation text and offsets still refer to the unchanged source.
+
 - Keep typed reasoning and tool metadata out of answers assembled from structured provider responses. Also filter unfinished reasoning blocks and preserve already-visible text in long responses.
 
 - Studio no longer confirms an explicit NotebookLM audio download when the provider only reports a remotely generated artifact without a local file.

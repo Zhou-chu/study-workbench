@@ -4225,6 +4225,15 @@
       "sha256": "2cd625009d830790e01014e31244b98eac09cf54d760f63c2b9a7b281d1cc4ad"
     },
     {
+      "path": "tests/test_evidence_lexical_terms_unit.py",
+      "layer": "unit",
+      "targets": [
+        "api/evidence_service.py"
+      ],
+      "reason": "Real in-memory Unicode tokenization and lexical scoring for synthetic Japanese, Chinese and English snippets; no source storage, provider, network or tokenizer.",
+      "sha256": "4af448f1c0895206c570fc29aa5f7ce1db439a4127c5aa42040b7567185f1a68"
+    },
+    {
       "path": "tests/test_evidence_repository_scope_unit.py",
       "layer": "unit",
       "targets": [
@@ -6665,7 +6674,7 @@
         "open_notebook/database/project_locks.py"
       ],
       "reason": "Actual project scope capture and file locking with composed evidence/repository/retrieval. Provider and SQL transport are synthetic.",
-      "sha256": "5e6a817d4d2d3f8cd1b987446be3d58efb20669bf19fb7a91f8cf0c6e69be29a"
+      "sha256": "9a3d574f6c85c66ec08e9241678c558c3d3271d19fda9280f3992147bb53c8dd"
     },
     {
       "path": "tests/test_workbench_hybrid_rrf_unit.py",

@@ -151,19 +151,27 @@ def _paragraphs(text, max_chars=1600):
             start = stop
 
 
+def _normalize_search_text(text):
+    return unicodedata.normalize("NFKC", text).casefold()
+
+
 def _terms(text):
-    normalized = unicodedata.normalize("NFKC", text).casefold()
+    normalized = _normalize_search_text(text)
     terms = set(re.findall(r"[a-z0-9_]+", normalized))
     for run in re.findall(r"[\u3400-\u9fff]+", normalized):
         if len(run) == 1:
             terms.add(run)
         terms.update(run[i : i + 2] for i in range(len(run) - 1))
+    # Kana often appears without whitespace; pair adjacent characters but
+    # avoid turning a standalone particle into a match in every paragraph.
+    for run in re.findall(r"[\u3041-\u3096\u30a1-\u30fa\u30fc]+", normalized):
+        terms.update(run[i : i + 2] for i in range(len(run) - 1))
     return normalized, terms
 
 
 def _lexical_score(normalized_query, terms, quote):
-    """The unchanged V1 term/bigram algorithm, shared by explicit retrieval."""
-    normalized, _ = _terms(quote)
+    """Share term scoring between legacy and explicit lexical retrieval."""
+    normalized = _normalize_search_text(quote)
     score = sum(
         1 + min(normalized.count(term), 3) * 0.1 for term in terms if term in normalized
     )

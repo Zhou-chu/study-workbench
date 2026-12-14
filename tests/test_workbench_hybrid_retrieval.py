@@ -359,6 +359,21 @@ async def test_exact_lexical_is_legacy_algorithm_without_model_or_index(h, query
 
 
 @pytest.mark.asyncio
+async def test_japanese_lexical_retrieval_returns_original_scoped_evidence(h):
+    passage = "実験ではセンサーでひずみを測る。"
+    [matching, _] = await h.add("v1", [passage, "温度の記録です。"])
+    await h.add("v2", ["ひずみはどうやってはかる"])
+    query = "ひずみはどうやってはかる"
+    legacy = await h.evidence.retrieve(query, ["v1"])
+    scoped = await h.service.retrieve(query, NB, ["v1"])
+    for hits in (legacy, scoped.hits):
+        assert [hit["evidence_id"] for hit in hits] == [matching["evidence_id"]]
+        assert hits[0]["quote"] == passage
+        assert hits[0]["locator"] == matching["locator"]
+    assert h.provider.resolutions == h.provider.calls == []
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "case", FIXTURE["queries"][:2], ids=["synonym", "cross-lingual"]
 )
