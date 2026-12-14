@@ -3656,8 +3656,8 @@
         "open_notebook/utils/chunking.py",
         "open_notebook/utils/token_utils.py"
       ],
-      "reason": "Remaining 13 cases exercise real tokenizer resource loading and LangChain splitter collaboration. Literal-only detection classes moved unchanged to unit companion; no real provider or application server.",
-      "sha256": "442fda37bb5e1a2e52a90abecd1bec957390e49c5c3c082dc7df18d67f893e48"
+      "reason": "Cases exercise real tokenizer resource loading and LangChain splitter collaboration. Literal-only detection classes moved unchanged to unit companion; no real provider or application server.",
+      "sha256": "c495616ad5d5552d7d3cb001a004232f99d5820f10618a97fa5f0dcade9c3a97"
     },
     {
       "path": "tests/test_chunking_detection_unit.py",
@@ -3666,7 +3666,7 @@
         "open_notebook/utils/chunking.py"
       ],
       "reason": "Three preserved literal-input extension/heuristic/combined detection classes, 21 cases; no tokenizer calls, file access or splitter construction. Ordinary chunk limit recovery and internal dispatcher cases replace tokenizer and all splitter constructors; no file or resource reads.",
-      "sha256": "70c8462f35333ef80ff530a8616d289f165e10916be7baf8d46a82b46bcc05b4"
+      "sha256": "1ae218bcf83007432c1adcd6d54e48330d6569c125979749ea97cb34cc0dc2f0"
     },
     {
       "path": "tests/test_clear_description.py",

@@ -166,3 +166,20 @@ Content for section 2.
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def test_long_source_file_keeps_html_markup_and_code_in_the_index():
+    lines = [
+        f'export const fixture{i:04d} = "<!DOCTYPE html><html><head><title>Demo</title>'
+        '<body><div><h1>Notebook preview</h1><p>Example</p></div></body></html>";'
+        for i in range(CHUNK_SIZE // 10 + 20)
+    ]
+    source = "\n".join(lines)
+    assert token_count(source) > CHUNK_SIZE
+    chunks = chunk_text(source, file_path="preview-fixture.tsx")
+    assert len(chunks) > 1
+    assert all(token_count(chunk) <= CHUNK_SIZE for chunk in chunks)
+    indexed = "\n".join(chunks)
+    assert "export const fixture0000" in indexed
+    assert f"export const fixture{len(lines) - 1:04d}" in indexed
+    assert "<h1>Notebook preview</h1>" in indexed

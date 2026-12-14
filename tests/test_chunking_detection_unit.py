@@ -1,5 +1,6 @@
 """Content detection and chunk orchestration without tokenizer, parser or file I/O."""
 
+import json
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -371,3 +372,28 @@ def test_structured_import_reuses_the_secondary_splitter_without_reordering(
         "section",
     ]
     f.plain.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "filename", ["fixture.tsx", "fixture.jsx", "fixture.py", "fixture.json"]
+)
+def test_code_with_embedded_html_is_indexed_as_source_code(filename):
+    markup = (
+        "<!DOCTYPE html><html><head><title>Example</title>"
+        "<body><main><h1>Notebook preview</h1><div><p>Text</p></div></main></body></html>"
+    )
+    if filename.endswith(".json"):
+        source = json.dumps({"draft": markup})
+    elif filename.endswith(".py"):
+        source = "fixture = " + repr(markup)
+    else:
+        source = "export const fixture = " + json.dumps(markup) + ";"
+    assert detect_content_type(source, filename) is ContentType.PLAIN
+
+
+@pytest.mark.parametrize(
+    "filename", ["draft.txt", "draft.text", "draft.download", None]
+)
+def test_generic_text_can_still_use_structured_html_detection(filename):
+    html = "<!DOCTYPE html><html><head><title>Example</title><body><h1>Draft</h1><p>Text</p></body></html>"
+    assert detect_content_type(html, filename) is ContentType.HTML

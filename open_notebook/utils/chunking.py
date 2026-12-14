@@ -149,7 +149,9 @@ _EXTENSION_TO_CONTENT_TYPE = {
     # Code files (treat as plain)
     ".py": ContentType.PLAIN,
     ".js": ContentType.PLAIN,
+    ".jsx": ContentType.PLAIN,
     ".ts": ContentType.PLAIN,
+    ".tsx": ContentType.PLAIN,
     ".java": ContentType.PLAIN,
     ".c": ContentType.PLAIN,
     ".cpp": ContentType.PLAIN,
@@ -170,26 +172,23 @@ _EXTENSION_TO_CONTENT_TYPE = {
 }
 
 
+_GENERIC_TEXT_EXTENSIONS = {".txt", ".text"}
+
+
+def _file_extension(file_path: Optional[str]) -> str:
+    if not file_path:
+        return ""
+    try:
+        return Path(file_path).suffix.lower()
+    except (TypeError, ValueError):
+        return ""
+
+
 def detect_content_type_from_extension(
     file_path: Optional[str],
 ) -> Optional[ContentType]:
-    """
-    Detect content type from file extension.
-
-    Args:
-        file_path: Path to the file (can be full path or just filename)
-
-    Returns:
-        ContentType if extension is recognized, None otherwise
-    """
-    if not file_path:
-        return None
-
-    try:
-        extension = Path(file_path).suffix.lower()
-        return _EXTENSION_TO_CONTENT_TYPE.get(extension)
-    except Exception:
-        return None
+    """Return the declared content type of a recognized file extension."""
+    return _EXTENSION_TO_CONTENT_TYPE.get(_file_extension(file_path))
 
 
 def detect_content_type_from_heuristics(text: str) -> Tuple[ContentType, float]:
@@ -353,8 +352,8 @@ def detect_content_type(text: str, file_path: Optional[str] = None) -> ContentTy
 
     Strategy:
     1. If file extension is available and recognized, use it as primary
-    2. If no extension or generic extension (.txt), use heuristics
-    3. Heuristics can override extension only with very high confidence
+    2. For unknown or absent extensions, use heuristics
+    3. For generic .txt/.text files, override only with very high confidence
 
     Args:
         text: The text content
@@ -363,31 +362,17 @@ def detect_content_type(text: str, file_path: Optional[str] = None) -> ContentTy
     Returns:
         Detected ContentType
     """
-    # Try extension-based detection first
-    extension_type = detect_content_type_from_extension(file_path)
+    extension = _file_extension(file_path)
+    declared = _EXTENSION_TO_CONTENT_TYPE.get(extension)
+    # Code and data files may quote whole HTML documents. Structure inside a
+    # string literal must not replace the declared format or strip source text.
+    if declared is not None and extension not in _GENERIC_TEXT_EXTENSIONS:
+        return declared
 
-    # Get heuristic-based detection
     heuristic_type, confidence = detect_content_type_from_heuristics(text)
-
-    # If no extension or generic extension, use heuristics
-    if extension_type is None:
-        logger.debug(
-            f"No file extension, using heuristics: {heuristic_type.value} "
-            f"(confidence: {confidence:.2f})"
-        )
+    if declared is None or confidence >= HIGH_CONFIDENCE_THRESHOLD:
         return heuristic_type
-
-    # If extension suggests plain text but heuristics are very confident, override
-    if extension_type == ContentType.PLAIN and confidence >= HIGH_CONFIDENCE_THRESHOLD:
-        logger.debug(
-            f"Extension suggests plain, but heuristics override with "
-            f"{heuristic_type.value} (confidence: {confidence:.2f})"
-        )
-        return heuristic_type
-
-    # Otherwise trust the extension
-    logger.debug(f"Using extension-based content type: {extension_type.value}")
-    return extension_type
+    return ContentType.PLAIN
 
 
 def _get_html_splitter() -> HTMLHeaderTextSplitter:
