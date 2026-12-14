@@ -42,15 +42,19 @@ function listOf<T>(value: unknown, parse: (value: unknown) => T): T[] { if (!Arr
 export function createNotebookApi(transport: WebTransport): NotebookApi {
     async function request(method: string, path: string, context: DispatchContext, signal?: AbortSignal, body?: string): Promise<unknown> {
         const captured = freezeDispatchContext(context);
+        if (signal?.aborted)
+            throw new RequestNotDispatchedError('aborted');
         if (!canDispatch(captured, readTurnContext()))
             throw new RequestNotDispatchedError('superseded');
         const response = await transport.send({ method, path, context: captured, ...(signal ? { signal } : {}), ...(body !== undefined ? { body } : {}) });
-        if (!canDispatch(captured, readTurnContext())) {
-            void response.body?.cancel();
+        if (signal?.aborted || !canDispatch(captured, readTurnContext())) {
+            void response.body?.cancel().catch(() => {});
             throw new TransportResponseError('retired');
         }
-        if (!response.ok)
+        if (!response.ok) {
+            void response.body?.cancel().catch(() => {});
             throw new Error(`Notebook request failed (${response.status})`);
+        }
         const value: unknown = await response.json();
         if (signal?.aborted || !canDispatch(captured, readTurnContext()))
             throw new TransportResponseError('retired');

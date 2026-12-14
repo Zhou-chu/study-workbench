@@ -369,7 +369,7 @@
         "apps/web/src/data/notebook-api.ts"
       ],
       "reason": "An actual context invalidation occurs during adapter settlement; fake send does not remove the lifecycle collaboration.",
-      "sha256": "2eecee8d0b6d447cf5ea8e1464f4c72f31e1c5b5622516aa22029603dcb11bd0"
+      "sha256": "4e559a2952bf8ccd33048f12a5a77f8ed41deed9f7b9e623168f57a5495f313a"
     },
     {
       "path": "apps/web/src/data/retrieval-contracts.test.ts",

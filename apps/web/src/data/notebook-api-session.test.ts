@@ -21,3 +21,27 @@ it('rejects stale dispatch and late JSON settlement after an epoch retirement', 
     await expect(api.list(old)).rejects.toThrow();
     expect(requests).toHaveLength(1);
 });
+
+it('does not dispatch a notebook query with an already cancelled observation', async () => {
+    const controller = new AbortController();
+    const { api, requests } = harness(() => json(notebookRows));
+    controller.abort();
+    await expect(api.list(readTurnContext()!, controller.signal)).rejects.toMatchObject({ reason: 'aborted' });
+    expect(requests).toHaveLength(0);
+});
+
+it('discards a notebook response cancelled while waiting for headers without parsing it', async () => {
+    const controller = new AbortController();
+    const cancelled: string[] = [];
+    const response = new Response(new ReadableStream({
+        cancel() { cancelled.push('body'); },
+    }));
+    response.json = async () => { throw new Error('Retired content must not be read'); };
+    const { api, requests } = harness(() => {
+        controller.abort();
+        return response;
+    });
+    await expect(api.list(readTurnContext()!, controller.signal)).rejects.toMatchObject({ kind: 'retired' });
+    expect(requests).toHaveLength(1);
+    expect(cancelled).toEqual(['body']);
+});
