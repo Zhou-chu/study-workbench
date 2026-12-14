@@ -86,3 +86,33 @@ it('invalidates pending reads when refreshing the session generation without hid
     sourceContext();
     expect(readerIsOwned(intent)).toBe(false);
 });
+
+it.each(['remote_text_snapshot', 'derived_snapshot'])('opens retained %s evidence without substituting the current extraction', (kind) => {
+    const context = sourceContext();
+    const nav = createReaderNavigation({ notebookId: 'n', context, generation: sessionCoordinator.current() });
+    const origin = { turnId: 'retained-turn', focusKey: 'citation-8' };
+    const first = nav.openCitation({ ...citation(), kind }, origin);
+    const second = nav.openCitation({ ...citation(), kind }, origin);
+    expect(first).toMatchObject({
+        notebookId: 'n', source_version_id: 'v-old', evidence_id: 'e-old',
+        extraction_id: null, initialPage: 8, origin,
+    });
+    expect(first.key).not.toBe(second.key);
+});
+
+it('does not invent a PDF page for a citation whose retained locator only identifies a text block', () => {
+    const context = sourceContext();
+    const nav = createReaderNavigation({ notebookId: 'n', context, generation: sessionCoordinator.current() });
+    const value = { ...citation(), locator: { block_id: 'paragraph', start_offset: 1, end_offset: 8 } };
+    const intent = nav.openCitation(value, { turnId: 't', focusKey: 'citation-1' });
+    expect(intent).toMatchObject({ source_version_id: 'v-old', evidence_id: 'e-old', initialPage: 0 });
+});
+
+it.each([
+    { block_id: 'paragraph' },
+    { block_id: 'paragraph', start_offset: 29, end_offset: 31 },
+    { block_id: 'paragraph', start_offset: 31, end_offset: 34 },
+    { block_id: 'paragraph', start_offset: 31.5, end_offset: 33 },
+])('does not highlight a partial quote when the supplied range cannot match retained text: %j', (locator) => {
+    expect(canonicalCitationLocator({ ...citation('😀课'), locator }, original)).toBeNull();
+});

@@ -7404,7 +7404,7 @@
         "apps/web/src/features/reader/navigation.ts"
       ],
       "reason": "Direct reader navigation, Unicode quote verification and original-location resolution with in-memory contexts and citation records. No browser, DOM reads, persistence or transport.",
-      "sha256": "0492f21a89e85125f64a779a113fe4d5025d01078f00f3839d7f4e73666c4cb2"
+      "sha256": "56c43faf704fc40c2f39ee842241975d211cee3cc8546f1d9f8a8252c518ec1e"
     },
     {
       "path": "tests/test_recovered_browser_custody_unit.py",
