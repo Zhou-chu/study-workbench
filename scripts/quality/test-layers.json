@@ -5849,8 +5849,8 @@
         "open_notebook/utils/token_utils.py",
         "open_notebook/utils/version_utils.py"
       ],
-      "reason": "19 existing direct text/version predicates and injected tokenizer-failure cases moved unchanged; no real metadata lookup, network, database or token cache use.",
-      "sha256": "193f7c5dca8ab2fde0d9e516e8c0cfc6c75f0d91346d92ddb80ea0774f72953b"
+      "reason": "Direct text, visible chat reply and version predicates with injected tokenizer-failure cases; no real metadata lookup, network, database or token cache use.",
+      "sha256": "f5886af9411de3414a53722dc4fad2f7629a27ab33915ab8721ff513d751371d"
     },
     {
       "path": "tests/test_ux_multipart_unit.py",

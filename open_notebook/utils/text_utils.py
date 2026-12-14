@@ -7,6 +7,8 @@ import re
 import unicodedata
 from typing import Tuple
 
+from open_notebook.exceptions import IncompleteGenerationError
+
 # Patterns for matching thinking content in AI responses
 # Standard pattern: <think>...</think>
 THINK_PATTERN = re.compile(r"<think>(.*?)</think>", re.DOTALL)
@@ -150,3 +152,14 @@ def extract_text_content(content) -> str:
                 text_parts.append(text)
         return "".join(text_parts)
     return str(content)
+
+
+def require_visible_chat_text(content: object) -> str:
+    """Reject empty replies before a chat graph can checkpoint them."""
+    text = clean_thinking_content(extract_text_content(content))
+    if not text.strip():
+        raise IncompleteGenerationError(
+            "The model returned an empty response. Try again, or pick a "
+            "different model if this keeps happening."
+        )
+    return text

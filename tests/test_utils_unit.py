@@ -2,6 +2,7 @@
 
 import pytest
 
+from open_notebook.exceptions import IncompleteGenerationError
 from open_notebook.utils import (
     clean_thinking_content,
     compare_versions,
@@ -10,6 +11,7 @@ from open_notebook.utils import (
     remove_non_printable,
     token_count,
 )
+from open_notebook.utils.text_utils import require_visible_chat_text
 
 
 class TestTextUtilities:
@@ -235,3 +237,21 @@ class TestStructuredAnswerText:
             )
             == "可用正文。"
         )
+
+
+def test_chat_reply_reads_provider_text_parts_in_order():
+    assert (
+        require_visible_chat_text(
+            [
+                {"type": "text", "text": "<think>hidden</think>答案"},
+                {"text": "在这里。"},
+            ]
+        )
+        == "答案在这里。"
+    )
+
+
+@pytest.mark.parametrize("content", [None, "   ", [{"text": "<think>draft</think>"}]])
+def test_empty_chat_reply_never_becomes_a_completed_answer(content):
+    with pytest.raises(IncompleteGenerationError, match="empty response"):
+        require_visible_chat_text(content)
