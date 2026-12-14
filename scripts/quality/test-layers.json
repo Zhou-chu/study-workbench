@@ -4034,7 +4034,7 @@
         "open_notebook/utils/command_status.py"
       ],
       "reason": "Direct response contract with synthetic status objects and mocked command lookups; no database, network or worker.",
-      "sha256": "2dfed67dfee317ad0035f31f549d07b715c507ba2f3be5c4fb0d969440722217"
+      "sha256": "8be6918c0905d63105199af629e2c40a839fadc02f7ceb58a34c637e863edfc3"
     },
     {
       "path": "tests/test_domain_source_records_unit.py",

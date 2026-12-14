@@ -20,7 +20,7 @@ from api import command_service, podcast_service
 @pytest.mark.parametrize("scenario", ["missing", "minimal", "complete"])
 async def test_read_job_status(monkeypatch, module, read, scenario):
     job_id = "command:synthetic"
-    expected = {
+    expected: dict[str, object] = {
         "job_id": job_id,
         "status": "unknown",
         "result": None,
@@ -57,3 +57,16 @@ async def test_read_job_status(monkeypatch, module, read, scenario):
 
     assert await read(job_id) == expected
     lookup.assert_awaited_once_with(job_id)
+
+
+@pytest.mark.asyncio
+async def test_generic_status_preserves_backend_failure_for_global_mapping(monkeypatch):
+    failure = RuntimeError("synthetic unavailable command backend")
+    lookup = AsyncMock(side_effect=failure)
+    monkeypatch.setattr(command_service, "get_command_status", lookup)
+
+    with pytest.raises(RuntimeError) as result:
+        await command_service.CommandService.get_command_status("command:synthetic")
+
+    assert result.value is failure
+    lookup.assert_awaited_once_with("command:synthetic")
