@@ -811,7 +811,9 @@ async def test_audio_download_passes_validated_identity_and_budget_to_transport(
     )
     client.artifacts.get.assert_awaited_once_with("n", "a")
     transport.assert_awaited_once()
-    url, path, max_bytes, _ = transport.await_args.args
+    receipt = transport.await_args
+    assert receipt is not None
+    url, path, max_bytes, _ = receipt.args
     assert (url, path, max_bytes) == (
         "https://example.invalid/audio.mp3",
         Path("unused.mp3"),

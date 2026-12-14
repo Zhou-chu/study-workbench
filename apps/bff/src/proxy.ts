@@ -1,3 +1,4 @@
+import { hasHtmlArtifactAttachmentMetadata } from '@study/contracts'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import {
   BffSessionStore, digestSessionHandle, NativeCallError,
@@ -191,25 +192,12 @@ function requestHeaders(req: Request, route: RoutePolicy, access?: string, nativ
  * Attachment syntax is a compatibility boundary, never authentication evidence.
  */
 function htmlArtifactAttachment(response: Response, route: RoutePolicy): boolean {
-  if (route.template !== '/api/personal/artifacts/{artifact_id}/download'
-    || ![200, 206].includes(response.status) || response.headers.has('location')) return false
-  const disposition = response.headers.get('content-disposition')?.trim()
-  if (!disposition || !/^attachment(?=\s*(?:;|$))/i.test(disposition)) return false
-  let rest = disposition.slice('attachment'.length).trim()
-  const names = new Set<string>()
-  while (rest) {
-    const part = /^;\s*([!#$%&'*+.^_`|~0-9a-z-]+)\s*=\s*("(?:[\x20-\x21\x23-\x5b\x5d-\x7e]|\\[\x20-\x7e])*"|[!#$%&'*+.^_`|~0-9a-z-]+)\s*/i.exec(rest)
-    if (!part) return false
-    const name = part[1]!.toLowerCase(), value = part[2]!
-    if (names.has(name)) return false
-    names.add(name)
-    if (name === 'filename*') {
-      if (!/^utf-8''(?:[!#$&+.^_`|~0-9a-z-]|%[0-9a-f]{2})+$/i.test(value)) return false
-      try { decodeURIComponent(value.slice(7)) } catch { return false }
-    }
-    rest = rest.slice(part[0].length)
-  }
-  return true
+  if (route.template !== '/api/personal/artifacts/{artifact_id}/download') return false
+  return hasHtmlArtifactAttachmentMetadata({
+    status: response.status,
+    hasLocation: response.headers.has('location'),
+    contentDisposition: response.headers.get('content-disposition'),
+  })
 }
 function rejectUnexpectedIngress(response: Response, route: RoutePolicy): void {
   const classification = classifyIngressResponse(response.status, response.headers.get('content-type'), response.headers.get('location'))

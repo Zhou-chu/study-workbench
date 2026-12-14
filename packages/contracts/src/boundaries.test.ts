@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { hasHtmlArtifactAttachmentMetadata } from './artifact-attachment.js'
 import { readTurnPostOutcome } from './operation.js'
 import { parseDispatchReceipt, parseJobView, parseSourceVersionView, parseTurnView } from './workspace-view.js'
 
@@ -61,5 +62,26 @@ describe('projection boundary values', () => {
     expect(parseJobView({ operation: 'source_snapshot', result: { source_id: 'source', source_version_id: 'version', existing: false, embedding_status: 'not_requested' } })).toEqual({ operation: 'source_snapshot', result: { source_id: 'source', source_version_id: 'version', existing: false, embedding_status: 'not_requested' } })
     expect(parseJobView({ operation: 'create_notebook', result: { remote_notebook_id: 'remote' } })).toEqual({ operation: 'create_notebook', result: { remote_notebook_id: 'remote' } })
     expect(parseJobView({ operation: 'future', result: { remote_notebook_id: 'remote' } })).toEqual({ operation: 'future', result: { projection_status: 'unknown' }, projection_status: 'unknown' })
+  })
+})
+
+describe('HTML artifact attachment metadata', () => {
+  it.each([
+    { status: 200, contentDisposition: 'attachment; filename="Study notes.html"' },
+    { status: 206, contentDisposition: "ATTACHMENT; filename*=UTF-8''%E8%AF%BE%E7%A8%8B.html" },
+    { status: 200, contentDisposition: 'attachment; filename=report.html; size=12' },
+  ])('accepts complete or ranged downloadable documents: %j', input => {
+    expect(hasHtmlArtifactAttachmentMetadata({ hasLocation: false, ...input })).toBe(true)
+  })
+  it.each([
+    { status: 200, hasLocation: false, contentDisposition: null },
+    { status: 200, hasLocation: false, contentDisposition: 'inline; filename=report.html' },
+    { status: 204, hasLocation: false, contentDisposition: 'attachment' },
+    { status: 302, hasLocation: true, contentDisposition: 'attachment' },
+    { status: 200, hasLocation: false, contentDisposition: 'attachment; filename' },
+    { status: 200, hasLocation: false, contentDisposition: 'attachment; filename=a.html; filename=b.html' },
+    { status: 206, hasLocation: false, contentDisposition: "attachment; filename*=UTF-8''%FF.html" },
+  ])('does not classify other or incomplete responses as downloadable documents: %j', input => {
+    expect(hasHtmlArtifactAttachmentMetadata(input)).toBe(false)
   })
 })
