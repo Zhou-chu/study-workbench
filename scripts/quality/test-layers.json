@@ -5503,6 +5503,15 @@
       "sha256": "a435265335755669bc20066a42777b3599128f8c78c7d02cbb1dad4fbb434fa4"
     },
     {
+      "path": "tests/test_source_execution_unit.py",
+      "layer": "unit",
+      "targets": [
+        "open_notebook/utils/source_execution.py"
+      ],
+      "reason": "In-memory job progress projection and per-task ContextVar propagation; no service, queue, model, database, or filesystem access.",
+      "sha256": "fce2694d7d04f57f5c79b90372ccaee791d963268edfb8f39ec203b22360b5ea"
+    },
+    {
       "path": "tests/test_source_snapshot_decisions_unit.py",
       "layer": "unit",
       "targets": [
