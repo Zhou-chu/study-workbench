@@ -255,3 +255,24 @@ def test_chat_reply_reads_provider_text_parts_in_order():
 def test_empty_chat_reply_never_becomes_a_completed_answer(content):
     with pytest.raises(IncompleteGenerationError, match="empty response"):
         require_visible_chat_text(content)
+
+
+def test_structured_chat_only_uses_visible_text_parts():
+    assert (
+        require_visible_chat_text(
+            [
+                {"type": "reasoning", "text": "synthetic non-answer"},
+                {"type": "thinking", "text": "synthetic draft"},
+                {"type": "text", "text": "这是"},
+                {"type": "tool_use", "text": "synthetic metadata"},
+                {"type": "output_text", "text": "正文"},
+                {"text": "。"},
+            ]
+        )
+        == "这是正文。"
+    )
+
+
+def test_structured_metadata_alone_is_not_a_completed_answer():
+    with pytest.raises(IncompleteGenerationError, match="empty response"):
+        require_visible_chat_text([{"type": "reasoning", "text": "synthetic draft"}])

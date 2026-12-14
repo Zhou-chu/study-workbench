@@ -147,7 +147,15 @@ def extract_text_content(content) -> str:
     if isinstance(content, list):
         text_parts = []
         for part in content:
-            text = part.get("text") if isinstance(part, dict) else part
+            if isinstance(part, dict):
+                # Provider envelopes can carry reasoning or tool metadata with
+                # a text field. Only the visible text parts belong in replies.
+                kind = part.get("type")
+                if kind not in (None, "text", "output_text"):
+                    continue
+                text = part.get("text")
+            else:
+                text = part
             if isinstance(text, str):
                 text_parts.append(text)
         return "".join(text_parts)
