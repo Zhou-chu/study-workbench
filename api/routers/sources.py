@@ -364,20 +364,29 @@ async def get_sources(
         response_list = []
         for row in result:
             command = row.get("command")
+            attempt = row.get("processing_attempt")
+            raw_status = command.get("status") if isinstance(command, dict) else None
             command_id = None
             status = None
             processing_info: Optional[dict[str, Any]] = None
 
-            if row.get("processing_attempt") and not row["processing_attempt"].get(
-                "command"
-            ):
+            unreadable = (attempt is not None and not isinstance(attempt, dict)) or (
+                raw_status is not None and not isinstance(raw_status, str)
+            )
+            if unreadable:
+                # A legacy row with unusable state must not break the entire list.
+                reference = command.get("id") if isinstance(command, dict) else command
+                command_id = str(reference) if reference else None
+                status = "unknown"
+                processing_info = {"status": status, "submission_unknown": True}
+            elif attempt and not attempt.get("command"):
                 status = "unknown"
                 processing_info = {"submission_unknown": True}
 
             # Extract status from fetched command object (already resolved by FETCH)
             elif command and isinstance(command, dict):
                 command_id = str(command.get("id")) if command.get("id") else None
-                status = command.get("status")
+                status = raw_status
                 execution_metadata = source_execution_metadata(command.get("result"))
                 processing_info = {
                     "started_at": execution_metadata.get("started_at"),
@@ -389,7 +398,7 @@ async def get_sources(
                 command_id = str(command)
                 status = "unknown"
 
-            if command_id is not None:
+            if command_id is not None and not unreadable:
                 projected = source_processing_status(
                     row.get("processing_attempt"), status
                 )

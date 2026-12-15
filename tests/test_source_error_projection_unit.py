@@ -253,3 +253,44 @@ async def test_sources_list_keeps_all_rows_if_optional_command_metadata_is_inval
         "offset": 1,
         "notebook_id": "notebook:demo",
     }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("attempt", "status"),
+    [
+        (["old", "format"], "completed"),
+        ("legacy owner", "queued"),
+        (17, "running"),
+        (None, {"state": "running"}),
+        (None, ["queued"]),
+    ],
+)
+async def test_sources_list_keeps_healthy_rows_when_legacy_state_is_unreadable(
+    monkeypatch, attempt, status
+):
+    date = {"created": "2026-01-01", "updated": "2026-01-02"}
+    rows = [
+        {
+            **date,
+            "id": "source:legacy",
+            "command": {"id": "command:legacy", "status": status},
+            "processing_attempt": attempt,
+        },
+        {
+            **date,
+            "id": "source:healthy",
+            "command": {"id": "command:healthy", "status": "queued"},
+        },
+    ]
+    monkeypatch.setattr(sources, "repo_query", AsyncMock(return_value=rows))
+    result = await sources.get_sources(
+        notebook_id=None, limit=20, offset=0, sort_by="created", sort_order="desc"
+    )
+    assert [row.id for row in result] == ["source:legacy", "source:healthy"]
+    assert [row.status for row in result] == ["unknown", "queued"]
+    assert result[0].command_id == "command:legacy"
+    assert result[0].processing_info == {
+        "status": "unknown",
+        "submission_unknown": True,
+    }

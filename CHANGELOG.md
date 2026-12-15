@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep other sources visible when a legacy source has unreadable processing state, and mark only that source as unknown.
+
 - Keep the source list available when a legacy processing command has incomplete timing metadata.
 
 - Keep the known source processing state visible in both source details and polling when optional progress details cannot be loaded.
