@@ -97,7 +97,7 @@ async def connection_status(service=Depends(get_notebooklm_service)):
                     and isinstance(remote_task_id, str)
                     and remote_task_id.strip()
                 ):
-                    await service._save(job, state="waiting_remote", next_poll_at=now())
+                    await service.resume_confirmed_poll(job)
     return status
 
 

@@ -31,7 +31,7 @@ def service(monkeypatch):
             ),
             disconnect=AsyncMock(return_value=ConnectionStatus()),
         ),
-        _save=AsyncMock(),
+        resume_confirmed_poll=AsyncMock(),
     )
 
 
@@ -83,12 +83,8 @@ async def test_reauthentication_resumes_only_jobs_with_usable_confirmed_ids(serv
         await service.store.put("job", name, job)
 
     assert (await routes.connection_status(service)).state == "connected"
-    service._save.assert_awaited_once()
-    assert service._save.await_args.args[0]["job_id"] == "valid"
-    assert service._save.await_args.kwargs == {
-        "state": "waiting_remote",
-        "next_poll_at": AT,
-    }
+    service.resume_confirmed_poll.assert_awaited_once()
+    assert service.resume_confirmed_poll.await_args.args[0]["job_id"] == "valid"
 
 
 @pytest.mark.asyncio
@@ -196,6 +192,73 @@ async def test_disconnect_wins_over_in_flight_status_check(service, disabled_whe
         "account_label": None,
         "quota": None,
     }
-    service._save.assert_not_awaited()
+    service.resume_confirmed_poll.assert_not_awaited()
     if disabled_when == "waiting":
         service.bridge.verify_connection.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "changed",
+    [
+        "unchanged",
+        "succeeded",
+        "running",
+        "deleted",
+        "replaced-id",
+        "blocked-replay",
+        "cancelled",
+        "other-provider",
+    ],
+)
+async def test_reconnect_does_not_rearm_a_job_changed_after_listing(
+    service, changed, monkeypatch
+):
+    from api.notebooklm_service import NotebookLMService
+
+    actual = NotebookLMService(store=service.store, bridge=service.bridge, enqueue=None)
+    pending = {
+        "job_id": "retry",
+        "notebook_id": "notebook:one",
+        "provider": "notebooklm",
+        "state": "needs_reauth",
+        "submission_state": "confirmed",
+        "remote_task_id": "remote-1",
+    }
+    await actual.store.put("job", "retry", pending)
+    original = actual.store.list
+
+    async def stale_list(*args, **kwargs):
+        jobs = await original(*args, **kwargs)
+        if changed == "deleted":
+            await actual.store.delete("job", "retry")
+        else:
+            latest: dict[str, object] = dict(pending)
+            if changed == "replaced-id":
+                latest["remote_task_id"] = "remote-2"
+            elif changed == "blocked-replay":
+                latest["replay_allowed"] = False
+            elif changed == "cancelled":
+                latest["cancel_requested"] = True
+            elif changed == "other-provider":
+                latest["provider"] = "local"
+            elif changed != "unchanged":
+                latest["state"] = changed
+            await actual.store.put("job", "retry", latest)
+        return jobs
+
+    monkeypatch.setattr(actual.store, "list", stale_list)
+    assert (await routes.connection_status(actual)).state == "connected"
+    job = await actual.store.get("job", "retry")
+    if changed == "deleted":
+        assert job is None
+    elif changed == "unchanged":
+        assert isinstance(job, dict)
+        assert job["state"] == "waiting_remote"
+        assert job["next_poll_at"] == job["updated_at"]
+    else:
+        assert isinstance(job, dict)
+        assert job["state"] == (
+            changed if changed in {"running", "succeeded"} else "needs_reauth"
+        )
+        assert "next_poll_at" not in job

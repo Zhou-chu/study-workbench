@@ -6301,10 +6301,11 @@
       "path": "tests/test_notebooklm_router_policy_unit.py",
       "layer": "unit",
       "targets": [
-        "api/routers/notebooklm.py"
+        "api/routers/notebooklm.py",
+        "api/notebooklm_service.py"
       ],
       "reason": "Direct router function calls with in-memory storage and bridge doubles; no ASGI client, filesystem, subprocess, database or remote service.",
-      "sha256": "2270b9dac1d2d71e5ae27743684bc92a7f37fa6a97d1cf5b5a9183e8a65a3494"
+      "sha256": "1873611cf5fd5d13e6d7af7ffedbe23e303430c5915908bd4cf6b4bb8e5ecf08"
     },
     {
       "path": "tests/test_v1_notebooklm_routes.py",

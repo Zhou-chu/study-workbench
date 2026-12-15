@@ -111,6 +111,30 @@ class NotebookLMService:
         job.update(latest)
         return job
 
+    async def resume_confirmed_poll(self, job):
+        """Rearm only the still-current read phase after account reauthentication."""
+        notebook_id, job_id = job.get("notebook_id"), job.get("job_id")
+        if not notebook_id or not job_id:
+            return
+        async with self.store.project_lock(notebook_id):
+            latest = await self.store.get("job", job_id)
+            if not latest or latest.get("notebook_id") != notebook_id:
+                return
+            if (
+                latest.get("provider") != "notebooklm"
+                or latest.get("state") != "needs_reauth"
+                or latest.get("submission_state") != "confirmed"
+                or latest.get("remote_task_id") != job.get("remote_task_id")
+                or latest.get("cancel_requested")
+                or latest.get("replay_allowed") is False
+            ):
+                return
+            verified_at = now()
+            latest.update(
+                state="waiting_remote", next_poll_at=verified_at, updated_at=verified_at
+            )
+            await self.store.put("job", job_id, latest)
+
     async def create_job(self, notebook_id, operation, request, idempotency_key):
         if not isinstance(idempotency_key, str) or not 1 <= len(idempotency_key) <= 200:
             raise BridgeError(
