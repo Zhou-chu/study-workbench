@@ -864,6 +864,7 @@ export const caES = {
       completed: "Treballs enviats!",
       failed: "Ha fallat",
       leavePageHint: "Pots abandonar aquesta pàgina, ja que s'executarà en segon pla",
+      canceled: "Reconstrucció cancel·lada",
       startNew: "Inicia una reconstrucció nova",
       itemsProcessed: "{{processed}}/{{total}} treballs enviats ({{percent}}%)",
       failedItems: "No s'han pogut enviar {{count}} treballs",

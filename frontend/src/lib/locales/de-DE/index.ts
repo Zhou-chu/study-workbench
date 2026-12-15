@@ -867,6 +867,7 @@ export const deDE = {
       completed: "Jobs übermittelt!",
       failed: "Fehlgeschlagen",
       leavePageHint: "Du kannst diese Seite verlassen, da der Vorgang im Hintergrund läuft",
+      canceled: "Neuaufbau abgebrochen",
       startNew: "Neuen Neuaufbau starten",
       itemsProcessed: "{{processed}}/{{total}} Jobs übermittelt ({{percent}}%)",
       failedItems: "{{count}} Jobs konnten nicht übermittelt werden",

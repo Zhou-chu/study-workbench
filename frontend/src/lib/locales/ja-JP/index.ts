@@ -864,6 +864,7 @@ export const jaJP = {
       completed: "ジョブ送信完了！",
       failed: "失敗",
       leavePageHint: "バックグラウンドで実行されるため、このページを離れても構いません",
+      canceled: "再構築がキャンセルされました",
       startNew: "新しい再構築を開始",
       itemsProcessed: "{{processed}}/{{total}}件送信済み（{{percent}}%）",
       failedItems: "{{count}}件のジョブの送信に失敗しました",

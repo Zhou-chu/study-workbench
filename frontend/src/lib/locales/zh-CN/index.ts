@@ -864,6 +864,7 @@ export const zhCN = {
       completed: "任务已提交!",
       failed: "失败",
       leavePageHint: "您可以离开此页面，后台将继续运行",
+      canceled: "重建已取消",
       startNew: "开始新的重建",
       itemsProcessed: "{{processed}}/{{total}} 任务已提交 ({{percent}}%)",
       failedItems: "{{count}} 任务提交失败",

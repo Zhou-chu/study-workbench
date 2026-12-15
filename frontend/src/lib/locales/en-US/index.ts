@@ -863,6 +863,7 @@ export const enUS = {
       completed: "Jobs Submitted!",
       failed: "Failed",
       leavePageHint: "You can leave this page as this will run in the background",
+      canceled: "Rebuild canceled",
       startNew: "Start New Rebuild",
       itemsProcessed: "{{processed}}/{{total}} jobs submitted ({{percent}}%)",
       failedItems: "{{count}} jobs failed to submit",

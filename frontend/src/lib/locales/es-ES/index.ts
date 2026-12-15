@@ -865,6 +865,7 @@ export const esES = {
       completed: "¡Trabajos enviados!",
       failed: "Fallido",
       leavePageHint: "Puedes salir de esta página ya que se ejecutará en segundo plano",
+      canceled: "Reconstrucción cancelada",
       startNew: "Iniciar nueva reconstrucción",
       itemsProcessed: "{{processed}}/{{total}} trabajos enviados ({{percent}}%)",
       failedItems: "{{count}} trabajos fallaron al enviarse",

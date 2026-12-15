@@ -864,6 +864,7 @@ export const zhTW = {
       completed: "任務已提交!",
       failed: "失敗",
       leavePageHint: "您可以離開此頁面，後台將繼續運行",
+      canceled: "重建已取消",
       startNew: "開始新的重建",
       itemsProcessed: "{{processed}}/{{total}} 任務已提交 ({{percent}}%)",
       failedItems: "{{count}} 任務提交失敗",

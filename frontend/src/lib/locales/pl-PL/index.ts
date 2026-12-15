@@ -864,6 +864,7 @@ export const plPL = {
       completed: "Zadania przesłane!",
       failed: "Niepowodzenie",
       leavePageHint: "Możesz opuścić tę stronę, ponieważ operacja będzie działać w tle",
+      canceled: "Anulowano przebudowę",
       startNew: "Rozpocznij nową przebudowę",
       itemsProcessed: "Przesłano zadań: {{processed}}/{{total}} ({{percent}}%)",
       failedItems: "Nie udało się przesłać zadań: {{count}}",

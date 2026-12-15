@@ -864,6 +864,7 @@ export const trTR = {
       completed: "İşler Gönderildi!",
       failed: "Başarısız",
       leavePageHint: "Bu sayfadan ayrılabilirsiniz, arka planda çalışmaya devam edecek",
+      canceled: "Yeniden oluşturma iptal edildi",
       startNew: "Yeni Yeniden Oluşturma Başlat",
       itemsProcessed: "{{processed}}/{{total}} iş gönderildi (%{{percent}})",
       failedItems: "{{count}} iş gönderilemedi",

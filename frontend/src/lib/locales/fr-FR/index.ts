@@ -864,6 +864,7 @@ export const frFR = {
       completed: "Terminé !",
       failed: "Échoué",
       leavePageHint: "Vous pouvez quitter cette page, car l'opération s'exécute en arrière-plan",
+      canceled: "Reconstruction annulée",
       startNew: "Lancer une nouvelle reconstruction",
       itemsProcessed: "{{processed}}/{{total}} éléments ({{percent}}%)",
       failedItems: "{{count}} éléments n'ont pas pu être traités",

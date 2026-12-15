@@ -864,6 +864,7 @@ export const itIT = {
       completed: "Completato!",
       failed: "Fallito",
       leavePageHint: "Puoi lasciare questa pagina poiché verrà eseguito in background",
+      canceled: "Ricostruzione annullata",
       startNew: "Avvia nuova ricostruzione",
       itemsProcessed: "{{processed}}/{{total}} elementi ({{percent}}%)",
       failedItems: "{{count}} elementi non elaborati",

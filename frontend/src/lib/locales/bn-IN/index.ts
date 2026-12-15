@@ -865,6 +865,7 @@ export const bnIN = {
       completed: "কাজ জমা দেওয়া হয়েছে!",
       failed: "ব্যর্থ",
       leavePageHint: "আপনি এই পৃষ্ঠা ছেড়ে যেতে পারেন কারণ এটি ব্যাকগ্রাউন্ডে চলবে",
+      canceled: "পুনর্নির্মাণ বাতিল হয়েছে",
       startNew: "নতুন পুনর্নির্মাণ শুরু করুন",
       itemsProcessed: "{{processed}}/{{total}} কাজ জমা দেওয়া হয়েছে ({{percent}}%)",
       failedItems: "{{count}} কাজ জমা দিতে ব্যর্থ",

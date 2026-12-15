@@ -864,6 +864,7 @@ export const ruRU = {
       completed: "Задачи отправлены!",
       failed: "Ошибка",
       leavePageHint: "Вы можете покинуть эту страницу — процесс выполняется в фоне",
+      canceled: "Перестроение отменено",
       startNew: "Начать новое пересоздание",
       itemsProcessed: "Отправлено задач: {{processed}}/{{total}} ({{percent}}%)",
       failedItems: "Не удалось отправить задач: {{count}}",

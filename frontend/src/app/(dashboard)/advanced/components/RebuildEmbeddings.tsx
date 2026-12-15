@@ -44,6 +44,9 @@ function updateSession(update: Partial<RebuildSession>) {
   listeners.forEach(listener => listener())
 }
 
+const isTerminal = (status: RebuildStatusResponse['status']) =>
+  status === 'completed' || status === 'failed' || status === 'canceled'
+
 export function RebuildEmbeddings() {
   const { t } = useTranslation()
   const [mode, setMode] = useState<'existing' | 'all'>('existing')
@@ -96,7 +99,7 @@ export function RebuildEmbeddings() {
         if (cancelled) return
         setStatus(next)
         setStatusUnavailable(false)
-        if (next.status === 'completed' || next.status === 'failed') {
+        if (isTerminal(next.status)) {
           if (session.commandId === commandId) updateSession({ commandId: null })
           return
         }
@@ -280,6 +283,7 @@ export function RebuildEmbeddings() {
                 {status.status === 'queued' && <Clock className="h-5 w-5 text-warn" />}
                 {status.status === 'running' && <Loader2 className="h-5 w-5 text-teal animate-spin" />}
                 {status.status === 'completed' && <CheckCircle2 className="h-5 w-5 text-fern" />}
+                {status.status === 'canceled' && <XCircle className="h-5 w-5 text-muted-foreground" />}
                 {status.status === 'failed' && <XCircle className="h-5 w-5 text-destructive" />}
                 <div className="flex flex-col">
                   <span className="font-medium">
@@ -287,6 +291,7 @@ export function RebuildEmbeddings() {
                     {status.status === 'running' && t('advanced.rebuild.running')}
                     {status.status === 'completed' && t('advanced.rebuild.completed')}
                     {status.status === 'failed' && t('advanced.rebuild.failed')}
+                    {status.status === 'canceled' && t('advanced.rebuild.canceled')}
                   </span>
                   {status.status === 'running' && (
                     <span className="text-sm text-muted-foreground">
@@ -295,7 +300,7 @@ export function RebuildEmbeddings() {
                   )}
                 </div>
               </div>
-              {(status.status === 'completed' || status.status === 'failed') && (
+              {isTerminal(status.status) && (
                 <Button variant="outline" size="sm" onClick={handleReset}>
                   {t('advanced.rebuild.startNew')}
                 </Button>

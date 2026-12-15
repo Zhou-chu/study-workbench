@@ -864,6 +864,7 @@ export const ptBR = {
       completed: "Jobs Enviados!",
       failed: "Falhou",
       leavePageHint: "Você pode sair desta página pois isso será executado em segundo plano",
+      canceled: "Reconstrução cancelada",
       startNew: "Iniciar Nova Reconstrução",
       itemsProcessed: "{{processed}}/{{total}} jobs enviados ({{percent}}%)",
       failedItems: "{{count}} jobs falharam ao enviar",

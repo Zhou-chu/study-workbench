@@ -1478,7 +1478,7 @@
         "frontend/src/lib/utils/command-submission.ts"
       ],
       "reason": "Persistent command admission/status lifecycle across a real query provider and remounted embedding rebuild controls; endpoint calls are doubled.",
-      "sha256": "e864e24027a132b4575ca93b123cb29c2ee7ce2c221fa9f792f821ef39577e18"
+      "sha256": "1cf54de98b20e862db535f4d30aee4199b4fa6dfd996f58adc4aaded44c1158c"
     },
     {
       "path": "frontend/src/app/(dashboard)/advanced/components/RebuildEmbeddings.unit.test.tsx",

@@ -49,7 +49,7 @@ export interface RebuildStats {
 
 export interface RebuildStatusResponse {
   command_id: string
-  status: 'queued' | 'running' | 'completed' | 'failed'
+  status: 'queued' | 'running' | 'completed' | 'failed' | 'canceled'
   progress?: RebuildProgress
   stats?: RebuildStats
   started_at?: string

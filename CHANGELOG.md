@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Stop polling an embedding rebuild when the coordinator reports it was canceled, and show the canceled state without automatically restarting.
+
 - Show embedding rebuild startup failures as failed even if the background command returned normally.
 
 - Exclude blank sources, notes and insights from the full embedding rebuild estimate, matching the background job's selection.
