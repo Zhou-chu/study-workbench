@@ -280,9 +280,10 @@ def test_streamed_artifact_hash_requires_exact_length_and_digest(
     import hashlib
     import io
 
+    from open_notebook.integrations.notebooklm.artifact_integrity import (
+        matches_artifact_content,
+    )
+
     data = b"x" * 25
     digest = hashlib.sha256(data).hexdigest() if hash_matches else "0" * 64
-    assert (
-        routes._matches_artifact_content(io.BytesIO(data), expected_length, digest)
-        is valid
-    )
+    assert matches_artifact_content(io.BytesIO(data), expected_length, digest) is valid

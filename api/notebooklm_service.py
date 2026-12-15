@@ -12,6 +12,9 @@ from uuid import NAMESPACE_URL, uuid5
 
 from api.personal_store import get_store
 from open_notebook.exceptions import NotFoundError
+from open_notebook.integrations.notebooklm.artifact_integrity import (
+    matches_artifact_file,
+)
 from open_notebook.integrations.notebooklm.contracts import (
     AudioRequest,
     BridgeError,
@@ -794,11 +797,9 @@ class NotebookLMService:
                 "UNSAFE_DOWNLOAD", "The adapter returned an unsafe asset path."
             )
         # Verify actual disk bytes before recording an available local asset.
-        actual_size = path.stat().st_size
-        actual_sha = await asyncio.to_thread(
-            lambda: hashlib.sha256(path.read_bytes()).hexdigest()
-        )
-        if actual_size != asset.byte_size or actual_sha != asset.sha256:
+        if not await asyncio.to_thread(
+            matches_artifact_file, path, asset.byte_size, asset.sha256
+        ):
             raise BridgeError(
                 "ARTIFACT_INTEGRITY", "Downloaded audio failed integrity verification."
             )

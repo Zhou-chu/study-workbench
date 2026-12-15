@@ -5943,7 +5943,7 @@
         "api/notebooklm_service.py"
       ],
       "reason": "Retained actual download asset writes and filesystem verification. Thirteen isolated service-state cases moved unchanged to test_v1_artifact_jobs_unit.py.",
-      "sha256": "fa310d21cb55efafc2e7db19226377e860c4e465a094155658a0a37ed28b64bc"
+      "sha256": "d17e50fbd64e7f5bb7fdf1384a56b706b2cd7e6d7e8987e2ee498215a30daadb"
     },
     {
       "path": "tests/test_v1_artifact_jobs_unit.py",
@@ -6305,7 +6305,7 @@
         "api/notebooklm_service.py"
       ],
       "reason": "Direct router function calls with in-memory storage and bridge doubles; no ASGI client, filesystem, subprocess, database or remote service.",
-      "sha256": "fe723ba72f16b98243a658d23fe1a300bfd203263fe9f33940ac5b4d8b3b1cca"
+      "sha256": "8e86d9cf0118fc0a9fa823901442fee353b930750e956d9bb8099e85f961f83f"
     },
     {
       "path": "tests/test_v1_notebooklm_routes.py",

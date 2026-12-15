@@ -61,3 +61,71 @@ async def test_audio_completion_downloads_verified_asset_without_generating_agai
     assert asset["file_path"].endswith(".mp3")
     assert (tmp_path / asset["file_path"]).exists()
     assert bridge.audio_calls == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("receipt", ["valid", "shorter", "longer", "wrong digest"])
+async def test_audio_download_verifies_disk_bytes_before_recording_artifact(
+    tmp_path, monkeypatch, receipt
+):
+    import hashlib
+    import threading
+    from pathlib import Path
+    from types import SimpleNamespace as NS
+    from typing import Any
+    from unittest.mock import AsyncMock
+
+    from open_notebook.integrations.notebooklm.contracts import BridgeError
+
+    bridge = FakeBridge()
+    app = service(bridge=bridge, data_root=tmp_path)
+    real_audio = b"ID3" + b"audio" * 440_000
+    path = tmp_path / "artifacts" / "synthetic.mp3"
+    path.parent.mkdir()
+    path.write_bytes(real_audio)
+    loop_thread = threading.get_ident()
+    original_open = Path.open
+    opened = []
+
+    def checked_open(candidate, *args, **kwargs):
+        if candidate == path:
+            assert threading.get_ident() != loop_thread
+            opened.append(candidate)
+        return original_open(candidate, *args, **kwargs)
+
+    def forbid_whole_read(candidate):
+        pytest.fail("verification must not read a whole audio file into memory")
+
+    monkeypatch.setattr(Path, "open", checked_open)
+    monkeypatch.setattr(Path, "read_bytes", forbid_whole_read)
+    size = len(real_audio) + {"shorter": -1, "longer": 1}.get(receipt, 0)
+    digest = (
+        "0" * 64
+        if receipt == "wrong digest"
+        else hashlib.sha256(real_audio).hexdigest()
+    )
+    bridge.download_artifact = AsyncMock(
+        return_value=NS(
+            path=str(path), byte_size=size, sha256=digest, mime_type="audio/mpeg"
+        )
+    )
+    job: dict[str, Any] = {
+        "job_id": "job:download-fixture",
+        "provider": "notebooklm",
+        "notebook_id": "notebook:local",
+        "operation": "download",
+        "remote_task_id": "audio-existing",
+        "request_snapshot": {"remote_notebook_id": "remote"},
+    }
+    await app.store.put("job", job["job_id"], job)
+    if receipt == "valid":
+        await app._download(job)
+        assert job["state"] == "succeeded"
+        assert job["result"]["artifact"]["byte_size"] == size
+        assert job["result"]["artifact"]["file_path"] == "artifacts/synthetic.mp3"
+        assert len(opened) == 1
+    else:
+        with pytest.raises(BridgeError) as failure:
+            await app._download(job)
+        assert failure.value.code == "ARTIFACT_INTEGRITY"
+        assert await app.store.list("artifact") == []

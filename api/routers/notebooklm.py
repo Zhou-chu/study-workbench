@@ -1,9 +1,7 @@
 """Private NotebookLM endpoints. Authentication is the application's middleware."""
 
 import asyncio
-import hashlib
 from pathlib import Path
-from typing import BinaryIO
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import FileResponse
@@ -17,6 +15,9 @@ from api.personal_store import data_root
 from api.personal_transport_contracts import transport_responses
 from open_notebook.domain.notebook import Notebook
 from open_notebook.exceptions import InvalidInputError, NotFoundError
+from open_notebook.integrations.notebooklm.artifact_integrity import (
+    matches_artifact_file,
+)
 from open_notebook.integrations.notebooklm.sdk_adapter import now
 
 router = APIRouter(prefix="/personal", tags=["personal-notebooklm"])
@@ -276,31 +277,12 @@ async def download_artifact(
     )
 
 
-def _matches_artifact_content(source: BinaryIO, byte_size: int, sha256: str) -> bool:
-    digest = hashlib.sha256()
-    remaining = byte_size
-    while remaining:
-        chunk = source.read(min(remaining, 1024 * 1024))
-        if not chunk:
-            return False
-        remaining -= len(chunk)
-        digest.update(chunk)
-    return not source.read(1) and digest.hexdigest() == sha256
-
-
 def _verify_artifact_file(path: Path, byte_size: int, sha256: str) -> None:
     try:
         if not path.is_file():
             raise NotFoundError("Artifact bytes are missing")
-        if (
-            type(byte_size) is not int
-            or byte_size < 0
-            or path.stat().st_size != byte_size
-        ):
+        if not matches_artifact_file(path, byte_size, sha256):
             raise InvalidInputError("Artifact integrity check failed")
-        with path.open("rb") as source:
-            if not _matches_artifact_content(source, byte_size, sha256):
-                raise InvalidInputError("Artifact integrity check failed")
     except FileNotFoundError as exc:
         raise NotFoundError("Artifact bytes are missing") from exc
 
