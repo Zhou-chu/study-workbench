@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Honor a NotebookLM disconnect while a connection check is still in flight, without reporting stale account details or resuming remote polling.
+
 - Expire NotebookLM login polling at the same instant as reconnect, and skip reauthentication jobs whose remote receipt is missing or unusable instead of breaking the connection status check.
 
 - Keep NotebookLM submissions unconfirmed when a receipt lacks a usable identity or a source upload returns an invalid readiness flag, without retrying the remote write.

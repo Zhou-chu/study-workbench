@@ -6304,7 +6304,7 @@
         "api/routers/notebooklm.py"
       ],
       "reason": "Direct router function calls with in-memory storage and bridge doubles; no ASGI client, filesystem, subprocess, database or remote service.",
-      "sha256": "d77453c34665395371e75473ed35633001825ff0ea40c83af972637701b5125a"
+      "sha256": "2270b9dac1d2d71e5ae27743684bc92a7f37fa6a97d1cf5b5a9183e8a65a3494"
     },
     {
       "path": "tests/test_v1_notebooklm_routes.py",

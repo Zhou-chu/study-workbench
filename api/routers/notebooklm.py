@@ -59,31 +59,45 @@ class DownloadRequest(IdempotentRequest):
     remote_notebook_id: str = Field(min_length=1, max_length=200)
 
 
+def _disconnected_status():
+    return {
+        "state": "disconnected",
+        "reason": None,
+        "last_verified_at": None,
+        "account_label": None,
+        "quota": None,
+    }
+
+
+async def _connection_disabled(store):
+    stored = await store.get("connection", "notebooklm")
+    return bool(stored and stored.get("disabled"))
+
+
 @router.get("/connections/notebooklm")
 async def connection_status(service=Depends(get_notebooklm_service)):
-    stored = await service.store.get("connection", "notebooklm")
-    if stored and stored.get("disabled"):
-        return {
-            "state": "disconnected",
-            "reason": None,
-            "last_verified_at": None,
-            "account_label": None,
-            "quota": None,
-        }
+    if await _connection_disabled(service.store):
+        return _disconnected_status()
     async with service.store.project_lock("notebooklm:account-call"):
+        if await _connection_disabled(service.store):
+            return _disconnected_status()
         status = await service.bridge.verify_connection()
-    if status.state == "connected":
-        # Resume only the read phase of already-confirmed tasks after reauth.
-        for job in await service.store.list(
-            "job", provider="notebooklm", state="needs_reauth"
-        ):
-            remote_task_id = job.get("remote_task_id")
-            if (
-                job.get("submission_state") == "confirmed"
-                and isinstance(remote_task_id, str)
-                and remote_task_id.strip()
+    # Disconnect persists its gate before waiting for account calls to drain.
+    # Recheck it before publishing the status or rearming any poll jobs.
+    async with service.store.project_lock("notebooklm:connection"):
+        if await _connection_disabled(service.store):
+            return _disconnected_status()
+        if status.state == "connected":
+            for job in await service.store.list(
+                "job", provider="notebooklm", state="needs_reauth"
             ):
-                await service._save(job, state="waiting_remote", next_poll_at=now())
+                remote_task_id = job.get("remote_task_id")
+                if (
+                    job.get("submission_state") == "confirmed"
+                    and isinstance(remote_task_id, str)
+                    and remote_task_id.strip()
+                ):
+                    await service._save(job, state="waiting_remote", next_poll_at=now())
     return status
 
 

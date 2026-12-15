@@ -150,3 +150,52 @@ async def test_audio_job_binds_local_selection_to_exact_remote_scope(
             },
             "receipt-1",
         )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("disabled_when", ["waiting", "verifying"])
+async def test_disconnect_wins_over_in_flight_status_check(service, disabled_when):
+    async def mark_disconnected():
+        await service.store.put("connection", "notebooklm", {"disabled": True})
+
+    if disabled_when == "waiting":
+        # The initial snapshot predates the disable, but the check must not
+        # use that snapshot after it acquires the account-call lock.
+        original = service.store.get
+
+        async def stale_first_read(kind, identity):
+            value = await original(kind, identity)
+            if kind == "connection" and identity == "notebooklm" and value is None:
+                await mark_disconnected()
+            return value
+
+        service.store.get = stale_first_read
+    else:
+
+        async def verify():
+            await mark_disconnected()
+            return ConnectionStatus(state="connected", account_label="stale account")
+
+        service.bridge.verify_connection.side_effect = verify
+
+    await service.store.put(
+        "job",
+        "retry",
+        {
+            "job_id": "retry",
+            "provider": "notebooklm",
+            "state": "needs_reauth",
+            "submission_state": "confirmed",
+            "remote_task_id": "remote-1",
+        },
+    )
+    assert await routes.connection_status(service) == {
+        "state": "disconnected",
+        "reason": None,
+        "last_verified_at": None,
+        "account_label": None,
+        "quota": None,
+    }
+    service._save.assert_not_awaited()
+    if disabled_when == "waiting":
+        service.bridge.verify_connection.assert_not_awaited()
