@@ -108,3 +108,29 @@ async def test_rebuild_without_model_does_not_read_or_enqueue_items(boundaries):
     )
     query.assert_not_awaited()
     submit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_rebuild_that_cannot_enqueue_any_selected_item_reports_failure(
+    boundaries,
+):
+    _, query, submit = boundaries
+    query.side_effect = [
+        [{"id": "source:one"}],
+        [{"id": "note:one"}],
+        [{"id": "source_insight:one"}],
+    ]
+    submit.side_effect = RuntimeError("synthetic queue unavailable")
+
+    result = await rebuild.rebuild_embeddings_command(
+        rebuild.RebuildEmbeddingsInput(mode="all")
+    )
+
+    assert not result.success
+    assert (result.total_items, result.jobs_submitted, result.failed_submissions) == (
+        3,
+        0,
+        3,
+    )
+    assert result.error_message == "Could not queue any embedding jobs."
+    assert submit.await_count == 3

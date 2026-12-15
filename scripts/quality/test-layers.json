@@ -4114,7 +4114,7 @@
         "commands/embedding_commands.py"
       ],
       "reason": "Direct coordinator call with mocked repository query, model lookup and queue submission; no database, worker, model call or HTTP.",
-      "sha256": "97c92abaad9d9592a4aea6aada7ceb89f97d357d4af76f3267bd4cabb528fb61"
+      "sha256": "efd3ddd7d850caf6bd5a64c6a58bfa54e3943ed06a306aa1aa7dd2ae150441a0"
     },
     {
       "path": "tests/test_embedding_rebuild_status_unit.py",

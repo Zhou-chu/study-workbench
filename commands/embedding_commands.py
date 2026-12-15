@@ -706,7 +706,7 @@ async def rebuild_embeddings_command(
         logger.info("=" * 60)
 
         return RebuildEmbeddingsOutput(
-            success=True,
+            success=jobs_submitted > 0,
             total_items=total_items,
             jobs_submitted=jobs_submitted,
             failed_submissions=failed_submissions,
@@ -714,6 +714,9 @@ async def rebuild_embeddings_command(
             notes_submitted=notes_submitted,
             insights_submitted=insights_submitted,
             processing_time=processing_time,
+            error_message=None
+            if jobs_submitted
+            else "Could not queue any embedding jobs.",
         )
 
     except Exception as e:
