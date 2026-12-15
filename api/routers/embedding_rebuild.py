@@ -146,7 +146,7 @@ async def get_rebuild_status(command_id: str):
         # Build response based on status
         response = RebuildStatusResponse(
             command_id=command_id,
-            status=status.status,
+            status="queued" if status.status == "new" else status.status,
         )
 
         # Extract metadata from command result

@@ -25,7 +25,7 @@ async def test_only_terminal_rebuild_status_reports_completion(monkeypatch, stat
 
     result = await rebuild.get_rebuild_status("command:rebuild")
     lookup.assert_awaited_once_with("command:rebuild")
-    assert result.status == status
+    assert result.status == ("queued" if status == "new" else status)
     assert result.started_at == CREATED
     assert result.completed_at == (
         UPDATED if status in {"completed", "failed", "canceled"} else None

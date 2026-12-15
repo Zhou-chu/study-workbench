@@ -4123,7 +4123,7 @@
         "api/routers/embedding_rebuild.py"
       ],
       "reason": "Calls rebuild status and submission directly with repository and command boundary mocks; no database, worker, HTTP server or provider.",
-      "sha256": "4eba2f58c95e930c86de8a6b30df50f5e7f38191186b4e7d8caaedcb5ff652f6"
+      "sha256": "7bf87f77ed1353370d0b3e2851301614bcc7758c1dadd2ed5e282ccc7dbb1851"
     },
     {
       "path": "tests/test_embedding_scope_capture_unit.py",

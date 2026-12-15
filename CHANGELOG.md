@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Show newly accepted embedding rebuilds as queued while the worker has not started.
+
 - Stop polling an embedding rebuild when the coordinator reports it was canceled, and show the canceled state without automatically restarting.
 
 - Show embedding rebuild startup failures as failed even if the background command returned normally.
