@@ -1386,7 +1386,7 @@
         "frontend/src/lib/locales/index.ts"
       ],
       "reason": "Pure imported locale-value key/interpolation/completeness and exact translation mapping assertions; no runtime translation service or source-text scanning.",
-      "sha256": "e6a7c2039c11dad277fb4298d64642f3daaecaadc504aabdbb82efd458b7ee37"
+      "sha256": "18300d02b9b705384eda0808646a0c3024bc93b4d6b9a3f80d415c939a8f2650"
     },
     {
       "path": "apps/web/src/theme/contrast.test.ts",

@@ -24,7 +24,8 @@ it('migrates all registry languages and complete legacy keysets', () => {
     expect(Object.keys(resources).sort()).toEqual([...codes].sort());
     expect(languages).toHaveLength(14);
     const reference = Object.keys(leaves(resources['en-US'])).sort();
-    expect(reference.length).toBe(1404);
+    expect(reference).toHaveLength(1405);
+    expect(reference).toContain('translation.advanced.rebuild.canceled');
     for (const code of codes)
         expect(Object.keys(leaves(resources[code as keyof typeof resources])).sort(), code).toEqual(reference);
 });
