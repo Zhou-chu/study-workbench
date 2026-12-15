@@ -2646,6 +2646,8 @@
           "num_segments": {
             "default": 5,
             "description": "Number of podcast segments",
+            "maximum": 20.0,
+            "minimum": 3.0,
             "title": "Num Segments",
             "type": "integer"
           },
