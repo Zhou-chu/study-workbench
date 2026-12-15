@@ -376,27 +376,39 @@ class SDKNotebookLMBridge:
 
     async def list_artifacts(self, remote_notebook_id: str) -> list[RemoteArtifact]:
         rows = await self._call(lambda c: c.artifacts.list(remote_notebook_id))
-        if not isinstance(rows, list):
-            raise self._record_failure(
-                BridgeError(
-                    "REMOTE_SCHEMA_CHANGED", "Unexpected artifact listing schema."
-                )
+
+        def schema_error() -> BridgeError:
+            return BridgeError(
+                "REMOTE_SCHEMA_CHANGED", "Unexpected artifact listing schema."
             )
+
         try:
-            items = [
-                RemoteArtifact(
-                    id=r.id,
-                    title=r.title,
-                    kind=str(r.kind.value),
-                    status=artifact_state(r.status_str),
-                    remote_source_ids=list(r.source_ids),
+            if not isinstance(rows, list):
+                raise schema_error()
+            items: dict[str, RemoteArtifact] = {}
+            for row in rows:
+                identity = getattr(row, "id", None)
+                source_ids = getattr(row, "source_ids", None)
+                if not isinstance(identity, str) or not identity.strip():
+                    raise schema_error()
+                if not isinstance(source_ids, (list, tuple)) or any(
+                    not isinstance(source, str) or not source.strip()
+                    for source in source_ids
+                ):
+                    raise schema_error()
+                candidate = RemoteArtifact(
+                    id=identity,
+                    title=row.title,
+                    kind=str(row.kind.value),
+                    status=artifact_state(row.status_str),
+                    remote_source_ids=list(source_ids),
                 )
-                for r in rows
-            ]
+                if items.setdefault(identity, candidate) != candidate:
+                    raise schema_error()
         except Exception as exc:
             raise self._record_failure(exc) from None
         self._verified["list_artifacts"] = now()
-        return items
+        return list(items.values())
 
     async def get_artifact(
         self, remote_notebook_id: str, remote_task_id: str

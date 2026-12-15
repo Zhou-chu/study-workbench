@@ -819,3 +819,57 @@ async def test_audio_download_passes_validated_identity_and_budget_to_transport(
         Path("unused.mp3"),
         4096,
     )
+
+
+def overview_row(**patch):
+    return SimpleNamespace(
+        **(
+            {
+                "id": "overview-one",
+                "title": "Study overview",
+                "kind": SimpleNamespace(value="audio"),
+                "status_str": "ready",
+                "source_ids": ("source-one",),
+            }
+            | patch
+        )
+    )
+
+
+@pytest.mark.asyncio
+async def test_exact_duplicate_artifacts_appear_once_without_reordering(sdk_boundary):
+    bridge, _, client, _ = sdk_boundary
+    client.artifacts.list.return_value = [
+        overview_row(),
+        overview_row(id="overview-two"),
+        overview_row(source_ids=["source-one"]),
+    ]
+    rows = await bridge.list_artifacts("notebook-one")
+    assert [(row.id, row.remote_source_ids) for row in rows] == [
+        ("overview-one", ["source-one"]),
+        ("overview-two", ["source-one"]),
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"id": "   "},
+        {"source_ids": "source-two"},
+        {"source_ids": [""]},
+        {"title": "Conflicting overview"},
+        {"source_ids": ["source-two"]},
+        {"status_str": "failed"},
+    ],
+)
+async def test_ambiguous_artifact_identity_and_source_membership_are_rejected(
+    sdk_boundary, patch
+):
+    bridge, _, client, _ = sdk_boundary
+    client.artifacts.list.return_value = [overview_row(), overview_row(**patch)]
+    with pytest.raises(BridgeError) as failure:
+        await bridge.list_artifacts("notebook-one")
+    assert failure.value.code == "REMOTE_SCHEMA_CHANGED"
+    matrix = {item.name: item for item in (await bridge.capabilities()).operations}
+    assert matrix["list_artifacts"].last_verified_at is None
