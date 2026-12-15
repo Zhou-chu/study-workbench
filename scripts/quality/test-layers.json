@@ -4155,6 +4155,16 @@
       "sha256": "a69551e91989faa25cb647da83eae7903c2270db658f044705fcda32742dda07"
     },
     {
+      "path": "tests/test_episode_profile_routes_unit.py",
+      "layer": "unit",
+      "targets": [
+        "api/routers/episode_profiles.py",
+        "open_notebook/podcasts/models.py"
+      ],
+      "reason": "Direct request-model constraints and route serialization or mutation decisions; persistence and speaker lookup are mocked.",
+      "sha256": "5af2aaf76a0a81cafc276d3d192931ae500b6e5c92fc856a1bf10f822ed3c86a"
+    },
+    {
       "path": "tests/test_error_classifier.py",
       "layer": "unit",
       "targets": [

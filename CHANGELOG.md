@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Reject podcast profile writes outside the supported range of 3–20 segments before creating or updating the profile.
+
 - Reject a missing or altered NotebookLM audio file when a retried worker finds prior download metadata, instead of reporting the audio as available.
 
 - Verify NotebookLM audio on the background worker in bounded chunks before marking it available, while preserving size and integrity checks on the browser download route.

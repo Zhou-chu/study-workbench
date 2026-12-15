@@ -8,6 +8,9 @@ from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.domain.base import ObjectModel
 from open_notebook.exceptions import ConfigurationError
 
+MIN_EPISODE_SEGMENTS = 3
+MAX_EPISODE_SEGMENTS = 20
+
 
 async def _resolve_model_config(
     model_id: str, max_tokens: Optional[int] = None
@@ -88,8 +91,10 @@ class EpisodeProfile(ObjectModel):
     @field_validator("num_segments")
     @classmethod
     def validate_segments(cls, v):
-        if not 3 <= v <= 20:
-            raise ValueError("Number of segments must be between 3 and 20")
+        if not MIN_EPISODE_SEGMENTS <= v <= MAX_EPISODE_SEGMENTS:
+            raise ValueError(
+                f"Number of segments must be between {MIN_EPISODE_SEGMENTS} and {MAX_EPISODE_SEGMENTS}"
+            )
         return v
 
     def _prepare_save_data(self) -> dict:
