@@ -5471,7 +5471,7 @@
         "api/routers/sources.py"
       ],
       "reason": "Direct retry/status/metadata decision functions with real models; source persistence, attempt protocol, queue, status/progress methods and file-support boundary replaced. Covers original input retention and ambiguity/cancellation responses, not actual processing, retry ownership or filesystem acceptance.",
-      "sha256": "ee06db9e9e2ce66de10e2f09973e17d47bb31b9fd00038845d1bed90b4a34912"
+      "sha256": "772aefc2e6958addaa7ad208c4a05b630f269c5e51548e69359207a65fb30441"
     },
     {
       "path": "tests/test_source_metadata_update.py",
@@ -5500,7 +5500,7 @@
         "api/routers/sources.py"
       ],
       "reason": "Real source-open and download metadata decisions with domain storage/status/queue and filesystem checks replaced. FileResponse is constructed only. Offline import initializes isolated configuration and commands; not zero import effects or real HTTP/file streaming.",
-      "sha256": "801910e9a2dbbf705db17873900efabfdcc042c757f483cfc05d95653568d183"
+      "sha256": "3d417e8ce8db08adf8cee784f39c1798861e77822f9f8fdda5482924108d4b7b"
     },
     {
       "path": "tests/test_source_path_containment.py",

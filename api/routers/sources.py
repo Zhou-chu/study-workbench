@@ -126,6 +126,24 @@ SOURCE_TYPE_EXPRESSION = (
 )
 
 
+async def _read_source_processing(
+    source: Source,
+) -> tuple[Optional[str], Optional[dict[str, Any]], bool]:
+    """Read the lifecycle before optional progress; distinguish a failed read."""
+    try:
+        status = await source.get_status()
+    except Exception as exc:
+        log_boundary_failure("source_status_read", exc, level="WARNING")
+        return "unknown", None, True
+
+    try:
+        info = _public_processing_info(await source.get_processing_progress())
+    except Exception as exc:
+        log_boundary_failure("source_progress_read", exc, level="WARNING")
+        info = None
+    return status, info, False
+
+
 async def _stamp_source_view(source_id: str) -> None:
     # Best-effort write-on-read: recording the view timestamp must never turn a
     # successful read into a 500. Log and move on if the stamp update fails.
@@ -828,12 +846,7 @@ async def get_source(source_id: str):
             status = "unknown"
             processing_info = {"submission_unknown": True}
         elif source.command:
-            try:
-                status = await source.get_status()
-                processing_info = await source.get_processing_progress()
-            except Exception as e:
-                logger.warning(f"Failed to get status for source {source_id}: {e}")
-                status = "unknown"
+            status, processing_info, _ = await _read_source_processing(source)
 
         embedded_chunks = await source.get_embedded_chunks()
 
@@ -855,7 +868,7 @@ async def get_source(source_id: str):
             if source.command and not unresolved
             else None,
             status=status,
-            processing_info=_public_processing_info(processing_info),
+            processing_info=processing_info,
             # Notebook associations
             notebooks=notebook_ids,
         )
@@ -933,26 +946,16 @@ async def get_source_status(source_id: str):
             )
 
         command_id = str(source.command)
-        try:
-            status = await source.get_status()
-        except Exception as exc:
-            log_boundary_failure("source_status_read", exc, level="WARNING")
+        status, processing_info, status_read_failed = await _read_source_processing(
+            source
+        )
+        if status_read_failed:
             return SourceStatusResponse(
-                status="unknown",
+                status=status,
                 message="Failed to retrieve processing status",
-                processing_info=None,
+                processing_info=processing_info,
                 command_id=command_id,
             )
-
-        # Optional progress metadata is a separate read. A failed read must
-        # not erase an already confirmed processing state.
-        try:
-            processing_info = _public_processing_info(
-                await source.get_processing_progress()
-            )
-        except Exception as exc:
-            log_boundary_failure("source_progress_read", exc, level="WARNING")
-            processing_info = None
 
         messages = {
             "completed": "Source processing completed successfully",

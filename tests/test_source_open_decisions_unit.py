@@ -185,7 +185,8 @@ async def test_optional_command_metadata_failure_still_returns_source(b, phase):
     b.source.command = "command:one"
     getattr(b, phase).side_effect = RuntimeError("metadata unavailable")
     result = await mod.get_source("source:one")
-    assert result.status == "unknown" and result.command_id == "command:one"
+    assert result.status == ("unknown" if phase == "status" else "completed")
+    assert result.command_id == "command:one"
     assert result.processing_info is None
     assert result.full_text == "保留内容" and result.embedded_chunks == 2
     if phase == "status":

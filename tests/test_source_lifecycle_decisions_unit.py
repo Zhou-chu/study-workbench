@@ -313,3 +313,33 @@ async def test_cancelled_metadata_update_never_refreshes_embedding_count(
     assert caught.value is failure
     assert setup.update.await_count == int(boundary == "metadata")
     setup.chunks.assert_not_awaited()
+
+
+@pytest.mark.parametrize("state", ["completed", "failed", "running", "queued"])
+async def test_source_detail_retains_status_content_and_references_without_progress(
+    setup: Boundaries, state: str
+) -> None:
+    setup.status.side_effect = None
+    setup.status.return_value = state
+    setup.progress.side_effect = DatabaseOperationError("Synthetic progress failure")
+    result = await sources.get_source("source:sample")
+    assert result.status == state
+    assert result.command_id == "command:prior"
+    assert result.processing_info is None
+    assert result.full_text == "保留文字"
+    assert result.embedded_chunks == 3
+    assert result.notebooks == ["notebook:one", "notebook:two"]
+    setup.submit.assert_not_awaited()
+
+
+async def test_source_detail_retains_content_if_processing_status_cannot_be_read(
+    setup: Boundaries,
+) -> None:
+    setup.status.side_effect = DatabaseOperationError("Synthetic status failure")
+    result = await sources.get_source("source:sample")
+    assert result.status == "unknown"
+    assert result.full_text == "保留文字"
+    assert result.command_id == "command:prior"
+    assert result.processing_info is None
+    setup.progress.assert_not_awaited()
+    setup.submit.assert_not_awaited()
