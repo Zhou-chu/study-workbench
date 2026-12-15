@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep NotebookLM submissions unconfirmed when a receipt lacks a usable identity or a source upload returns an invalid readiness flag, without retrying the remote write.
+
 - Keep identical NotebookLM artifact receipts from appearing twice, and reject conflicting artifact identities or malformed source membership.
 
 - Report an embedding rebuild as failed rather than complete when none of the selected jobs could be queued.

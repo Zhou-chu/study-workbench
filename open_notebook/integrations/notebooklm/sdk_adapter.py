@@ -319,6 +319,13 @@ class SDKNotebookLMBridge:
         )
 
     async def upload_source(self, request: UploadSourceRequest) -> SubmissionResult:
+        def decode_upload(row) -> SubmissionResult:
+            ready = getattr(row, "is_ready", None)
+            if not isinstance(ready, bool):
+                # The upload may already exist; the mutation path must not retry it.
+                raise TypeError("The SDK returned a non-boolean source readiness flag.")
+            return confirmed_result(row, "id", "ready" if ready else "processing")
+
         return await self._submit(
             lambda c: c.sources.add_file(
                 request.remote_notebook_id,
@@ -327,9 +334,7 @@ class SDKNotebookLMBridge:
                 title=request.title,
                 wait=False,
             ),
-            lambda row: confirmed_result(
-                row, "id", "ready" if row.is_ready else "processing"
-            ),
+            decode_upload,
         )
 
     async def fetch_source_text(self, request: FetchTextRequest) -> RemoteTextResult:
@@ -487,7 +492,7 @@ def page(items, offset: int):
 
 def confirmed_result(row, field, status):
     remote_id = getattr(row, field, None)
-    if not isinstance(remote_id, str) or not remote_id:
+    if not isinstance(remote_id, str) or not remote_id.strip():
         raise BridgeError(
             "REMOTE_SCHEMA_CHANGED",
             "Submission returned no usable remote identity.",

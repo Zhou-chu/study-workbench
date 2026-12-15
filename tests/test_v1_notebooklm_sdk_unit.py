@@ -873,3 +873,66 @@ async def test_ambiguous_artifact_identity_and_source_membership_are_rejected(
     assert failure.value.code == "REMOTE_SCHEMA_CHANGED"
     matrix = {item.name: item for item in (await bridge.capabilities()).operations}
     assert matrix["list_artifacts"].last_verified_at is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("flag", ["false", "processing", 1, 0, None])
+async def test_non_boolean_upload_readiness_is_not_a_confirmed_submission(
+    sdk_boundary, flag
+):
+    bridge, _, client, activity = sdk_boundary
+    client.sources.add_file.return_value = SimpleNamespace(
+        id="source-one", is_ready=flag
+    )
+    with pytest.raises(BridgeError) as failure:
+        await bridge.upload_source(
+            UploadSourceRequest(
+                remote_notebook_id="notebook-one",
+                source_version_id="version-one",
+                file_path="unused.txt",
+                mime_type="text/plain",
+                title="Notes",
+            )
+        )
+    assert failure.value.code == "REMOTE_SCHEMA_CHANGED"
+    assert failure.value.submission_state == "unknown"
+    assert activity == ["open", "close"]
+    client.sources.add_file.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("operation", ["notebook", "upload", "audio"])
+async def test_blank_remote_submission_identity_is_never_confirmed(
+    sdk_boundary, operation
+):
+    bridge, _, client, activity = sdk_boundary
+    if operation == "notebook":
+        submit = client.notebooks.create
+        submit.return_value = SimpleNamespace(id=" \t ")
+        call = bridge.create_notebook(CreateNotebookRequest(title="Notes"))
+    elif operation == "upload":
+        submit = client.sources.add_file
+        submit.return_value = SimpleNamespace(id=" \t ", is_ready=True)
+        call = bridge.upload_source(
+            UploadSourceRequest(
+                remote_notebook_id="notebook-one",
+                source_version_id="version-one",
+                file_path="unused.txt",
+                mime_type="text/plain",
+                title="Notes",
+            )
+        )
+    else:
+        submit = client.artifacts.generate_audio
+        submit.return_value = SimpleNamespace(task_id=" \t ", status="ready")
+        call = bridge.generate_audio(
+            AudioRequest(
+                remote_notebook_id="notebook-one", remote_source_ids=["source-one"]
+            )
+        )
+    with pytest.raises(BridgeError) as failure:
+        await call
+    assert failure.value.code == "REMOTE_SCHEMA_CHANGED"
+    assert failure.value.submission_state == "unknown"
+    assert activity == ["open", "close"]
+    submit.assert_awaited_once()
