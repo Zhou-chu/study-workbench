@@ -47,6 +47,7 @@ from open_notebook.exceptions import (
 from open_notebook.utils.boundary_logging import log_boundary_failure
 from open_notebook.utils.command_submission import submit_command
 from open_notebook.utils.source_execution import (
+    source_execution_metadata,
     source_owner_progress,
     source_processing_status,
 )
@@ -377,13 +378,7 @@ async def get_sources(
             elif command and isinstance(command, dict):
                 command_id = str(command.get("id")) if command.get("id") else None
                 status = command.get("status")
-                # Extract execution metadata from nested result structure
-                result_data = command.get("result")
-                execution_metadata = (
-                    result_data.get("execution_metadata", {})
-                    if isinstance(result_data, dict)
-                    else {}
-                )
+                execution_metadata = source_execution_metadata(command.get("result"))
                 processing_info = {
                     "started_at": execution_metadata.get("started_at"),
                     "completed_at": execution_metadata.get("completed_at"),

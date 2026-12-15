@@ -21,6 +21,7 @@ from open_notebook.exceptions import (
 from open_notebook.utils.boundary_logging import log_boundary_failure
 from open_notebook.utils.command_submission import submit_command
 from open_notebook.utils.source_execution import (
+    source_execution_metadata,
     source_owner_progress,
     source_processing_status,
 )
@@ -493,9 +494,7 @@ class Source(ObjectModel):
 
             # Extract execution metadata if available
             result = getattr(status_result, "result", None)
-            execution_metadata = (
-                result.get("execution_metadata", {}) if isinstance(result, dict) else {}
-            )
+            execution_metadata = source_execution_metadata(result)
 
             return {
                 "status": status_result.status,

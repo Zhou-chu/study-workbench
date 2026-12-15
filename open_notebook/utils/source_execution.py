@@ -9,7 +9,7 @@ import asyncio
 from contextvars import ContextVar
 from dataclasses import dataclass
 from functools import wraps
-from typing import Awaitable, Callable, ParamSpec, TypeVar
+from typing import Any, Awaitable, Callable, ParamSpec, TypeVar
 
 from open_notebook.exceptions import CommandSubmissionUnknownError
 
@@ -77,3 +77,9 @@ def source_owner_progress(attempt: dict | None, status: str | None) -> dict:
         "owner_phase": (attempt or {}).get("phase"),
         "submission_unknown": status == "unknown",
     }
+
+
+def source_execution_metadata(result: object) -> dict[str, Any]:
+    """Optional worker timing data may be absent in legacy command results."""
+    metadata = result.get("execution_metadata") if isinstance(result, dict) else None
+    return metadata if isinstance(metadata, dict) else {}

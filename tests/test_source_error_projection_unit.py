@@ -188,3 +188,68 @@ async def test_source_status_reports_unknown_when_the_state_read_itself_fails(
     assert result.command_id == "command:synthetic"
     assert result.processing_info is None
     source.get_processing_progress.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("metadata", [None, [], "legacy format", 42])
+async def test_sources_list_keeps_all_rows_if_optional_command_metadata_is_invalid(
+    monkeypatch, metadata
+):
+    date = {"created": "2026-01-01", "updated": "2026-01-02"}
+    rows = [
+        {
+            **date,
+            "id": "source:finished",
+            "title": "已处理的资料",
+            "command": {
+                "id": "command:finished",
+                "status": "completed",
+                "result": {"execution_metadata": metadata},
+            },
+            "processing_attempt": {
+                "command": "command:finished",
+                "phase": "succeeded",
+                "owner": "synthetic-worker",
+            },
+        },
+        {
+            **date,
+            "id": "source:queued",
+            "title": "排队中的资料",
+            "command": {"id": "command:queued", "status": "queued"},
+        },
+        {
+            **date,
+            "id": "source:old",
+            "title": "原有资料",
+            "asset": {"url": "https://example.org/paper"},
+        },
+    ]
+    query = AsyncMock(return_value=rows)
+    monkeypatch.setattr(sources, "repo_query", query)
+    monkeypatch.setattr(sources.Notebook, "get", AsyncMock(return_value=object()))
+    result = await sources.get_sources(
+        notebook_id="notebook:demo",
+        limit=3,
+        offset=1,
+        sort_by="title",
+        sort_order="ASC",
+    )
+    assert [row.id for row in result] == [row["id"] for row in rows]
+    assert [row.status for row in result] == ["completed", "queued", None]
+    assert result[0].processing_info == {
+        "started_at": None,
+        "completed_at": None,
+        "error": None,
+    }
+    assert result[0].command_id == "command:finished"
+    assert result[2].asset is not None
+    assert result[2].asset.url == "https://example.org/paper"
+    assert query.await_args is not None
+    sql, params = query.await_args.args
+    assert "ORDER BY title_sort ASC, id ASC" in sql
+    assert {**params, "notebook_id": str(params["notebook_id"])} == {
+        "limit": 3,
+        "offset": 1,
+        "notebook_id": "notebook:demo",
+    }
