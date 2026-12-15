@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Verify stored NotebookLM artifacts in bounded chunks before download rather than buffering the entire file, while still rejecting missing or mismatched content.
+
 - Resume NotebookLM polling after reconnect only if the job is still awaiting reauthentication with the same remote receipt, without reviving stale or cancelled jobs.
 
 - Honor a NotebookLM disconnect while a connection check is still in flight, without reporting stale account details or resuming remote polling.

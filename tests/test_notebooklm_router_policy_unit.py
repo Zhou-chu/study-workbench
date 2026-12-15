@@ -262,3 +262,27 @@ async def test_reconnect_does_not_rearm_a_job_changed_after_listing(
             changed if changed in {"running", "succeeded"} else "needs_reauth"
         )
         assert "next_poll_at" not in job
+
+
+@pytest.mark.parametrize(
+    ("expected_length", "hash_matches", "valid"),
+    [
+        (0, True, False),
+        (17, True, False),
+        (25, True, True),
+        (25, False, False),
+        (30, True, False),
+    ],
+)
+def test_streamed_artifact_hash_requires_exact_length_and_digest(
+    expected_length, hash_matches, valid
+):
+    import hashlib
+    import io
+
+    data = b"x" * 25
+    digest = hashlib.sha256(data).hexdigest() if hash_matches else "0" * 64
+    assert (
+        routes._matches_artifact_content(io.BytesIO(data), expected_length, digest)
+        is valid
+    )

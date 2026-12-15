@@ -6305,7 +6305,7 @@
         "api/notebooklm_service.py"
       ],
       "reason": "Direct router function calls with in-memory storage and bridge doubles; no ASGI client, filesystem, subprocess, database or remote service.",
-      "sha256": "1873611cf5fd5d13e6d7af7ffedbe23e303430c5915908bd4cf6b4bb8e5ecf08"
+      "sha256": "fe723ba72f16b98243a658d23fe1a300bfd203263fe9f33940ac5b4d8b3b1cca"
     },
     {
       "path": "tests/test_v1_notebooklm_routes.py",
@@ -6315,7 +6315,7 @@
         "api/notebooklm_service.py"
       ],
       "reason": "Every case asserts actual TestClient responses; some additionally use retained audio files and evidence-maintenance redispatch. Synthetic storage and unavailable SDK connection are not a pure unit runner. Full test file and relevant production/fixture boundaries reviewed at merged 588aaf5; no tests executed for classification.",
-      "sha256": "53ad30443442c3ee8691817098a814640d8eb9026816d3161c6241a5eb9e0c81"
+      "sha256": "028189b5dc333eed33d568d1a8b44ffa5ae1c77b159da778bd795b095e70d8f6"
     },
     {
       "path": "tests/test_v1_notebooklm_sdk.py",

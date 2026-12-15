@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 from pathlib import Path
+from typing import BinaryIO
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import FileResponse
@@ -275,6 +276,35 @@ async def download_artifact(
     )
 
 
+def _matches_artifact_content(source: BinaryIO, byte_size: int, sha256: str) -> bool:
+    digest = hashlib.sha256()
+    remaining = byte_size
+    while remaining:
+        chunk = source.read(min(remaining, 1024 * 1024))
+        if not chunk:
+            return False
+        remaining -= len(chunk)
+        digest.update(chunk)
+    return not source.read(1) and digest.hexdigest() == sha256
+
+
+def _verify_artifact_file(path: Path, byte_size: int, sha256: str) -> None:
+    try:
+        if not path.is_file():
+            raise NotFoundError("Artifact bytes are missing")
+        if (
+            type(byte_size) is not int
+            or byte_size < 0
+            or path.stat().st_size != byte_size
+        ):
+            raise InvalidInputError("Artifact integrity check failed")
+        with path.open("rb") as source:
+            if not _matches_artifact_content(source, byte_size, sha256):
+                raise InvalidInputError("Artifact integrity check failed")
+    except FileNotFoundError as exc:
+        raise NotFoundError("Artifact bytes are missing") from exc
+
+
 @router.get(
     "/artifacts/{artifact_id}/download",
     response_class=FileResponse,
@@ -310,13 +340,9 @@ async def local_artifact(artifact_id: str, service=Depends(get_notebooklm_servic
         or symlink
     ):
         raise InvalidInputError("Invalid artifact path")
-    if not path.is_file():
-        raise NotFoundError("Artifact bytes are missing")
-    actual = await asyncio.to_thread(
-        lambda: hashlib.sha256(path.read_bytes()).hexdigest()
+    await asyncio.to_thread(
+        _verify_artifact_file, path, artifact["byte_size"], artifact["sha256"]
     )
-    if path.stat().st_size != artifact["byte_size"] or actual != artifact["sha256"]:
-        raise InvalidInputError("Artifact integrity check failed")
     return FileResponse(
         path,
         media_type=artifact["mime_type"],
