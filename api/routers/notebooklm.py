@@ -77,7 +77,12 @@ async def connection_status(service=Depends(get_notebooklm_service)):
         for job in await service.store.list(
             "job", provider="notebooklm", state="needs_reauth"
         ):
-            if job["submission_state"] == "confirmed" and job.get("remote_task_id"):
+            remote_task_id = job.get("remote_task_id")
+            if (
+                job.get("submission_state") == "confirmed"
+                and isinstance(remote_task_id, str)
+                and remote_task_id.strip()
+            ):
                 await service._save(job, state="waiting_remote", next_poll_at=now())
     return status
 
@@ -103,7 +108,7 @@ async def login_flow(flow_id: str, service=Depends(get_notebooklm_service)):
     flow = saved.get("flow")
     if not flow or flow["flow_id"] != flow_id:
         raise NotFoundError("Login flow not found")
-    if flow["expires_at"] < now():
+    if flow["expires_at"] <= now():
         return {
             **flow,
             "state": "unavailable",
