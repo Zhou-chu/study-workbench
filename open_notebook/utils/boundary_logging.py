@@ -17,6 +17,8 @@ _OPERATIONS = frozenset(
         "source_file_check",
         "source_file_download",
         "source_status",
+        "source_status_read",
+        "source_progress_read",
         "source_retry",
         "source_delete",
         "source_insights",

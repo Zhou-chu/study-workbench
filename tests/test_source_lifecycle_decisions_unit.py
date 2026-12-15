@@ -292,8 +292,10 @@ async def test_status_receipt_survives_unavailable_progress_or_status_backend(
     ].side_effect = DatabaseOperationError("Synthetic backend connection detail")
     result = await sources.get_source_status("source:sample")
     assert result.model_dump() == {
-        "status": "unknown",
-        "message": "Failed to retrieve processing status",
+        "status": "unknown" if boundary == "status" else "failed",
+        "message": "Failed to retrieve processing status"
+        if boundary == "status"
+        else "Source processing failed",
         "processing_info": None,
         "command_id": "command:prior",
     }

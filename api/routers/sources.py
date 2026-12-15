@@ -932,40 +932,41 @@ async def get_source_status(source_id: str):
                 command_id=None,
             )
 
-        # Get command status and processing info
+        command_id = str(source.command)
         try:
             status = await source.get_status()
-            processing_info = await source.get_processing_progress()
-
-            # Generate descriptive message based on status
-            if status == "completed":
-                message = "Source processing completed successfully"
-            elif status == "failed":
-                message = "Source processing failed"
-            elif status == "running":
-                message = "Source processing in progress"
-            elif status == "queued":
-                message = "Source processing queued"
-            elif status == "unknown":
-                message = "Source processing status unknown"
-            else:
-                message = f"Source processing status: {status}"
-
-            return SourceStatusResponse(
-                status=status,
-                message=message,
-                processing_info=_public_processing_info(processing_info),
-                command_id=str(source.command) if source.command else None,
-            )
-
-        except Exception as e:
-            logger.warning(f"Failed to get status for source {source_id}: {e}")
+        except Exception as exc:
+            log_boundary_failure("source_status_read", exc, level="WARNING")
             return SourceStatusResponse(
                 status="unknown",
                 message="Failed to retrieve processing status",
                 processing_info=None,
-                command_id=str(source.command) if source.command else None,
+                command_id=command_id,
             )
+
+        # Optional progress metadata is a separate read. A failed read must
+        # not erase an already confirmed processing state.
+        try:
+            processing_info = _public_processing_info(
+                await source.get_processing_progress()
+            )
+        except Exception as exc:
+            log_boundary_failure("source_progress_read", exc, level="WARNING")
+            processing_info = None
+
+        messages = {
+            "completed": "Source processing completed successfully",
+            "failed": "Source processing failed",
+            "running": "Source processing in progress",
+            "queued": "Source processing queued",
+            "unknown": "Source processing status unknown",
+        }
+        return SourceStatusResponse(
+            status=status,
+            message=messages.get(status or "", f"Source processing status: {status}"),
+            processing_info=processing_info,
+            command_id=command_id,
+        )
 
     except HTTPException:
         raise

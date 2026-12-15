@@ -5443,7 +5443,7 @@
         "api/routers/sources.py"
       ],
       "reason": "Direct router function/projection calls; Source.get, progress, repo_query, reconcile and dispatch boundaries are stubbed. No ASGI client or real database/provider.",
-      "sha256": "bc5a0fa17d598624ae4aa92aa3af1c2953f5be7abcf8b64c20cba26679805c92"
+      "sha256": "e8f96c14640302982e470c3f4ca9ffe0e4b1b65943a36d6ca8e72a531d52548e"
     },
     {
       "path": "tests/test_source_input_policy_unit.py",
@@ -5471,7 +5471,7 @@
         "api/routers/sources.py"
       ],
       "reason": "Direct retry/status/metadata decision functions with real models; source persistence, attempt protocol, queue, status/progress methods and file-support boundary replaced. Covers original input retention and ambiguity/cancellation responses, not actual processing, retry ownership or filesystem acceptance.",
-      "sha256": "70123cb1a87d07a81e6be691e9c734e7b6bf0104a7dd483051e2b10e96799b3d"
+      "sha256": "ee06db9e9e2ce66de10e2f09973e17d47bb31b9fd00038845d1bed90b4a34912"
     },
     {
       "path": "tests/test_source_metadata_update.py",

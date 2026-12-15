@@ -147,3 +147,44 @@ async def test_unresolved_submission_refuses_retry_without_dispatch(monkeypatch)
     assert failure.value.status_code == 409
     assert "unresolved" in failure.value.detail
     dispatch.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("state", ["completed", "failed", "running", "queued"])
+async def test_source_status_survives_unavailable_progress_details(monkeypatch, state):
+    source = SimpleNamespace(
+        processing_attempt=None,
+        command="command:synthetic",
+        get_status=AsyncMock(return_value=state),
+        get_processing_progress=AsyncMock(side_effect=RuntimeError(SECRET)),
+    )
+    monkeypatch.setattr(sources.Source, "get", AsyncMock(return_value=source))
+    records = []
+    sink = logger.add(lambda message: records.append(str(message)), level="DEBUG")
+    try:
+        result = await sources.get_source_status("source:synthetic")
+    finally:
+        logger.remove(sink)
+    assert result.status == state
+    assert result.command_id == "command:synthetic"
+    assert result.processing_info is None
+    assert records
+    assert SECRET not in "".join(records)
+
+
+@pytest.mark.asyncio
+async def test_source_status_reports_unknown_when_the_state_read_itself_fails(
+    monkeypatch,
+):
+    source = SimpleNamespace(
+        processing_attempt=None,
+        command="command:synthetic",
+        get_status=AsyncMock(side_effect=RuntimeError(SECRET)),
+        get_processing_progress=AsyncMock(),
+    )
+    monkeypatch.setattr(sources.Source, "get", AsyncMock(return_value=source))
+    result = await sources.get_source_status("source:synthetic")
+    assert result.status == "unknown"
+    assert result.command_id == "command:synthetic"
+    assert result.processing_info is None
+    source.get_processing_progress.assert_not_awaited()
