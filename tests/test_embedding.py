@@ -360,3 +360,32 @@ class TestErrorClassifier413:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("scale", [1e-300, 1e300])
+@pytest.mark.parametrize("multiple", [False, True])
+async def test_pool_normalizes_finite_vectors_at_extreme_scales(scale, multiple):
+    vectors = [[scale, 0.0]]
+    if multiple:
+        vectors.append([0.0, 2.0 * scale])
+    result = await mean_pool_embeddings(vectors)
+    expected = [2**-0.5, 2**-0.5] if multiple else [1.0, 0.0]
+    assert result == pytest.approx(expected)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "vectors",
+    [[[]], [[1.0], [1.0, 0.0]], [[float("inf"), 1.0]], [[1.0, float("nan")]]],
+)
+async def test_pool_rejects_unusable_embedding_batches(vectors):
+    with pytest.raises(ValueError, match="Embedding vectors"):
+        await mean_pool_embeddings(vectors)
+
+
+@pytest.mark.asyncio
+async def test_pool_keeps_zero_and_antipodal_results_defined():
+    assert await mean_pool_embeddings([[0.0, 0.0]]) == [0.0, 0.0]
+    assert await mean_pool_embeddings([[1.0, 0.0], [-1.0, 0.0]]) == [0.0, 0.0]
+    assert await mean_pool_embeddings([[0.0, 0.0], [2.0, 0.0]]) == [1.0, 0.0]

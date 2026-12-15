@@ -47,6 +47,15 @@ EMBEDDING_MAX_RETRIES = 3
 EMBEDDING_RETRY_DELAY = 2  # seconds
 
 
+def _normalize_embedding_rows(vectors: np.ndarray) -> np.ndarray:
+    # Squaring raw components can overflow or underflow for finite vectors.
+    # Scale each row before taking its norm; leave directionless zero rows zero.
+    scales = np.max(np.abs(vectors), axis=1, keepdims=True)
+    scaled = vectors / np.where(scales > 0, scales, 1.0)
+    norms = np.linalg.norm(scaled, axis=1, keepdims=True)
+    return scaled / np.where(norms > 0, norms, 1.0)
+
+
 async def mean_pool_embeddings(embeddings: List[List[float]]) -> List[float]:
     """
     Combine multiple embeddings into a single embedding using mean pooling.
@@ -66,41 +75,19 @@ async def mean_pool_embeddings(embeddings: List[List[float]]) -> List[float]:
         Single embedding vector (mean pooled and normalized)
 
     Raises:
-        ValueError: If embeddings list is empty or embeddings have different dimensions
+        ValueError: If the batch is empty or vectors have invalid dimensions or values.
     """
     if not embeddings:
         raise ValueError("Cannot mean pool empty list of embeddings")
-
-    if len(embeddings) == 1:
-        # Single embedding - just normalize and return
-        arr = np.array(embeddings[0], dtype=np.float64)
-        norm = np.linalg.norm(arr)
-        if norm > 0:
-            arr = arr / norm
-        return arr.tolist()
-
-    # Convert to numpy array
-    arr = np.array(embeddings, dtype=np.float64)
-
-    # Verify all embeddings have same dimension
-    if arr.ndim != 2:
-        raise ValueError(f"Expected 2D array, got shape {arr.shape}")
-
-    # Normalize each embedding to unit length
-    norms = np.linalg.norm(arr, axis=1, keepdims=True)
-    # Avoid division by zero
-    norms = np.where(norms > 0, norms, 1.0)
-    normalized = arr / norms
-
-    # Compute mean
-    mean = np.mean(normalized, axis=0)
-
-    # Normalize the result
-    mean_norm = np.linalg.norm(mean)
-    if mean_norm > 0:
-        mean = mean / mean_norm
-
-    return mean.tolist()
+    width = len(embeddings[0])
+    if not width or any(len(vector) != width for vector in embeddings):
+        raise ValueError("Embedding vectors must share a non-empty dimension")
+    vectors = np.asarray(embeddings, dtype=np.float64)
+    if vectors.ndim != 2 or not np.isfinite(vectors).all():
+        raise ValueError("Embedding vectors must contain finite numeric components")
+    normalized = _normalize_embedding_rows(vectors)
+    mean = np.mean(normalized, axis=0, keepdims=True)
+    return _normalize_embedding_rows(mean)[0].tolist()
 
 
 async def generate_embeddings(

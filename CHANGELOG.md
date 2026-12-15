@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Normalize very large or small finite embedding vectors without numerical overflow or underflow, and reject non-finite vectors before pooling.
+
 - Reject podcast profile writes outside the supported range of 3–20 segments before creating or updating the profile.
 
 - Reject a missing or altered NotebookLM audio file when a retried worker finds prior download metadata, instead of reporting the audio as available.
