@@ -93,3 +93,27 @@ async def test_rebuild_estimate_uses_same_content_filter_as_worker(monkeypatch):
             "include_insights": True,
         },
     )
+
+
+@pytest.mark.asyncio
+async def test_worker_returning_failure_is_not_presented_as_success(monkeypatch):
+    lookup = AsyncMock(
+        return_value=SimpleNamespace(
+            status="completed",
+            created=CREATED,
+            updated=UPDATED,
+            result={
+                "success": False,
+                "total_items": 0,
+                "jobs_submitted": 0,
+                "error_message": "synthetic provider detail",
+            },
+        )
+    )
+    monkeypatch.setattr(rebuild, "get_command_status", lookup)
+
+    result = await rebuild.get_rebuild_status("command:model-unavailable")
+
+    assert result.status == "failed"
+    assert result.completed_at == UPDATED
+    assert result.error_message == "Rebuild did not start"

@@ -152,6 +152,11 @@ async def get_rebuild_status(command_id: str):
         # Extract metadata from command result
         if status.result and isinstance(status.result, dict):
             result = status.result
+            # The command service marks a normal return completed even when the
+            # coordinator reports it could not submit the rebuild.
+            if status.status == "completed" and result.get("success") is False:
+                response.status = "failed"
+                response.error_message = "Rebuild did not start"
 
             # Build progress info
             if "total_items" in result and "jobs_submitted" in result:
