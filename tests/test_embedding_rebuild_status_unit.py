@@ -117,3 +117,51 @@ async def test_worker_returning_failure_is_not_presented_as_success(monkeypatch)
     assert result.status == "failed"
     assert result.completed_at == UPDATED
     assert result.error_message == "Rebuild did not start"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("category", "row", "count", "query_fragment"),
+    [
+        ("sources", [{"count": 3}], 3, "FROM source_embedding"),
+        ("notes", [2], 2, "FROM note"),
+        ("insights", [{"count": 1}], 1, "FROM source_insight"),
+        ("insights", [], 0, "FROM source_insight"),
+    ],
+)
+async def test_existing_rebuild_counts_and_dispatches_only_selected_kind(
+    monkeypatch, category, row, count, query_fragment
+):
+    from api.models import RebuildRequest
+
+    query = AsyncMock(return_value=row)
+    submit = AsyncMock(return_value="command:subset")
+    monkeypatch.setattr(rebuild, "repo_query", query)
+    monkeypatch.setattr(rebuild.CommandService, "submit_command_job", submit)
+    options = {
+        f"include_{kind}": kind == category for kind in ("sources", "notes", "insights")
+    }
+    request = RebuildRequest.model_validate({"mode": "existing", **options})
+
+    result = await rebuild.start_rebuild(request)
+
+    query.assert_awaited_once()
+    assert query_fragment in query.await_args_list[0].args[0]
+    assert "array::len(embedding) > 0" in query.await_args_list[0].args[0]
+    submit.assert_awaited_once_with(
+        "open_notebook", "rebuild_embeddings", {"mode": "existing", **options}
+    )
+    assert result.command_id == "command:subset"
+    assert result.total_items == count
+
+
+@pytest.mark.asyncio
+async def test_missing_rebuild_id_is_reported_as_not_found(monkeypatch):
+    from fastapi import HTTPException
+
+    lookup = AsyncMock(return_value=None)
+    monkeypatch.setattr(rebuild, "get_command_status", lookup)
+    with pytest.raises(HTTPException) as error:
+        await rebuild.get_rebuild_status("command:removed")
+    assert error.value.status_code == 404
+    lookup.assert_awaited_once_with("command:removed")
