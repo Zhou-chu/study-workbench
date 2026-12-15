@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Exclude blank sources, notes and insights from the full embedding rebuild estimate, matching the background job's selection.
+
 - Report an embedding rebuild submission completion time only after the background coordinator reaches a terminal state.
 
 - Preserve short but meaningful fragments at code and data chunk boundaries instead of dropping them from the search index.

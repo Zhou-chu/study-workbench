@@ -4122,8 +4122,8 @@
       "targets": [
         "api/routers/embedding_rebuild.py"
       ],
-      "reason": "Calls the status projection directly with an AsyncMock at the command lookup boundary; no database, worker, HTTP server or provider.",
-      "sha256": "f25e535c1596e5f66b33fcd85b1a8247c3dd34ab635aa32901122f3981d07007"
+      "reason": "Calls rebuild status and submission directly with repository and command boundary mocks; no database, worker, HTTP server or provider.",
+      "sha256": "a645d3b45fd6d837e10ea786619c9ae381f5091c6fbb6858c9c269a3092f7eed"
     },
     {
       "path": "tests/test_embedding_scope_capture_unit.py",

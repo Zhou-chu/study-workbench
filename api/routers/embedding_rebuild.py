@@ -53,7 +53,7 @@ async def start_rebuild(request: RebuildRequest):
             else:
                 # Count all sources with content
                 result = await repo_query(
-                    "SELECT VALUE count() as count FROM source WHERE full_text != none GROUP ALL"
+                    "SELECT VALUE count() as count FROM source WHERE full_text != none AND string::trim(full_text) != '' GROUP ALL"
                 )
 
             if result and isinstance(result[0], dict):
@@ -68,7 +68,7 @@ async def start_rebuild(request: RebuildRequest):
                 )
             else:
                 result = await repo_query(
-                    "SELECT VALUE count() as count FROM note WHERE content != none GROUP ALL"
+                    "SELECT VALUE count() as count FROM note WHERE content != none AND string::trim(content) != '' GROUP ALL"
                 )
 
             if result and isinstance(result[0], dict):
@@ -83,7 +83,7 @@ async def start_rebuild(request: RebuildRequest):
                 )
             else:
                 result = await repo_query(
-                    "SELECT VALUE count() as count FROM source_insight GROUP ALL"
+                    "SELECT VALUE count() as count FROM source_insight WHERE content != none AND string::trim(content) != '' GROUP ALL"
                 )
 
             if result and isinstance(result[0], dict):

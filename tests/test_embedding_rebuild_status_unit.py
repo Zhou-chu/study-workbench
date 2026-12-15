@@ -63,3 +63,33 @@ async def test_rebuild_keeps_submission_counts_distinct_from_success(monkeypatch
         result.stats.failed,
     ) == (1, 1, 0, 1)
     assert result.completed_at is None
+
+
+@pytest.mark.asyncio
+async def test_rebuild_estimate_uses_same_content_filter_as_worker(monkeypatch):
+    from api.models import RebuildRequest
+
+    query = AsyncMock(side_effect=[[2], [{"count": 3}], []])
+    submit = AsyncMock(return_value="command:rebuild")
+    monkeypatch.setattr(rebuild, "repo_query", query)
+    monkeypatch.setattr(rebuild.CommandService, "submit_command_job", submit)
+
+    result = await rebuild.start_rebuild(RebuildRequest(mode="all"))
+
+    filters = [call.args[0].partition(" WHERE ")[2] for call in query.await_args_list]
+    assert filters == [
+        "full_text != none AND string::trim(full_text) != '' GROUP ALL",
+        "content != none AND string::trim(content) != '' GROUP ALL",
+        "content != none AND string::trim(content) != '' GROUP ALL",
+    ]
+    assert result.total_items == 5
+    submit.assert_awaited_once_with(
+        "open_notebook",
+        "rebuild_embeddings",
+        {
+            "mode": "all",
+            "include_sources": True,
+            "include_notes": True,
+            "include_insights": True,
+        },
+    )
