@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Report an embedding rebuild submission completion time only after the background coordinator reaches a terminal state.
+
 - Preserve short but meaningful fragments at code and data chunk boundaries instead of dropping them from the search index.
 
 - Index recognized code and data files as source text even when they contain HTML snippets. Generic text files still use content detection.

@@ -1,0 +1,65 @@
+"""Embedding rebuild metadata with the command service replaced."""
+
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+from api.routers import embedding_rebuild as rebuild
+
+CREATED = "2026-12-15T00:00:00Z"
+UPDATED = "2026-12-15T00:01:00Z"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "status", ["new", "queued", "running", "completed", "failed", "canceled"]
+)
+async def test_only_terminal_rebuild_status_reports_completion(monkeypatch, status):
+    lookup = AsyncMock(
+        return_value=SimpleNamespace(
+            status=status, created=CREATED, updated=UPDATED, result=None
+        )
+    )
+    monkeypatch.setattr(rebuild, "get_command_status", lookup)
+
+    result = await rebuild.get_rebuild_status("command:rebuild")
+    lookup.assert_awaited_once_with("command:rebuild")
+    assert result.status == status
+    assert result.started_at == CREATED
+    assert result.completed_at == (
+        UPDATED if status in {"completed", "failed", "canceled"} else None
+    )
+
+
+@pytest.mark.asyncio
+async def test_rebuild_keeps_submission_counts_distinct_from_success(monkeypatch):
+    lookup = AsyncMock(
+        return_value=SimpleNamespace(
+            status="completed",
+            result={
+                "total_items": 3,
+                "jobs_submitted": 2,
+                "failed_submissions": 1,
+                "notes_submitted": 1,
+                "sources_submitted": 1,
+            },
+        )
+    )
+    monkeypatch.setattr(rebuild, "get_command_status", lookup)
+
+    result = await rebuild.get_rebuild_status("command:partial")
+    assert result.progress is not None
+    assert (
+        result.progress.processed,
+        result.progress.total,
+        result.progress.percentage,
+    ) == (2, 3, 66.67)
+    assert result.stats is not None
+    assert (
+        result.stats.sources,
+        result.stats.notes,
+        result.stats.insights,
+        result.stats.failed,
+    ) == (1, 1, 0, 1)
+    assert result.completed_at is None

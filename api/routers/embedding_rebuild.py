@@ -174,7 +174,10 @@ async def get_rebuild_status(command_id: str):
         # Add timestamps
         if hasattr(status, "created") and status.created:
             response.started_at = str(status.created)
-        if hasattr(status, "updated") and status.updated:
+        # The SDK updates the row on intermediate transitions too.
+        if status.status in {"completed", "failed", "canceled"} and getattr(
+            status, "updated", None
+        ):
             response.completed_at = str(status.updated)
 
         # Add error message if failed
