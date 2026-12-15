@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Preserve short but meaningful fragments at code and data chunk boundaries instead of dropping them from the search index.
+
 - Index recognized code and data files as source text even when they contain HTML snippets. Generic text files still use content detection.
 
 - Find Japanese source passages by matching kana search terms, even when a question does not appear verbatim. Citation text and offsets still refer to the unchanged source.

@@ -482,7 +482,15 @@ def chunk_text(
     # vector elements for such inputs (which then crash response parsing).
     # Only filter when more than one chunk exists and at least one chunk
     # would survive — never return an empty list because of this filter.
-    if MIN_CHUNK_SIZE > 0 and len(chunks) > 1:
+    # A short code or data fragment can still be meaningful (e.g. a return
+    # statement or the closing records of a file with no overlap).
+    extension = _file_extension(file_path)
+    is_code_or_data = (
+        content_type == ContentType.PLAIN
+        and _EXTENSION_TO_CONTENT_TYPE.get(extension) == ContentType.PLAIN
+        and extension not in _GENERIC_TEXT_EXTENSIONS
+    )
+    if MIN_CHUNK_SIZE > 0 and len(chunks) > 1 and not is_code_or_data:
         kept = [c for c in chunks if token_count(c) >= MIN_CHUNK_SIZE]
         if kept:
             dropped = len(chunks) - len(kept)

@@ -3657,7 +3657,7 @@
         "open_notebook/utils/token_utils.py"
       ],
       "reason": "Cases exercise real tokenizer resource loading and LangChain splitter collaboration. Literal-only detection classes moved unchanged to unit companion; no real provider or application server.",
-      "sha256": "c495616ad5d5552d7d3cb001a004232f99d5820f10618a97fa5f0dcade9c3a97"
+      "sha256": "431337b93d7a80bf6c9acbbf50c46f8bdc6402d01faac5f81942871d0ce5e979"
     },
     {
       "path": "tests/test_chunking_detection_unit.py",

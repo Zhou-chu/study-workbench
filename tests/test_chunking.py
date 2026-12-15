@@ -183,3 +183,16 @@ def test_long_source_file_keeps_html_markup_and_code_in_the_index():
     assert "export const fixture0000" in indexed
     assert f"export const fixture{len(lines) - 1:04d}" in indexed
     assert "<h1>Notebook preview</h1>" in indexed
+
+
+def test_code_index_preserves_short_final_instruction_without_overlap(monkeypatch):
+    from open_notebook.utils import chunking
+
+    body = "x = transform(value)"
+    monkeypatch.setattr(chunking, "CHUNK_SIZE", token_count(body))
+    monkeypatch.setattr(chunking, "CHUNK_OVERLAP", 0)
+    monkeypatch.setattr(chunking, "MIN_CHUNK_SIZE", 4)
+
+    source = f"{body}\nreturn x"
+    assert chunk_text(source, file_path="example.py") == [body, "return x"]
+    assert chunk_text(source, file_path="example.txt") == [body]
