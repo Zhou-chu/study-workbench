@@ -129,3 +129,45 @@ async def test_audio_download_verifies_disk_bytes_before_recording_artifact(
             await app._download(job)
         assert failure.value.code == "ARTIFACT_INTEGRITY"
         assert await app.store.list("artifact") == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("state", ["valid", "missing", "changed", "unsupported"])
+async def test_worker_reuse_verifies_existing_local_asset(tmp_path, state):
+    import hashlib
+    from unittest.mock import AsyncMock
+    from uuid import NAMESPACE_URL, uuid5
+
+    from open_notebook.integrations.notebooklm.contracts import BridgeError
+
+    bridge = FakeBridge()
+    bridge.download_artifact = AsyncMock()
+    app = service(bridge=bridge, data_root=tmp_path)
+    job = await app.create_job("notebook:local", "audio", request(), "existing-audio")
+    artifact_id = "artifact_" + str(uuid5(NAMESPACE_URL, job["job_id"]))
+    path = tmp_path / "artifacts" / artifact_id / "audio.mp3"
+    path.parent.mkdir(parents=True)
+    audio = b"ID3synthetic"
+    if state != "missing":
+        path.write_bytes(audio if state != "changed" else b"x" * len(audio))
+    record = {
+        "artifact_id": artifact_id,
+        "file_path": str(path.relative_to(tmp_path))
+        if state != "unsupported"
+        else None,
+        "byte_size": len(audio),
+        "sha256": hashlib.sha256(audio).hexdigest(),
+    }
+    await app.store.put("artifact", artifact_id, record)
+    job["remote_task_id"] = "existing-remote"
+    if state == "valid":
+        await app._download(job)
+        assert job["state"] == "succeeded"
+        assert job["result"]["artifact"] == record
+    else:
+        with pytest.raises(BridgeError) as failure:
+            await app._download(job)
+        assert failure.value.code == "ARTIFACT_INTEGRITY"
+        assert (await app.job(job["job_id"]))["state"] != "succeeded"
+        assert await app.store.get("artifact", artifact_id) == record
+    bridge.download_artifact.assert_not_called()

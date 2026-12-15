@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Reject a missing or altered NotebookLM audio file when a retried worker finds prior download metadata, instead of reporting the audio as available.
+
 - Verify NotebookLM audio on the background worker in bounded chunks before marking it available, while preserving size and integrity checks on the browser download route.
 
 - Verify stored NotebookLM artifacts in bounded chunks before download rather than buffering the entire file, while still rejecting missing or mismatched content.

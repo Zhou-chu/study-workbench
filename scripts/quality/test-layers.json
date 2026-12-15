@@ -5943,7 +5943,7 @@
         "api/notebooklm_service.py"
       ],
       "reason": "Retained actual download asset writes and filesystem verification. Thirteen isolated service-state cases moved unchanged to test_v1_artifact_jobs_unit.py.",
-      "sha256": "d17e50fbd64e7f5bb7fdf1384a56b706b2cd7e6d7e8987e2ee498215a30daadb"
+      "sha256": "0139c9fa8e4256dbe1db45fc2a5ad1a2ef5c40f3e49ec82552b505f564da907e"
     },
     {
       "path": "tests/test_v1_artifact_jobs_unit.py",

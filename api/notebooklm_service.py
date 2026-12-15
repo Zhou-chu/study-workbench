@@ -14,6 +14,7 @@ from api.personal_store import get_store
 from open_notebook.exceptions import NotFoundError
 from open_notebook.integrations.notebooklm.artifact_integrity import (
     matches_artifact_file,
+    matches_saved_artifact,
 )
 from open_notebook.integrations.notebooklm.contracts import (
     AudioRequest,
@@ -774,6 +775,13 @@ class NotebookLMService:
         artifact_id = "artifact_" + str(uuid5(NAMESPACE_URL, job["job_id"]))
         existing = await self.store.get("artifact", artifact_id)
         if existing:
+            # A prior worker may have saved metadata before the job completed.
+            # Don't turn a missing or altered local file into a successful replay.
+            if not await asyncio.to_thread(matches_saved_artifact, root, existing):
+                raise BridgeError(
+                    "ARTIFACT_INTEGRITY",
+                    "The saved audio file is missing or did not pass integrity verification.",
+                )
             await self._save(
                 job,
                 state="succeeded",
