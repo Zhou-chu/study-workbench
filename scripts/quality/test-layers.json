@@ -183,6 +183,16 @@
       "sha256": "d9a0ed7a935ec1c8478a4c0bc470df709b32f7586235cfb81357cddf554037eb"
     },
     {
+      "path": "apps/bff/test/session-store-source-parity.test.ts",
+      "layer": "static-contract",
+      "targets": [
+        "apps/bff/src/session-store.ts",
+        "frontend/src/lib/api/bff-session-store.ts"
+      ],
+      "reason": "Compares emitted source for both server-only session stores and verifies the Next.js server-only boundary; does not execute runtime session flows.",
+      "sha256": "e75d70cc4eba511bba19ac62d61816b4e6ca6f1d38b823a9c169cf1f6450be73"
+    },
+    {
       "path": "apps/bff/test/session-store.test.ts",
       "layer": "unit",
       "targets": [
