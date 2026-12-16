@@ -185,3 +185,58 @@ class TestApiBoundaryResolvesNameToRecordId:
         mock_resolve.assert_awaited_once_with("Tech Experts")
         command_args = mock_submit.call_args.args[2]
         assert command_args["speaker_profile"] == "speaker_profile:abc"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("route", "dependency", "detail"),
+    [
+        ("list_speaker_profiles", "get_all", "Failed to fetch speaker profiles"),
+        ("get_speaker_profile", "get_by_name", "Failed to fetch speaker profile"),
+        ("create_speaker_profile", "save", "Failed to create speaker profile"),
+        ("update_speaker_profile", "get", "Failed to update speaker profile"),
+        ("delete_speaker_profile", "get", "Failed to delete speaker profile"),
+        ("duplicate_speaker_profile", "get", "Failed to duplicate speaker profile"),
+    ],
+)
+async def test_speaker_route_failure_preserves_public_error_without_raw_log(
+    monkeypatch, route, dependency, detail
+):
+    from fastapi import HTTPException
+    from loguru import logger
+
+    from api.routers import speaker_profiles as routes
+
+    private = "synthetic-private-storage-detail"
+    failing = AsyncMock(side_effect=RuntimeError(private))
+    monkeypatch.setattr(SpeakerProfile, dependency, failing)
+    record = "speaker_profile:synthetic-name"
+    body = routes.SpeakerProfileCreate(
+        name="record fixture",
+        speakers=[
+            {"name": "Host", "voice_id": "fixture", "backstory": "", "personality": ""}
+        ],
+    )
+    arguments = {
+        "list_speaker_profiles": (),
+        "get_speaker_profile": (record,),
+        "create_speaker_profile": (body,),
+        "update_speaker_profile": (record, body),
+        "delete_speaker_profile": (record,),
+        "duplicate_speaker_profile": (record,),
+    }
+    logs = []
+    sink = logger.add(lambda entry: logs.append(str(entry)), level="ERROR")
+    try:
+        with pytest.raises(HTTPException) as failure:
+            await getattr(routes, route)(*arguments[route])
+    finally:
+        logger.remove(sink)
+
+    failing.assert_awaited_once()
+    assert failure.value.status_code == 500
+    assert failure.value.detail == detail
+    assert "exception_type=RuntimeError" in "".join(logs)
+    assert "operation=speaker_profile" in "".join(logs)
+    assert private not in "".join(logs)
+    assert record not in "".join(logs)

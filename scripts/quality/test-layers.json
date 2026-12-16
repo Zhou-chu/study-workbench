@@ -7121,10 +7121,11 @@
       "targets": [
         "commands/podcast_commands.py",
         "open_notebook/podcasts/models.py",
-        "api/podcast_service.py"
+        "api/podcast_service.py",
+        "api/routers/speaker_profiles.py"
       ],
-      "reason": "Direct speaker resolution and synthetic command DTO/submit policy, no actual output directory or SDK factory; persistence, lookup, and submission doubled.",
-      "sha256": "4d7874fef7d3d13794310a2152f2844eea3c9980966f260795ee0fbe32581ddc"
+      "reason": "Direct speaker resolution and synthetic command DTO/submit policy, no actual output directory or SDK factory; persistence, lookup, and submission doubled. Direct speaker-profile route failure and sanitized logging are verified with synthetic dependency errors.",
+      "sha256": "677aa8182c114f18e48af169ecf77e90aea76e15e0f210c71348de4b914befcc"
     },
     {
       "path": "tests/test_podcast_speaker_profile_migration.py",
