@@ -439,7 +439,7 @@ async def get_sources(
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error fetching sources: {str(e)}")
+        log_boundary_failure("source_list", e)
         raise HTTPException(status_code=500, detail="Error fetching sources")
 
 

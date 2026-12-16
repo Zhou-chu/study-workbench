@@ -294,3 +294,111 @@ async def test_sources_list_keeps_healthy_rows_when_legacy_state_is_unreadable(
         "status": "unknown",
         "submission_unknown": True,
     }
+
+
+@pytest.mark.asyncio
+async def test_notebook_source_list_binds_scope_and_paging_and_preserves_asset(
+    monkeypatch,
+):
+    notebook = AsyncMock(return_value=object())
+    query = AsyncMock(
+        return_value=[
+            {
+                "id": "source:chapter-two",
+                "title": "第二章",
+                "topics": ["控制理论"],
+                "asset": {"url": "https://example.invalid/chapter-two"},
+                "created": "2026-01-01",
+                "updated": "2026-01-02",
+                "insights_count": 2,
+                "embedded": True,
+                "command": "command:retired",
+            },
+            {
+                "id": "source:chapter-three",
+                "title": "第三章",
+                "asset": {"file_path": "uploads/chapter-three.pdf"},
+                "created": "2026-01-03",
+                "updated": "2026-01-03",
+            },
+        ]
+    )
+    monkeypatch.setattr(sources.Notebook, "get", notebook)
+    monkeypatch.setattr(sources, "repo_query", query)
+
+    rows = await sources.get_sources("notebook:course", 2, 7, "title", "aSc")
+
+    notebook.assert_awaited_once_with("notebook:course")
+    query.assert_awaited_once()
+    call = query.await_args
+    assert call is not None
+    statement, params = call.args
+    assert "from reference where out=$notebook_id" in statement.lower()
+    assert "ORDER BY title_sort ASC, id ASC" in statement
+    assert "LIMIT $limit START $offset" in statement
+    assert params == {
+        "limit": 2,
+        "offset": 7,
+        "notebook_id": sources.ensure_record_id("notebook:course"),
+    }
+    first, second = rows
+    assert first.title == "第二章"
+    assert first.topics == ["控制理论"]
+    assert first.asset is not None
+    assert first.asset.url == "https://example.invalid/chapter-two"
+    assert first.insights_count == 2
+    assert first.embedded is True
+    assert first.status == "unknown"
+    assert first.command_id == "command:retired"
+    assert second.asset is not None
+    assert second.asset.file_path == "uploads/chapter-three.pdf"
+    assert second.topics == []
+    assert second.status is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("notebook_id", "sort_by", "sort_order", "status", "detail"),
+    [
+        (None, "not-the-title", "asc", 400, "sort_by"),
+        (None, "title", "upward", 400, "sort_order"),
+        ("notebook:deleted", "title", "asc", 404, "Notebook not found"),
+    ],
+)
+async def test_source_list_stops_before_query_on_invalid_options_or_removed_notebook(
+    monkeypatch, notebook_id, sort_by, sort_order, status, detail
+):
+    notebook = AsyncMock(return_value=None)
+    query = AsyncMock()
+    monkeypatch.setattr(sources.Notebook, "get", notebook)
+    monkeypatch.setattr(sources, "repo_query", query)
+
+    with pytest.raises(HTTPException) as error:
+        await sources.get_sources(notebook_id, 4, 0, sort_by, sort_order)
+
+    assert error.value.status_code == status
+    assert detail in error.value.detail
+    query.assert_not_awaited()
+    if notebook_id:
+        notebook.assert_awaited_once_with(notebook_id)
+    else:
+        notebook.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_source_list_database_failure_does_not_log_connection_detail(monkeypatch):
+    monkeypatch.setattr(
+        sources, "repo_query", AsyncMock(side_effect=RuntimeError(SECRET))
+    )
+    records = []
+    sink = logger.add(lambda message: records.append(str(message)), level="DEBUG")
+    try:
+        with pytest.raises(HTTPException) as failure:
+            await sources.get_sources(None, 20, 0, "title", "asc")
+    finally:
+        logger.remove(sink)
+
+    assert failure.value.status_code == 500
+    assert failure.value.detail == "Error fetching sources"
+    assert "exception_type=RuntimeError" in "".join(records)
+    assert SECRET not in "".join(records)

@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep internal database exception details out of source-list logs while retaining the exception class for diagnosis.
+
 - Reject incomplete or inconsistent embedding batches before assigning vectors to source paragraphs.
 
 - Normalize very large or small finite embedding vectors without numerical overflow or underflow, and reject non-finite vectors before pooling.

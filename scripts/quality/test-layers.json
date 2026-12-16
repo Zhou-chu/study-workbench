@@ -5453,7 +5453,7 @@
         "api/routers/sources.py"
       ],
       "reason": "Direct router function/projection calls; Source.get, progress, repo_query, reconcile and dispatch boundaries are stubbed. No ASGI client or real database/provider.",
-      "sha256": "6709fd27cdcd5154436744410c76d4eb5e577bea42828557accb1df3737e84cb"
+      "sha256": "a34007cbc8ace427f2e748c8bdeeeedd75ee49d9afd52a99c0ebb56b675179a9"
     },
     {
       "path": "tests/test_source_input_policy_unit.py",
@@ -6505,7 +6505,7 @@
         "open_notebook/graphs/grounded_chat.py"
       ],
       "reason": "Direct logical units extracted with identical original test function AST and parameter decorators. No real network, database, browser, subprocess or mutable filesystem workflow; stdlib/pure schema helpers remain implementation details.",
-      "sha256": "cbfb33e0157ffe71b6f8c5521d9845166715109fcdf4951b53a8f146cf46ad0d"
+      "sha256": "b97814fbf930e69cd1f72f30c53e30986165c73085c8a9fd8bbbb71250025866"
     },
     {
       "path": "tests/test_v1_source_snapshot_repository.py",
