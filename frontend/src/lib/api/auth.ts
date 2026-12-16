@@ -5,10 +5,13 @@ import type { AuthPhase, WebAuthStatus, WebSessionMetadata } from '@/lib/types/a
 export class AuthRequestError extends Error {
   constructor(readonly status: number, readonly code: string, readonly phase: AuthPhase | null) { super('Authentication request failed') }
 }
+const sessionMetadataKeys: ReadonlySet<string> = new Set(['access_expires_at', 'generation', 'refresh_expires_at', 'session_id'])
+
 export function parseSessionMetadata(value: unknown): WebSessionMetadata {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid session metadata')
   const data = value as Record<string, unknown>
-  if (Object.keys(data).sort().join(',') !== 'access_expires_at,generation,refresh_expires_at,session_id' ||
+  const keys = Object.keys(data)
+  if (keys.length !== sessionMetadataKeys.size || keys.some(key => !sessionMetadataKeys.has(key)) ||
       typeof data.session_id !== 'string' || !data.session_id || data.session_id.length > 80 ||
       typeof data.access_expires_at !== 'string' || !Number.isFinite(Date.parse(data.access_expires_at)) ||
       typeof data.refresh_expires_at !== 'string' || !Number.isFinite(Date.parse(data.refresh_expires_at)) ||

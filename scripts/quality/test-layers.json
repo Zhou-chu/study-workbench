@@ -2266,6 +2266,15 @@
       "sha256": "fc6a2cdb1198e1d9057f05330d6b2400d511ca66a7ff7a2f7802976e870fc044"
     },
     {
+      "path": "frontend/src/lib/api/auth-metadata.unit.test.ts",
+      "layer": "unit",
+      "targets": [
+        "frontend/src/lib/api/auth.ts"
+      ],
+      "reason": "Direct session metadata and status normalization with synthetic objects only; no request, browser interaction or service.",
+      "sha256": "6dc37c2df3cd17222e65839318f7f4c2b791fbfea1ff48ff7ea58b9cf73a881f"
+    },
+    {
       "path": "frontend/src/lib/api/bff-session-store.test.ts",
       "layer": "unit",
       "targets": [

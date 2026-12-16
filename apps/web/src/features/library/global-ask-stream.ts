@@ -34,7 +34,7 @@ export function askEvent(v: unknown): AskEvent {
 }
 function configuredIdleMs() {
     const raw = import.meta.env.VITE_API_TIMEOUT_MS;
-    const value = typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN;
+    const value = typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : Number.NaN;
     return Number.isFinite(value) && value >= 0 ? value : 600000;
 }
 /** Byte-idle observation watchdog. No server cancellation, replay cursor or retry. */

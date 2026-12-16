@@ -155,9 +155,9 @@ export function digestSessionHandle(handle: string): string | undefined {
   return canonicalToken(handle, 'swb1_') ? createHash('sha256').update(handle, 'ascii').digest('hex') : undefined
 }
 function dateMs(value: unknown): number {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/.test(value)) return NaN
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/.test(value)) return Number.NaN
   const result = Date.parse(value)
-  if (!Number.isFinite(result) || new Date(result).toISOString().slice(0, 19) !== value.slice(0, 19)) return NaN
+  if (!Number.isFinite(result) || new Date(result).toISOString().slice(0, 19) !== value.slice(0, 19)) return Number.NaN
   return result
 }
 function validEnvelope(value: unknown, now: number): value is NativeEnvelope {
