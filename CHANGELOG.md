@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep podcast job, episode list, episode detail, and audio lookup exceptions out of logs without changing their public error responses.
+
 - Keep source detail and status readable if another worker wins command reconciliation, and refuse retry until a fresh read confirms the attempt.
 
 - Keep raw storage errors and profile names out of speaker-profile failure logs without changing public errors.

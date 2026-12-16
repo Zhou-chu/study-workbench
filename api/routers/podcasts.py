@@ -1,4 +1,5 @@
-from typing import List, Optional
+from contextlib import contextmanager
+from typing import Iterator, List, Optional
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
@@ -14,8 +15,21 @@ from open_notebook.ai.models import Model
 from open_notebook.exceptions import CommandSubmissionUnknownError, OpenNotebookError
 from open_notebook.podcasts.audio_paths import resolve_contained_audio_path
 from open_notebook.podcasts.models import PodcastEpisode
+from open_notebook.utils.boundary_logging import log_boundary_failure
 
 router = APIRouter()
+
+
+@contextmanager
+def _podcast_read_boundary(operation: str, status: int, detail: str) -> Iterator[None]:
+    try:
+        yield
+    except (HTTPException, OpenNotebookError):
+        raise
+    except Exception as failure:
+        log_boundary_failure(operation, failure)
+        raise HTTPException(status_code=status, detail=detail) from None
+
 
 # Model reference fields stored in the denormalized profile snapshots on an
 # episode, mapped to the resolved display fields the frontend renders
@@ -190,23 +204,19 @@ async def generate_podcast(request: PodcastGenerationRequest):
 @router.get("/podcasts/jobs/{job_id}")
 async def get_podcast_job_status(job_id: str):
     """Get the status of a podcast generation job"""
-    try:
+    with _podcast_read_boundary(
+        "podcast_job_status", 500, "Failed to fetch job status"
+    ):
         status_data = await PodcastService.get_job_status(job_id)
         return status_data
-
-    except HTTPException:
-        raise
-    except OpenNotebookError:
-        raise
-    except Exception as e:
-        logger.error(f"Error fetching podcast job status: {str(e)}")
-        raise HTTPException(status_code=500, detail="Failed to fetch job status")
 
 
 @router.get("/podcasts/episodes", response_model=List[PodcastEpisodeResponse])
 async def list_podcast_episodes():
     """List all podcast episodes"""
-    try:
+    with _podcast_read_boundary(
+        "podcast_episode_list", 500, "Failed to list podcast episodes"
+    ):
         episodes = await PodcastService.list_episodes()
 
         # Batch-fetch job status for every episode with a command in one
@@ -262,19 +272,11 @@ async def list_podcast_episodes():
 
         return response_episodes
 
-    except HTTPException:
-        raise
-    except OpenNotebookError:
-        raise
-    except Exception as e:
-        logger.error(f"Error listing podcast episodes: {str(e)}")
-        raise HTTPException(status_code=500, detail="Failed to list podcast episodes")
-
 
 @router.get("/podcasts/episodes/{episode_id}", response_model=PodcastEpisodeResponse)
 async def get_podcast_episode(episode_id: str):
     """Get a specific podcast episode"""
-    try:
+    with _podcast_read_boundary("podcast_episode_get", 404, "Episode not found"):
         episode = await PodcastService.get_episode(episode_id)
 
         # Get job status and error message if available
@@ -306,27 +308,12 @@ async def get_podcast_episode(episode_id: str):
             error_message=error_message,
         )
 
-    except HTTPException:
-        raise
-    except OpenNotebookError:
-        raise
-    except Exception as e:
-        logger.error(f"Error fetching podcast episode: {str(e)}")
-        raise HTTPException(status_code=404, detail="Episode not found")
-
 
 @router.get("/podcasts/episodes/{episode_id}/audio")
 async def stream_podcast_episode_audio(episode_id: str):
     """Stream the audio file associated with a podcast episode"""
-    try:
+    with _podcast_read_boundary("podcast_episode_audio", 404, "Episode not found"):
         episode = await PodcastService.get_episode(episode_id)
-    except HTTPException:
-        raise
-    except OpenNotebookError:
-        raise
-    except Exception as e:
-        logger.error(f"Error fetching podcast episode for audio: {str(e)}")
-        raise HTTPException(status_code=404, detail="Episode not found")
 
     if not episode.audio_file:
         raise HTTPException(status_code=404, detail="Episode has no audio file")
