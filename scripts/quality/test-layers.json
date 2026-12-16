@@ -5384,7 +5384,7 @@
         "open_notebook/domain/notebook.py"
       ],
       "reason": "Direct claim/admission/early-status/projection policies with persistence and worker graph boundaries replaced; no real DB CAS.",
-      "sha256": "6a38ce14548e18985334b86bbd8020a4b523de79189d33cd35f383566a73773a"
+      "sha256": "df297069682bda6fbc67df15d7c78a5134d43b90230367e0593cb9b29787ebfd"
     },
     {
       "path": "tests/test_source_attempt_repository_db.py",

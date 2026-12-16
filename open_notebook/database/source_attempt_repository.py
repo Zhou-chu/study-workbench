@@ -14,6 +14,10 @@ from open_notebook.database.repository import (
 from open_notebook.exceptions import CommandSubmissionUnknownError
 
 
+class _SourceAttemptChanged(ValueError):
+    """The compare-and-set matched no current source attempt."""
+
+
 def new_attempt():
     return {"token": uuid4().hex, "phase": "pending"}
 
@@ -89,8 +93,12 @@ async def bind_command(source_id, token, command_id):
             "command": ensure_record_id(command_id),
         },
     )
+    if not rows:
+        raise _SourceAttemptChanged(
+            "Source attempt changed before command acknowledgement"
+        )
     if len(rows) != 1:
-        raise ValueError("Source attempt changed before command acknowledgement")
+        raise ValueError("Expected one source acknowledgement")
     return rows[0]
 
 
@@ -154,9 +162,15 @@ async def reconcile(source):
     if len(rows) == 1 and rows[0].get("id"):
         from open_notebook.domain.notebook import Source
 
-        return Source(
-            **(await bind_command(str(source.id), attempt["token"], str(rows[0]["id"])))
-        )
+        try:
+            bound = await bind_command(
+                str(source.id), attempt["token"], str(rows[0]["id"])
+            )
+        except _SourceAttemptChanged:
+            # This snapshot is still unconfirmed. A fresh read can observe
+            # the winning attempt; never expose the stale command or requeue.
+            return source
+        return Source(**bound)
     return source
 
 

@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock
 
 import pytest
+from fastapi import HTTPException
 
 from api.models import SourceCreate
 from api.routers import sources
@@ -186,3 +187,34 @@ async def test_unresolved_status_read_never_submits(monkeypatch):
     result = await sources.get_source_status("source:test")
     assert result.status == "unknown" and result.command_id is None
     submit.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "route", ["get_source", "get_source_status", "retry_source_processing"]
+)
+async def test_lost_reconciliation_cas_keeps_submission_unresolved(monkeypatch, route):
+    source = Source(
+        id="source:test", processing_attempt={"token": "pending", "phase": "pending"}
+    )
+    monkeypatch.setattr(Source, "get", AsyncMock(return_value=source))
+    monkeypatch.setattr(Source, "get_embedded_chunks", AsyncMock(return_value=0))
+    monkeypatch.setattr(sources, "repo_query", AsyncMock(return_value=[]))
+    query = AsyncMock(side_effect=[[{"id": "command:prior"}], []])
+    monkeypatch.setattr(attempts, "_query", query)
+    submit = AsyncMock()
+    monkeypatch.setattr(sources.CommandService, "submit_command_job", submit)
+
+    if route == "retry_source_processing":
+        with pytest.raises(HTTPException) as caught:
+            await sources.retry_source_processing("source:test")
+        assert caught.value.status_code == 409
+        assert caught.value.detail == "Submission remains unresolved; retry refused."
+    else:
+        result = await getattr(sources, route)("source:test")
+        assert result.status == "unknown"
+        assert result.command_id is None
+        assert result.processing_info == {"submission_unknown": True}
+
+    assert query.await_count == 2
+    submit.assert_not_awaited()
