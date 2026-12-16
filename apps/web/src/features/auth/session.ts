@@ -237,7 +237,7 @@ export function createSessionController(onRetire: (epoch: number) => void = () =
         }
         const own = ++ticket;
         const operation = sessionCoordinator.begin();
-        update({ busy: true, providerChecking: false, issue: null, compatibility:'checking' });
+        update({ busy: true, issue: null, compatibility:'checking' });
         suspend();
         const task = (async () => {
             let stage: 'configuration' | 'capabilities' | 'connection' = 'configuration';

@@ -391,3 +391,32 @@ it.each(['offline', 'close-recovery'] as const)('cancels visible provider checki
     expect(await fresh).toBe(true);
     expect(session.getSnapshot()).toMatchObject({ ready: true, providerChecking: false });
 });
+
+it('clears superseded NotebookLM evidence when rechecking the workspace', async () => {
+    const pending = deferred<Response>();
+    const started = deferred<void>();
+    let requests = 0;
+    server({
+        '/api/personal/connections/notebooklm': () => {
+            if (++requests === 1) return json({ state: 'connected' });
+            started.resolve();
+            return pending.promise;
+        },
+    });
+    const { session } = controller();
+    await session.start();
+    expect(await session.verifyProviderConnection()).toBe(true);
+    const previousEvidence = session.getSnapshot().providerVerification;
+    expect(previousEvidence?.status?.state).toBe('connected');
+    const obsolete = session.verifyProviderConnection();
+    await started.promise;
+    const outstandingRevision = session.getSnapshot().providerEvidenceRevision;
+    const recheck = session.check();
+    const paused = session.getSnapshot();
+    pending.resolve(json({ state: 'connected' }));
+    expect(await obsolete).toBe(false);
+    await recheck;
+    expect(paused.providerEvidenceRevision).toBeGreaterThan(outstandingRevision);
+    expect(paused).toMatchObject({ ready: false, providerChecking: false, providerVerification: null });
+    expect(session.getSnapshot()).toMatchObject({ ready: true, providerVerification: null });
+});
