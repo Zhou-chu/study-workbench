@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep internal errors out of podcast generation, retry, deletion, and optional metadata lookup logs. The episode list remains available when optional lookups fail.
+
 - Keep podcast job, episode list, episode detail, and audio lookup exceptions out of logs without changing their public error responses.
 
 - Keep source detail and status readable if another worker wins command reconciliation, and refuse retry until a fresh read confirms the attempt.

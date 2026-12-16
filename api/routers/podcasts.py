@@ -21,7 +21,7 @@ router = APIRouter()
 
 
 @contextmanager
-def _podcast_read_boundary(operation: str, status: int, detail: str) -> Iterator[None]:
+def _podcast_boundary(operation: str, status: int, detail: str) -> Iterator[None]:
     try:
         yield
     except (HTTPException, OpenNotebookError):
@@ -94,7 +94,7 @@ async def _resolve_snapshot_models(
             _collect_snapshot_model_ids(episodes)
         )
     except Exception as e:
-        logger.warning(f"Error batch-resolving snapshot model references: {str(e)}")
+        log_boundary_failure("podcast_snapshot_models", e, level="WARNING")
         return {}
 
 
@@ -174,7 +174,7 @@ async def generate_podcast(request: PodcastGenerationRequest):
     Generate a podcast episode using Episode Profiles.
     Returns immediately with job ID for status tracking.
     """
-    try:
+    with _podcast_boundary("podcast_generate", 500, "Failed to generate podcast"):
         job_id = await PodcastService.submit_generation_job(
             episode_profile_name=request.episode_profile,
             speaker_profile_name=request.speaker_profile,
@@ -192,21 +192,11 @@ async def generate_podcast(request: PodcastGenerationRequest):
             episode_name=request.episode_name,
         )
 
-    except HTTPException:
-        raise
-    except OpenNotebookError:
-        raise
-    except Exception as e:
-        logger.error(f"Error generating podcast: {str(e)}")
-        raise HTTPException(status_code=500, detail="Failed to generate podcast")
-
 
 @router.get("/podcasts/jobs/{job_id}")
 async def get_podcast_job_status(job_id: str):
     """Get the status of a podcast generation job"""
-    with _podcast_read_boundary(
-        "podcast_job_status", 500, "Failed to fetch job status"
-    ):
+    with _podcast_boundary("podcast_job_status", 500, "Failed to fetch job status"):
         status_data = await PodcastService.get_job_status(job_id)
         return status_data
 
@@ -214,7 +204,7 @@ async def get_podcast_job_status(job_id: str):
 @router.get("/podcasts/episodes", response_model=List[PodcastEpisodeResponse])
 async def list_podcast_episodes():
     """List all podcast episodes"""
-    with _podcast_read_boundary(
+    with _podcast_boundary(
         "podcast_episode_list", 500, "Failed to list podcast episodes"
     ):
         episodes = await PodcastService.list_episodes()
@@ -227,7 +217,7 @@ async def list_podcast_episodes():
                 [episode.command for episode in episodes if episode.command]
             )
         except Exception as e:
-            logger.warning(f"Error batch-fetching podcast job statuses: {str(e)}")
+            log_boundary_failure("podcast_job_status_batch", e, level="WARNING")
             details_by_command = {}
 
         # Batch-resolve the snapshots' model references (outline_llm,
@@ -276,7 +266,7 @@ async def list_podcast_episodes():
 @router.get("/podcasts/episodes/{episode_id}", response_model=PodcastEpisodeResponse)
 async def get_podcast_episode(episode_id: str):
     """Get a specific podcast episode"""
-    with _podcast_read_boundary("podcast_episode_get", 404, "Episode not found"):
+    with _podcast_boundary("podcast_episode_get", 404, "Episode not found"):
         episode = await PodcastService.get_episode(episode_id)
 
         # Get job status and error message if available
@@ -312,7 +302,7 @@ async def get_podcast_episode(episode_id: str):
 @router.get("/podcasts/episodes/{episode_id}/audio")
 async def stream_podcast_episode_audio(episode_id: str):
     """Stream the audio file associated with a podcast episode"""
-    with _podcast_read_boundary("podcast_episode_audio", 404, "Episode not found"):
+    with _podcast_boundary("podcast_episode_audio", 404, "Episode not found"):
         episode = await PodcastService.get_episode(episode_id)
 
     if not episode.audio_file:
@@ -340,57 +330,51 @@ async def stream_podcast_episode_audio(episode_id: str):
 async def retry_podcast_episode(episode_id: str):
     """Submit a separate attempt without destroying the previous episode/audio."""
     try:
-        episode = await PodcastService.get_episode(episode_id)
+        with _podcast_boundary("podcast_episode_retry", 500, "Failed to retry episode"):
+            episode = await PodcastService.get_episode(episode_id)
 
-        # Validate episode is in a failed state
-        detail = await episode.get_job_detail()
-        if detail["status"] not in ("failed", "error"):
-            raise HTTPException(
-                status_code=400,
-                detail=f"Episode is not in a failed state (current: {detail['status']})",
+            # Validate episode is in a failed state
+            detail = await episode.get_job_detail()
+            if detail["status"] not in ("failed", "error"):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Episode is not in a failed state (current: {detail['status']})",
+                )
+
+            # Extract params for re-submission
+            ep_profile_name = episode.episode_profile.get("name")
+            sp_profile_name = episode.speaker_profile.get("name")
+            episode_name = episode.name
+            content = episode.content
+
+            if not ep_profile_name or not sp_profile_name:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Cannot retry: episode or speaker profile name missing from stored data",
+                )
+
+            # A new attempt is a separate job. Preserve the previous result even if
+            # its acknowledgement is lost; deletion remains an explicit user action.
+            # Submit a new job
+            job_id = await PodcastService.submit_generation_job(
+                episode_profile_name=ep_profile_name,
+                speaker_profile_name=sp_profile_name,
+                episode_name=episode_name,
+                content=content,
             )
 
-        # Extract params for re-submission
-        ep_profile_name = episode.episode_profile.get("name")
-        sp_profile_name = episode.speaker_profile.get("name")
-        episode_name = episode.name
-        content = episode.content
-
-        if not ep_profile_name or not sp_profile_name:
-            raise HTTPException(
-                status_code=400,
-                detail="Cannot retry: episode or speaker profile name missing from stored data",
-            )
-
-        # A new attempt is a separate job. Preserve the previous result even if
-        # its acknowledgement is lost; deletion remains an explicit user action.
-        # Submit a new job
-        job_id = await PodcastService.submit_generation_job(
-            episode_profile_name=ep_profile_name,
-            speaker_profile_name=sp_profile_name,
-            episode_name=episode_name,
-            content=content,
-        )
-
-        return {"job_id": job_id, "message": "Retry submitted successfully"}
+            return {"job_id": job_id, "message": "Retry submitted successfully"}
 
     except CommandSubmissionUnknownError as exc:
         exc.resource_id = episode_id
         exc.resource_type = "podcast_episode"
         raise
-    except HTTPException:
-        raise
-    except OpenNotebookError:
-        raise
-    except Exception as e:
-        logger.error(f"Error retrying podcast episode: {str(e)}")
-        raise HTTPException(status_code=500, detail="Failed to retry episode")
 
 
 @router.delete("/podcasts/episodes/{episode_id}")
 async def delete_podcast_episode(episode_id: str):
     """Delete a podcast episode and its associated audio file"""
-    try:
+    with _podcast_boundary("podcast_episode_delete", 500, "Failed to delete episode"):
         # Get the episode first to check if it exists and get the audio file path
         episode = await PodcastService.get_episode(episode_id)
 
@@ -402,11 +386,3 @@ async def delete_podcast_episode(episode_id: str):
 
         logger.info(f"Deleted podcast episode: {episode_id}")
         return {"message": "Episode deleted successfully", "episode_id": episode_id}
-
-    except HTTPException:
-        raise
-    except OpenNotebookError:
-        raise
-    except Exception as e:
-        logger.error(f"Error deleting podcast episode: {str(e)}")
-        raise HTTPException(status_code=500, detail="Failed to delete episode")
