@@ -43,7 +43,7 @@ jobs:
         test "$(git rev-parse HEAD)" = "$PR_SHA"
         test -z "$(git status --porcelain --untracked-files=all)"
         uv sync --locked --dev --python 3.12
-        npm ci
+        npm ci --ignore-scripts
         .venv/bin/python scripts/ci/prepare_tools.py --node "$(node -p process.execPath)"
         node --test scripts/tests/browser/u003/*.test.mjs \
           apps/web/scripts/u003-browser-boundaries.test.mjs apps/web/scripts/u003-release-preflight.test.mjs

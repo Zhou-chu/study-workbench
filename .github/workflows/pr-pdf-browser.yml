@@ -39,7 +39,7 @@ jobs:
         set -euo pipefail
         test "$(git rev-parse HEAD)" = "$PR_SHA"
         test -z "$(git status --porcelain --untracked-files=all)"
-        npm ci
+        npm ci --ignore-scripts
         python scripts/ci/prepare_tools.py --node "$(node -p process.execPath)"
     - name: Build and verify release-shaped Web artifact
       run: |
