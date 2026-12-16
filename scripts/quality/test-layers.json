@@ -3803,7 +3803,7 @@
         "open_notebook/domain/notebook.py"
       ],
       "reason": "Actual formatting, fallback budget search and source projection with storage getters replaced; tokenizer availability forced to error exercises real fallback. No tokenizer files, graph, DB or provider.",
-      "sha256": "5af3cf5b966b7d5031b12d7ce54681cb91c6f09b4692d5db5cc56b445e83e60c"
+      "sha256": "1f420271199ad9320075c88a9b65702dfab52ac3bcd9add6f1345021c3af4bc1"
     },
     {
       "path": "tests/test_cors_credentials.py",

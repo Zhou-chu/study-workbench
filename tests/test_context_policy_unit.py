@@ -16,8 +16,8 @@ def source(text="word " * 200):
     return {"id": "source:synthetic", "title": "Synthetic", "full_text": text}
 
 
-def words(rendered):
-    return int(len(rendered.split()) * 1.3)
+def utf8_size(rendered):
+    return len(rendered.encode("utf-8"))
 
 
 @pytest.mark.parametrize("text", [None, 42, "", "  "])
@@ -51,9 +51,9 @@ def test_table_prefix_is_exact_not_generic_colon_detection(record, expected):
     assert target._ensure_prefix("source", record) == expected
 
 
-@pytest.mark.parametrize("budget", [30, 45, 80, 120])
-def test_fallback_retains_maximal_complete_word_prefix_and_metadata(budget):
-    original = source("alpha \t beta\n gamma " * 100)
+@pytest.mark.parametrize("budget", [150, 170, 210, 400])
+def test_fallback_retains_maximal_complete_character_prefix_and_metadata(budget):
+    original = source("alpha \t 中文\n gamma " * 100)
     before = deepcopy(original)
     result, truncated = target._truncate_source_to_token_budget(
         original, budget, encoding=None
@@ -64,16 +64,15 @@ def test_fallback_retains_maximal_complete_word_prefix_and_metadata(budget):
     prefix = result["full_text"].removesuffix(target.SOURCE_TRUNCATION_NOTICE)
     assert original["full_text"].startswith(prefix) and prefix.strip()
     rendered = target.format_source_context({"sources": [result]})
-    assert words(rendered) <= budget
-    # Independently extend by the next complete word; the fallback must not
-    # silently discard a fitting word (its cost is monotonic).
-    remainder = original["full_text"][len(prefix) :]
-    next_word = remainder.split()[0]
+    assert utf8_size(rendered) <= budget
+    # Independently extend by the next character, including any original
+    # whitespace. It must not fit even when the budget cuts through Unicode.
+    next_char = original["full_text"][len(prefix)]
     extended = {
         **result,
-        "full_text": prefix + " " + next_word + target.SOURCE_TRUNCATION_NOTICE,
+        "full_text": prefix + next_char + target.SOURCE_TRUNCATION_NOTICE,
     }
-    assert words(target.format_source_context({"sources": [extended]})) > budget
+    assert utf8_size(target.format_source_context({"sources": [extended]})) > budget
 
 
 @pytest.mark.parametrize("budget", [0, 1, 5, -1])
@@ -93,7 +92,7 @@ def test_overbudget_missing_text_is_not_reported_as_truncated(text):
 
 def test_exact_fit_returns_unchanged_object():
     item = source("small text")
-    count = words(target.format_source_context({"sources": [item]}))
+    count = utf8_size(target.format_source_context({"sources": [item]}))
     result, truncated = target._truncate_source_to_token_budget(
         item, count, encoding=None
     )
@@ -104,12 +103,12 @@ def test_shared_insight_budget_is_included_not_double_counted():
     item = source()
     insights = [{"id": "i", "insight_type": "summary", "content": "important fact"}]
     result, truncated = target._truncate_source_to_token_budget(
-        item, 70, insights, encoding=None
+        item, 350, insights, encoding=None
     )
     assert truncated and result is not None
     rendered = target.format_source_context({"sources": [result], "insights": insights})
-    assert words(rendered) <= 70
-    alone, _ = target._truncate_source_to_token_budget(item, 70, encoding=None)
+    assert utf8_size(rendered) <= 350
+    alone, _ = target._truncate_source_to_token_budget(item, 350, encoding=None)
     assert alone is not None
     assert len(result["full_text"]) < len(alone["full_text"])
 
@@ -128,8 +127,8 @@ def offline_tokenizer(monkeypatch):
     [
         ("small", None, "available"),
         (None, None, "missing"),
-        ("", 100, "missing"),
-        ("word " * 300, 55, "truncated"),
+        ("", 256, "missing"),
+        ("word " * 300, 256, "truncated"),
         ("word " * 300, 1, "omitted_budget"),
     ],
 )
@@ -150,7 +149,7 @@ async def test_source_context_real_projection_and_fallback_budget(
     )
     assert result["total_items"] == len(result["sources"])
     assert result["notes"] == result["insights"] == []
-    assert result["total_tokens"] == words(target.format_source_context(result))
+    assert result["total_tokens"] == utf8_size(target.format_source_context(result))
     if budget is not None:
         assert result["total_tokens"] <= budget
     if status == "available":
@@ -179,11 +178,13 @@ async def test_fallback_keeps_later_small_insight_after_oversized_one(
     ]
     monkeypatch.setattr(target.Source, "get", AsyncMock(return_value=record))
     monkeypatch.setattr(target.Source, "get_insights", AsyncMock(return_value=items))
-    result = await target.build_source_context("source:x", 50)
+    result = await target.build_source_context("source:x", 400)
     assert [i["id"] for i in result["insights"]] == ["source_insight:small"]
     assert result["sources"][0]["insights"] == []
     assert result["total_items"] == 2
-    assert result["total_tokens"] == words(target.format_source_context(result)) <= 50
+    assert (
+        result["total_tokens"] == utf8_size(target.format_source_context(result)) <= 400
+    )
 
 
 @pytest.mark.asyncio
