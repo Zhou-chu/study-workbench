@@ -306,3 +306,20 @@ def test_tokenizer_fallback_bounds_dense_text(text):
 
         monkeypatch.setattr("tiktoken.get_encoding", offline)
         assert token_count(text) == len(text.encode("utf-8"))
+
+
+@pytest.mark.parametrize(
+    ("spacer", "expected"),
+    [
+        ("\n  \n", "\n  \n"),
+        (" \n\t\n\u2003\n  ", " \n\n  "),
+        ("\n\n\n\n", "\n\n"),
+        ("\r\n\r\n\r\n", "\r\n\n"),
+    ],
+)
+def test_compacts_only_runs_with_three_newlines_after_removing_thought(
+    spacer, expected
+):
+    assert clean_thinking_content(f"First<think>metadata</think>{spacer}Second") == (
+        f"First{expected}Second"
+    )

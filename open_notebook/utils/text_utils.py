@@ -38,6 +38,15 @@ def remove_non_printable(text: str) -> str:
     return re.sub(r"[^\w\s.,!?\-\n\t]", "", text, flags=re.UNICODE)
 
 
+def _compact_blank_lines(match: re.Match[str]) -> str:
+    whitespace = match.group()
+    if whitespace.count("\n") < 3:
+        return whitespace
+    first = whitespace.index("\n")
+    last = whitespace.rindex("\n")
+    return whitespace[:first] + "\n\n" + whitespace[last + 1 :]
+
+
 def parse_thinking_content(content: str) -> Tuple[str, str]:
     """
     Parse message content to extract thinking content from <think> tags.
@@ -93,7 +102,7 @@ def parse_thinking_content(content: str) -> Tuple[str, str]:
         hidden.append(content[inside:closing].strip())
         position = closing + len(THINK_CLOSE)
 
-    cleaned = re.sub(r"\n\s*\n\s*\n", "\n\n", "".join(visible)).strip()
+    cleaned = re.sub(r"\s+", _compact_blank_lines, "".join(visible)).strip()
     return "\n\n".join(hidden), cleaned
 
 

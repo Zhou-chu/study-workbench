@@ -5926,7 +5926,7 @@
         "open_notebook/utils/version_utils.py"
       ],
       "reason": "Direct text, visible chat reply and version predicates with injected tokenizer-failure cases; no real metadata lookup, network, database or token cache use.",
-      "sha256": "9a2b4b8a8ca6877d583a6fe0566310a46619276ab3d6fd5be20c84c4d968320a"
+      "sha256": "abac84176aeee597d7bc40b8fdfcea0b784745d75b67ecb9e7c8215bafd44563"
     },
     {
       "path": "tests/test_ux_multipart_unit.py",
@@ -7483,7 +7483,7 @@
         "apps/web/src/features/sources/source-selection.ts"
       ],
       "reason": "Direct selection projection, explicit include and input limits using a synthetic selection object.",
-      "sha256": "a53c18040f4cb354cbc56ea30c82e20e067dda25996b44d035a5ea57d28acc89"
+      "sha256": "53a21d704c90aa3abaf481d4e1bbe2f8d2cc010e2d1f9db5a9f48e565b277999"
     },
     {
       "path": "apps/web/src/features/reader/reader.unit.test.ts",

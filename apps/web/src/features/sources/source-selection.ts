@@ -45,7 +45,9 @@ function versionInstant(value: unknown): VersionInstant | null {
     const wholeSecond = Date.parse(day + time + zone);
     if (!Number.isFinite(wholeSecond) || !Number.isFinite(midnight.getTime()) || midnight.toISOString().slice(0, 10) !== day)
         return null;
-    return { wholeSecond, fraction: fraction.replace(/0+$/, '') };
+    let end = fraction.length;
+    while (end > 0 && fraction[end - 1] === '0') end--;
+    return { wholeSecond, fraction: fraction.slice(0, end) };
 }
 
 function compareVersionInstants(left: VersionInstant, right: VersionInstant): number {

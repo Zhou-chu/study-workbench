@@ -87,3 +87,11 @@ it('does not choose arbitrarily when equivalent time zones or trailing zeros des
     expect(defaultReadableVersionId([utc, other])).toBeNull();
     expect(latestEligibleVersionIds([{source_id:'s', versions:[other, utc]}])).toEqual([]);
 });
+
+it('normalizes all-zero fractions while retaining meaningful precision', () => {
+    const plain = version('plain', '2026-12-14T01:02:03Z');
+    const zeros = version('zeros', '2026-12-14T09:02:03.000000+08:00');
+    const slightlyLater = version('slightly-later', '2026-12-14T01:02:03.00000100Z');
+    expect(defaultReadableVersionId([plain, zeros])).toBeNull();
+    expect(defaultReadableVersionId([slightlyLater, zeros])).toBe('slightly-later');
+});
