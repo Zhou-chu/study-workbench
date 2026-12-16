@@ -98,3 +98,64 @@ async def test_lost_claim_receipt_cannot_finalize_even_if_it_committed(monkeypat
         )
     finish.assert_not_called()
     graph.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("graph_outcome", ["ordinary", "result", "cancelled"])
+async def test_worker_preserves_uncertainty_when_graph_reports_a_different_outcome(
+    monkeypatch, graph_outcome
+):
+    from open_notebook.exceptions import CommandSubmissionUnknownError
+    from open_notebook.utils.source_execution import (
+        SourceExecutionSafety,
+        source_execution_safety,
+        track_source_uncertainty,
+    )
+
+    source = Source(id="source:fixture")
+    monkeypatch.setattr(Source, "get", AsyncMock(return_value=source))
+    monkeypatch.setattr(Source, "get_insights", AsyncMock(return_value=[]))
+    monkeypatch.setattr(
+        commands,
+        "start_worker",
+        AsyncMock(return_value={"processing_attempt": {"token": "attempt"}}),
+    )
+    finish = AsyncMock()
+    monkeypatch.setattr(commands, "finish_worker", finish)
+
+    @track_source_uncertainty
+    async def ambiguous_child():
+        raise CommandSubmissionUnknownError(source_id="source:fixture")
+
+    async def invoke(_state):
+        with pytest.raises(CommandSubmissionUnknownError):
+            await asyncio.create_task(ambiguous_child())
+        if graph_outcome == "ordinary":
+            raise RuntimeError("synthetic sibling failure")
+        if graph_outcome == "cancelled":
+            raise asyncio.CancelledError()
+        return {"source": source}
+
+    monkeypatch.setattr(commands.source_graph, "ainvoke", invoke)
+    payload = commands.SourceProcessingInput(
+        source_id="source:fixture",
+        content_state={},
+        notebook_ids=[],
+        transformations=[],
+        embed=False,
+    )
+    prior = SourceExecutionSafety()
+    token = source_execution_safety.set(prior)
+    try:
+        expected = (
+            asyncio.CancelledError
+            if graph_outcome == "cancelled"
+            else CommandSubmissionUnknownError
+        )
+        with pytest.raises(expected):
+            await commands.process_source_command(payload)
+        finish.assert_not_awaited()
+        assert source_execution_safety.get() is prior
+        assert prior.uncertain is False
+    finally:
+        source_execution_safety.reset(token)

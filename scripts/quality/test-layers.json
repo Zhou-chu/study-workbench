@@ -5610,7 +5610,7 @@
         "commands/source_commands.py"
       ],
       "reason": "Real process_source_command owner-finalization decisions with Source persistence, start/finish worker and graph ainvoke replaced; no real graph execution, database ownership or task drainage.",
-      "sha256": "9ff9f0101a85e07eeaab05ead012400905399efb13ab0b13ed16ac875faf29e2"
+      "sha256": "ff3bd27c66eb8cf42b7db15e1a7e17f9544b1a90af3b73d1d5dd2e022ed117dc"
     },
     {
       "path": "tests/test_sources_api.py",

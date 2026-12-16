@@ -137,17 +137,28 @@ async def process_source_command(
         # Execute source_graph with all notebooks.
         # LangGraph accepts a partial state dict at runtime, but its typed
         # overloads require the full state type (langgraph typing limitation).
-        result = await source_graph.ainvoke(  # type: ignore[call-overload]
-            {
-                "content_state": input_data.content_state,
-                "notebook_ids": input_data.notebook_ids,  # Use notebook_ids (plural) as expected by SourceState
-                "apply_transformations": transformations,
-                "embed": input_data.embed,
-                "source_id": input_data.source_id,
-                "submission_token": acquired_token,
-                "execution_owner": execution_owner,
-            }
-        )
+        try:
+            result = await source_graph.ainvoke(  # type: ignore[call-overload]
+                {
+                    "content_state": input_data.content_state,
+                    "notebook_ids": input_data.notebook_ids,  # Use notebook_ids (plural) as expected by SourceState
+                    "apply_transformations": transformations,
+                    "embed": input_data.embed,
+                    "source_id": input_data.source_id,
+                    "submission_token": acquired_token,
+                    "execution_owner": execution_owner,
+                }
+            )
+        except CommandSubmissionUnknownError:
+            raise
+        except Exception as error:
+            # A sibling's ordinary failure can hide a submission that may
+            # have reached the queue. Don't turn that outcome into a retry.
+            if safety.uncertain:
+                raise CommandSubmissionUnknownError(
+                    source_id=input_data.source_id
+                ) from error
+            raise
 
         processed_source = result["source"]
 
@@ -177,6 +188,8 @@ async def process_source_command(
             processing_time=processing_time,
         )
 
+    except CommandSubmissionUnknownError:
+        raise  # Ownership remains unresolved; the queue must not retry.
     except IncompleteGenerationError as e:
         logger.error(
             f"Generation failed (permanent) for source {input_data.source_id}: {e}"

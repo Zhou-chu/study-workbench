@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep source processing unresolved instead of retrying when another graph error masks an uncertain submission.
+
 - Model discovery finds existing models pasted with leading or trailing whitespace.
 
 - Keep dense Chinese text and long unbroken content within source-chat context budgets when the tokenizer is unavailable.
