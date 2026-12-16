@@ -7534,7 +7534,7 @@
         "deploy/v1/compose.yaml"
       ],
       "reason": "Read-only Docker/Compose source ownership, public payload inclusion and credential file configuration contract. No build or execution.",
-      "sha256": "ea13de05373aa8f9cedf906401a27a77946a94fa327614b3060b725632ad194b"
+      "sha256": "d1d47b61fb6dafdf7058957424bd7b690bf60a655796fb197bd1f7730437ee4d"
     },
     {
       "path": "tests/test_v1_container_contract_api.py",

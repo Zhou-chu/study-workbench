@@ -34,3 +34,16 @@ def test_compose_never_supplies_plaintext_exception():
             env["SURREAL_URL"] == "${SURREAL_URL:?Explicit database endpoint required}"
         )
         assert env["SURREAL_INSECURE_ALLOW_URL"] == "${SURREAL_INSECURE_ALLOW_URL:-}"
+
+
+@pytest.mark.parametrize("filename", ["Dockerfile", "deploy/v1/Dockerfile.frontend"])
+def test_frontend_container_install_keeps_lock_and_disables_dependency_lifecycle(
+    filename,
+):
+    builder = (ROOT / filename).read_text().split("RUN npm run build", 1)[0]
+    installs = [
+        line.split("npm ci ", 1)[1].split(";", 1)[0].split()
+        for line in builder.splitlines()
+        if "npm ci " in line and line.lstrip().startswith("RUN ")
+    ]
+    assert installs == [["--install-links", "--ignore-scripts"]]
