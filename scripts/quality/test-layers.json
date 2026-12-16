@@ -1010,7 +1010,7 @@
         "apps/web/src/features/settings/model-discovery.ts"
       ],
       "reason": "Direct deterministic model-name selection and registration projection, without React rendering, transport, filesystem, or external services.",
-      "sha256": "b665af90156a83eb3b10dc76f61fa66b84db3597749719761e67f2b91e4b9334"
+      "sha256": "25dcd974d1116b6ae0a7f7b29d2c60b562448913787dd6b10291aa16c5e283b4"
     },
     {
       "path": "apps/web/src/features/settings/model-owner.test.ts",

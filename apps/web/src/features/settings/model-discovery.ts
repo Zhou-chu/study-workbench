@@ -5,11 +5,11 @@ export function discoveryOptions(discovery: DiscoverySelection | null | undefine
     if (!discovery)
         return { filtered: [], customName: null };
     const models = discovery.value.discovered;
-    const query = discovery.search.toLowerCase();
     const entered = discovery.search.trim();
+    const query = entered.toLowerCase();
     return {
         filtered: models.filter(model => model.name.toLowerCase().includes(query)),
-        customName: entered && !models.some(model => model.name.toLowerCase() === entered.toLowerCase()) ? entered : null,
+        customName: entered && !models.some(model => model.name.toLowerCase() === query) ? entered : null,
     };
 }
 

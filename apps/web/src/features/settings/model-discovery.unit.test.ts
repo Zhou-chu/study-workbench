@@ -23,6 +23,12 @@ it('filters discovered names case-insensitively and never offers a case variant 
     expect(discoveryOptions({ ...base, search: '   ' }).customName).toBeNull();
 });
 
+it('finds an existing model copied with surrounding whitespace', () => {
+    const result = discoveryOptions({ ...base, search: '  DEEPSEEK-REASONER\n' });
+    expect(result.filtered.map(model => model.name)).toEqual(['DeepSeek-Reasoner']);
+    expect(result.customName).toBeNull();
+});
+
 it('toggles only filtered names and preserves selections outside the filter', () => {
     expect(toggleDiscoveredNames(['a', 'hidden'], ['a', 'b', 'b'])).toEqual(['a', 'hidden', 'b']);
     expect(toggleDiscoveredNames(['a', 'b', 'hidden'], ['a', 'b'])).toEqual(['hidden']);
