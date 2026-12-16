@@ -5907,7 +5907,7 @@
         "open_notebook/utils/version_utils.py"
       ],
       "reason": "Direct text, visible chat reply and version predicates with injected tokenizer-failure cases; no real metadata lookup, network, database or token cache use.",
-      "sha256": "915503c19898f83585c431e87a9f9a31f50e3b8196c4483ad75b7a11714a84e6"
+      "sha256": "9a2b4b8a8ca6877d583a6fe0566310a46619276ab3d6fd5be20c84c4d968320a"
     },
     {
       "path": "tests/test_ux_multipart_unit.py",
@@ -7178,7 +7178,7 @@
         "open_notebook/graphs/source_chat.py"
       ],
       "reason": "Synthetic encoding and bounded fallback, direct status predicate and missing-source exception handling. Source lookup, encoder, or budget counter substituted before any external resource access.",
-      "sha256": "7ba3d740db53dca8d7aa855092fa30bb5b7dbe4503f8f20f424e123de8c7778c"
+      "sha256": "7c364de5d9b2deb5d6d6894bb5051d1e0020173d20398c309aacc07d8a552d34"
     },
     {
       "path": "tests/test_web_discovery_service_unit.py",

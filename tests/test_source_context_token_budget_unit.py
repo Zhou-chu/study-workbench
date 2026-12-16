@@ -198,8 +198,8 @@ class TestBuildSourceContext:
         assert budgeted_source is None
         assert source_truncated is True
 
-    def test_word_fallback_search_has_logarithmic_candidate_checks(self):
-        """Offline fallback does not repeatedly scan every word prefix."""
+    def test_offline_prefix_search_has_logarithmic_candidate_checks(self):
+        """Offline fallback does not repeatedly scan every character prefix."""
         full_text = "word " * 1_000
         source_context = {
             "id": "source:123",
@@ -209,18 +209,18 @@ class TestBuildSourceContext:
         }
 
         def fallback_count(text):
-            return int(len(text.split()) * 1.3)
+            return len(text.encode("utf-8"))
 
         with (
             patch("tiktoken.get_encoding", side_effect=OSError("offline")),
             patch(
-                "open_notebook.utils.context_builder.token_count",
+                "open_notebook.utils.context_builder.conservative_token_count",
                 side_effect=fallback_count,
             ) as mock_token_count,
         ):
             budgeted_source, source_truncated = _truncate_source_to_token_budget(
                 source_context,
-                max_tokens=100,
+                max_tokens=256,
             )
 
         assert budgeted_source is not None
@@ -242,3 +242,26 @@ class TestBuildSourceContext:
         assert result["insights"] == []
         assert result["total_tokens"] == 0
         assert result["metadata"]["source_text_status"] == "not_found"
+
+
+@pytest.mark.asyncio
+async def test_offline_source_chat_truncates_chinese_without_spaces():
+    source = _mock_source([])
+    full_text = " " * 40 + "电网调度约束" * 200
+    source.get_context.return_value["full_text"] = full_text
+    with (
+        patch(
+            "open_notebook.utils.context_builder.Source.get",
+            new=AsyncMock(return_value=source),
+        ),
+        patch("tiktoken.get_encoding", side_effect=OSError("offline")) as tokenizer,
+    ):
+        result = await build_source_context("source:123", max_tokens=256)
+
+    assert result["metadata"]["source_text_status"] == "truncated"
+    body = result["sources"][0]["full_text"]
+    prefix = body.removesuffix(SOURCE_TRUNCATION_NOTICE)
+    assert prefix and prefix != full_text and full_text.startswith(prefix)
+    assert body.endswith(SOURCE_TRUNCATION_NOTICE)
+    assert result["total_tokens"] <= 256
+    assert tokenizer.call_count == 1

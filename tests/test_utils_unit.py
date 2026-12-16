@@ -141,10 +141,7 @@ class TestTokenUtilities:
             text = "one two three four five"
             count = token_count(text)
 
-            # Fallback uses word count * 1.3
-            # 5 words * 1.3 = 6.5 -> 6
-            assert isinstance(count, int)
-            assert count > 0
+            assert count == len(text.encode("utf-8"))
 
     def test_token_count_network_error_fallback(self):
         """Test fallback when tiktoken raises a network error (issue #264).
@@ -152,7 +149,7 @@ class TestTokenUtilities:
         In offline environments tiktoken.get_encoding() tries to download the
         encoding file and raises a URLError/OSError, not an ImportError.
         The except clause must catch Exception (not only ImportError) so that
-        these network failures also fall through to the word-count estimate.
+        these network failures also fall through to the conservative byte count.
         """
         import urllib.error
         from unittest.mock import patch
@@ -294,3 +291,18 @@ def test_visible_reply_filters_unfinished_or_large_thinking_blocks(raw, expected
 def test_large_incomplete_thinking_block_is_not_a_reply():
     with pytest.raises(IncompleteGenerationError, match="empty response"):
         require_visible_chat_text("<think>" + "x" * 100_001)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["电网调度约束" * 40, "a" * 400, "🚀" * 40],
+    ids=["chinese", "ascii", "emoji"],
+)
+def test_tokenizer_fallback_bounds_dense_text(text):
+    with pytest.MonkeyPatch.context() as monkeypatch:
+
+        def offline(_name):
+            raise OSError("offline")
+
+        monkeypatch.setattr("tiktoken.get_encoding", offline)
+        assert token_count(text) == len(text.encode("utf-8"))
