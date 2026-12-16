@@ -244,3 +244,32 @@ def test_model_review_synthetic_routes_preserve_object_and_array_responses(
     failures.assert_not_called()
     assert len(journal) == 1
     assert journal[0]["decision"].startswith("synthetic_")
+
+
+def test_maintained_archive_review_checks_remain_active_under_python_optimization():
+    archive = (
+        SCRIPT.parents[3]
+        / "docs/v1/evidence/model-setup-2026-11-11/final-review-e59ab1e.py"
+    )
+    tree = ast.parse(archive.read_bytes())
+    helper = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef)
+        and node.name == "_require_review_condition"
+    )
+    module = ast.fix_missing_locations(ast.Module(body=[helper], type_ignores=[]))
+    namespace: dict = {}
+    exec(compile(module, str(archive), "exec", optimize=2), namespace)
+    check = namespace["_require_review_condition"]
+    check(True, "synthetic check")
+    with pytest.raises(RuntimeError, match="synthetic check"):
+        check(False, "synthetic check")
+    calls = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "_require_review_condition"
+    ]
+    assert len(calls) == 4

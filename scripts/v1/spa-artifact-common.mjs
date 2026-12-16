@@ -229,7 +229,7 @@ export function rejectDynamicLoading(code){
    if(code.startsWith('\\u',cursor)){
     const match=/^\\u(?:\{([a-fA-F0-9]{1,6})\}|([a-fA-F0-9]{4}))/.exec(code.slice(cursor));
     if(match){
-     const point=parseInt(match[1]??match[2],16);
+     const point=Number.parseInt(match[1]??match[2],16);
      if(point>0x10ffff)throw Error('unsupported dependency token');
      word+=String.fromCodePoint(point);cursor+=match[0].length;continue;
     }

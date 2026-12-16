@@ -340,6 +340,11 @@ def failure(tag, detail):
     report["failures"].append({"case": tag, "detail": str(detail)})
 
 
+def _require_review_condition(condition: bool, detail: str) -> None:
+    if not condition:
+        raise RuntimeError(detail)
+
+
 def active(page):
     return page.evaluate(
         """() => {const e=document.activeElement,r=e.getBoundingClientRect(),s=getComputedStyle(e);return {tag:e.tagName,id:e.id,label:e.getAttribute('aria-label')||e.textContent.trim(),outline:s.outlineStyle,outlineWidth:s.outlineWidth,visibleFocus:e.matches(':focus-visible'),x:r.x,y:r.y,width:r.width,height:r.height}}"""
@@ -719,9 +724,10 @@ try:
                             expect(page.locator(".model-setup-guide")).to_contain_text(
                                 "模型实际响应尚未确认"
                             )
-                            assert (
+                            _require_review_condition(
                                 "synthetic-private-response-details"
-                                not in page.locator("body").inner_text()
+                                not in page.locator("body").inner_text(),
+                                "Private model details were visible after closing the result",
                             )
                         if scenario == "unknown_write":
                             page.get_by_role(
@@ -809,11 +815,15 @@ try:
                         page.keyboard.press("Shift+Tab")
                         page.keyboard.press("Shift+Tab")
                         focus = active(page)
-                        assert focus["label"] == "注册模型：DeepSeek · " + NEW["name"]
+                        _require_review_condition(
+                            focus["label"] == "注册模型：DeepSeek · " + NEW["name"],
+                            "Focus did not move to the expected model registration control",
+                        )
                         anchor_focus = focus
-                        assert (
+                        _require_review_condition(
                             focus["visibleFocus"]
-                            and float(focus["outlineWidth"].removesuffix("px")) >= 2
+                            and float(focus["outlineWidth"].removesuffix("px")) >= 2,
+                            "The registration control did not show a visible focus outline",
                         )
                         page.screenshot(
                             path=str(OUT / (tag + "-guide-focus.png")), full_page=False
@@ -866,9 +876,12 @@ try:
                             path=str(OUT / (tag + "-close-restored.png")),
                             full_page=False,
                         )
-                        assert not any(
-                            n["case"] == tag and n["method"] != "GET"
-                            for n in report["network"]
+                        _require_review_condition(
+                            not any(
+                                n["case"] == tag and n["method"] != "GET"
+                                for n in report["network"]
+                            ),
+                            "The keyboard-only case dispatched a write",
                         )
                         report["results"].append(
                             {

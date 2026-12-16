@@ -81,3 +81,16 @@ AST matches the antecedent after removing the typing import/schema and annotatio
 unwrapping that specific identity cast. All original assertions are retained. No browser,
 network, provider, or replay was executed; this is static verification, not new product
 evidence. A future replay with the maintained copy would record that copy's own hash.
+
+## Explicit checks in the maintained copy (2026-12-17)
+
+Four assertions in the maintained copy now raise explicit review errors with
+fixed messages, so Python optimization cannot skip them. The same four predicates
+are evaluated in the same order and still reach the same failure-report handler.
+The previous public copy is recoverable from Git commit
+`b1efcada7c2db17e699a04193a2c8d3e4c6e998a`; its SHA-256 is
+`c6aefab82581f023ce45842ef40cb0086600959cd683e4dfad430097bbfb3e62`.
+The current maintained copy is
+`403fbdc74cd7e939836eba79a8d5fcff81aa43a0a6987f2f63da0f3a8b47c4f6`.
+This is a static maintenance change, not a replay. The original executed
+artifact, custody manifests, screenshots and historical results are unchanged.
