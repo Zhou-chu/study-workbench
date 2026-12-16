@@ -7611,7 +7611,7 @@
         "apps/bff/src/config.ts"
       ],
       "reason": "Direct trusted-origin config and constructor rejection before readiness or any HTTP handler invocation; scoped environment doubles.",
-      "sha256": "897fd0565c821d67be620ccbe37c82f569295a76e7af88a1626523cc52736fdf"
+      "sha256": "78c5164521cb560e8a8f8d26767802afbec0e53abe592feb1725f11ddef233d1"
     },
     {
       "path": "packages/domain/src/embedding-disclosure.unit.test.ts",
