@@ -5601,7 +5601,7 @@
         "commands/source_commands.py"
       ],
       "reason": "Retained actual SDK retry and StateGraph compatibility cases; direct command owner-finalization policy moved unchanged to unit companion.",
-      "sha256": "a2a1811e5cf2c0658e24372ebd0783983a0518ba8eb206826681be49c1b0ff01"
+      "sha256": "2c425929da8aed3ee532b10b8802842c266787f3c9156d18070c53c163156da0"
     },
     {
       "path": "tests/test_source_worker_finalization_unit.py",
@@ -5610,7 +5610,7 @@
         "commands/source_commands.py"
       ],
       "reason": "Real process_source_command owner-finalization decisions with Source persistence, start/finish worker and graph ainvoke replaced; no real graph execution, database ownership or task drainage.",
-      "sha256": "ff3bd27c66eb8cf42b7db15e1a7e17f9544b1a90af3b73d1d5dd2e022ed117dc"
+      "sha256": "4cb5ccd6dd9d8e10d6c43d21a794fa61fd5d5d3233fdd38b8ef628b999ae6046"
     },
     {
       "path": "tests/test_sources_api.py",

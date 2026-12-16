@@ -129,7 +129,7 @@ async def test_worker_preserves_uncertainty_when_graph_reports_a_different_outco
 
     async def invoke(_state):
         with pytest.raises(CommandSubmissionUnknownError):
-            await asyncio.create_task(ambiguous_child())
+            await asyncio.ensure_future(ambiguous_child())
         if graph_outcome == "ordinary":
             raise RuntimeError("synthetic sibling failure")
         if graph_outcome == "cancelled":

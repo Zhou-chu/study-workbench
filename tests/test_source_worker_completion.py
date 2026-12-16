@@ -219,7 +219,7 @@ async def test_actual_langgraph_hidden_sibling_unknown_never_releases_owner(
     )
     finish = AsyncMock()
     monkeypatch.setattr(commands, "finish_worker", finish)
-    with pytest.raises(ValueError, match="exception selection"):
+    with pytest.raises(CommandSubmissionUnknownError) as exc_info:
         await commands.process_source_command(
             commands.SourceProcessingInput(
                 source_id="source:fixture",
@@ -229,5 +229,7 @@ async def test_actual_langgraph_hidden_sibling_unknown_never_releases_owner(
                 embed=False,
             )
         )
+    assert isinstance(exc_info.value.__cause__, ValueError)
+    assert "exception selection" in str(exc_info.value.__cause__)
     assert unknown.is_set()
     finish.assert_not_called()

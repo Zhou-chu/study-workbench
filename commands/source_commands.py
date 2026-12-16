@@ -151,13 +151,13 @@ async def process_source_command(
             )
         except CommandSubmissionUnknownError:
             raise
-        except Exception as error:
+        except Exception as graph_error:
             # A sibling's ordinary failure can hide a submission that may
             # have reached the queue. Don't turn that outcome into a retry.
             if safety.uncertain:
                 raise CommandSubmissionUnknownError(
                     source_id=input_data.source_id
-                ) from error
+                ) from graph_error
             raise
 
         processed_source = result["source"]
