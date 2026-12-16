@@ -484,7 +484,7 @@
         "apps/web/src/features/auth/session.ts"
       ],
       "reason": "Real session controller and transport/coordinator lifecycle, refresh and retirement; fetch responses are fixture doubles.",
-      "sha256": "df0b5eee52e4cd0448f9178cc618b5b059b4df8874319c081616cbdc28d2ff94"
+      "sha256": "23951c13a871646943ff8156dfb8628b0d08e33113665fffae51b57e31b4b7de"
     },
     {
       "path": "apps/web/src/features/chat/chat-admission-status.test.ts",

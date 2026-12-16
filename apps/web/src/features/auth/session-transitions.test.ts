@@ -359,3 +359,35 @@ it('late signout confirmation cannot mutate a disposed controller snapshot', asy
     expect(session.getSnapshot()).toBe(before);
     expect(session.getSnapshot().localSignoutConfirmed).toBe(false);
 });
+
+it.each(['offline', 'close-recovery'] as const)('cancels visible provider checking when the workspace pauses: %s', async reason => {
+    const first = deferred<Response>();
+    const second = deferred<Response>();
+    const started = [deferred<void>(), deferred<void>()];
+    let checks = 0;
+    server({
+        '/api/personal/connections/notebooklm': () => {
+            started[checks]?.resolve();
+            return (++checks === 1 ? first : second).promise;
+        },
+    });
+    const { session } = controller();
+    await session.start();
+    const old = session.verifyProviderConnection();
+    await started[0]!.promise;
+    expect(session.getSnapshot().providerChecking).toBe(true);
+    if (reason === 'offline') window.dispatchEvent(new Event('offline'));
+    else session.closeReauth();
+    const paused = session.getSnapshot();
+    first.resolve(json({ state: 'connected' }));
+    expect(await old).toBe(false);
+    expect(paused).toMatchObject({ ready: false, providerChecking: false, providerVerification: null });
+    expect(session.getSnapshot().providerChecking).toBe(false);
+
+    await session.check();
+    const fresh = session.verifyProviderConnection();
+    await started[1]!.promise;
+    second.resolve(json({ state: 'connected' }));
+    expect(await fresh).toBe(true);
+    expect(session.getSnapshot()).toMatchObject({ ready: true, providerChecking: false });
+});

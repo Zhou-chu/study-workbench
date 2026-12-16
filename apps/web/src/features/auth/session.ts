@@ -70,7 +70,16 @@ export function createSessionController(onRetire: (epoch: number) => void = () =
         sessionCoordinator.setPhase(next);
         update({ phase: next, ...((next === 'reauth-required' || next === 'anonymous') && snapshot.phase !== next ? {reauthOpen:true} : {}) });
     };
-    const suspend = () => { verifiedAt=0; suspendTurnTarget(); update({ ready: false, capabilities: null }); };
+    const suspend = () => {
+        verifiedAt = 0;
+        suspendTurnTarget();
+        const checking = snapshot.providerChecking;
+        providerFlight = null;
+        // A paused workspace cannot use evidence from a provider check still in flight.
+        update({ ready: false, capabilities: null, ...(checking ? {
+            providerChecking: false, providerEvidenceRevision: ++providerRevision, providerVerification: null,
+        } : {}) });
+    };
     const retire = () => {
         const old = readTurnContext();
         suspend();
