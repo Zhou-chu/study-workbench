@@ -4076,7 +4076,7 @@
         "open_notebook/utils/embedding.py"
       ],
       "reason": "Pooling/generate functions with model_manager/aembed doubles. Internal chunk/token computation allowed; REQUIRE prepared o200k tokenizer static cache via offline runner, otherwise tiktoken may download/write and unit precondition fails. Full-file independent review at f10d0f4; SHA256 verified after merge.",
-      "sha256": "9fd733996530f4d40f6146ece1afe97c0b21a83046cbcff126bb6afd91a473fe"
+      "sha256": "0cd6387756fe684380349f1623424e9a8474ccc7083342c2661fbd0ebca1355a"
     },
     {
       "path": "tests/test_embedding_publication.py",

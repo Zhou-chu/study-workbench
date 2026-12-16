@@ -11,7 +11,9 @@ to ensure consistent behavior and proper handling of large content.
 """
 
 import asyncio
+import math
 import os
+from numbers import Real
 from typing import List, Optional
 
 import numpy as np
@@ -90,6 +92,33 @@ async def mean_pool_embeddings(embeddings: List[List[float]]) -> List[float]:
     return _normalize_embedding_rows(mean)[0].tolist()
 
 
+def _finite_component(value: object) -> bool:
+    if isinstance(value, bool) or not isinstance(value, Real):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def _valid_embedding_batch(
+    vectors: object, expected_count: int, previous_width: int | None
+) -> bool:
+    if not isinstance(vectors, (list, tuple)) or len(vectors) != expected_count:
+        return False
+    width = previous_width
+    for vector in vectors:
+        if not isinstance(vector, (list, tuple)) or not vector:
+            return False
+        if width is None:
+            width = len(vector)
+        if len(vector) != width or not all(
+            _finite_component(value) for value in vector
+        ):
+            return False
+    return True
+
+
 async def generate_embeddings(
     texts: List[str], command_id: Optional[str] = None
 ) -> List[List[float]]:
@@ -161,8 +190,6 @@ async def generate_embeddings(
         for attempt in range(1, EMBEDDING_MAX_RETRIES + 1):
             try:
                 batch_embeddings = await embedding_model.aembed(batch)
-                all_embeddings.extend(batch_embeddings)
-                break
             except Exception as e:
                 cmd_context = f" (command: {command_id})" if command_id else ""
                 if attempt < EMBEDDING_MAX_RETRIES:
@@ -183,6 +210,19 @@ async def generate_embeddings(
                         f"(batch {batch_idx + 1}/{total_batches}, "
                         f"{len(batch)} texts): {e}"
                     ) from e
+
+            else:
+                previous_width = len(all_embeddings[0]) if all_embeddings else None
+                # Never combine a partial or dimension-shifted provider success
+                # with another batch; downstream pairs these vectors with texts.
+                if not _valid_embedding_batch(
+                    batch_embeddings, len(batch), previous_width
+                ):
+                    raise RuntimeError(
+                        f"Embedding provider returned an invalid batch ({batch_idx + 1}/{total_batches})"
+                    )
+                all_embeddings.extend(list(vector) for vector in batch_embeddings)
+                break
 
     logger.debug(
         f"Generated {len(all_embeddings)} embeddings in {total_batches} batch(es)"

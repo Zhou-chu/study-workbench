@@ -198,15 +198,11 @@ class TestGenerateEmbedding:
         """Test that long text is chunked and mean pooled."""
         from unittest.mock import AsyncMock, MagicMock, patch
 
-        long_text = _build_text_exceeding_tokens("This is a sentence. ", CHUNK_SIZE)
-
+        long_text = _build_text_exceeding_tokens("This is a sentence. ", 2 * CHUNK_SIZE)
         mock_model = MagicMock()
-        # Return multiple embeddings (one per chunk)
         mock_model.aembed = AsyncMock(
-            return_value=[
-                [1.0, 0.0, 0.0],
-                [0.0, 1.0, 0.0],
-            ]
+            side_effect=lambda batch: [[3.0, 0.0, 0.0]]
+            + [[0.0, 5.0, 0.0] for _ in batch[1:]]
         )
 
         with patch(
@@ -215,10 +211,14 @@ class TestGenerateEmbedding:
             return_value=mock_model,
         ):
             result = await generate_embedding(long_text)
-            # Should return mean pooled result
-            assert len(result) == 3
-            # Model should have been called with multiple chunks
-            assert mock_model.aembed.called
+        mock_model.aembed.assert_awaited_once()
+        chunks = mock_model.aembed.await_args.args[0]
+        assert len(chunks) > 1
+        # Each chunk is normalized before pooling, so the magnitude 3 vs 5
+        # must not change the weight of either direction.
+        assert result[0] > 0
+        assert result[1] == pytest.approx((len(chunks) - 1) * result[0])
+        assert result[2] == 0
 
     @pytest.mark.asyncio
     async def test_content_type_parameter(self):
@@ -389,3 +389,44 @@ async def test_pool_keeps_zero_and_antipodal_results_defined():
     assert await mean_pool_embeddings([[0.0, 0.0]]) == [0.0, 0.0]
     assert await mean_pool_embeddings([[1.0, 0.0], [-1.0, 0.0]]) == [0.0, 0.0]
     assert await mean_pool_embeddings([[0.0, 0.0], [2.0, 0.0]]) == [1.0, 0.0]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "second_batch",
+    [
+        None,
+        [],
+        [None],
+        [[8.0, 9.0], [10.0, 11.0]],
+        [[8.0]],
+        [[float("nan"), 9.0]],
+        [[True, 9.0]],
+        [[10**1000, 9.0]],
+    ],
+)
+async def test_invalid_provider_batch_cannot_misalign_or_partially_return_embeddings(
+    monkeypatch, second_batch
+):
+    from unittest.mock import AsyncMock
+
+    from open_notebook.ai.models import model_manager
+    from open_notebook.utils import embedding
+
+    model = AsyncMock()
+    model.model_name = "synthetic"
+    model.aembed.side_effect = [[[1.0, 2.0], [3.0, 4.0]], second_batch]
+    monkeypatch.setattr(
+        model_manager, "get_embedding_model", AsyncMock(return_value=model)
+    )
+    monkeypatch.setattr(embedding, "EMBEDDING_BATCH_SIZE", 2)
+    with pytest.raises(
+        RuntimeError, match="Embedding provider returned an invalid batch"
+    ):
+        await generate_embeddings(
+            ["first paragraph", "second paragraph", "last paragraph"]
+        )
+    assert [call.args[0] for call in model.aembed.await_args_list] == [
+        ["first paragraph", "second paragraph"],
+        ["last paragraph"],
+    ]
