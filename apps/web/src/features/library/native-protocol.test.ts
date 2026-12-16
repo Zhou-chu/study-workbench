@@ -126,3 +126,33 @@ it('does not process an ordinary non-stream response as a source answer', async 
     await expect(readSourceStream(response, new AbortController().signal, accept)).rejects.toThrow('Invalid source stream');
     expect(accept).not.toHaveBeenCalled();
 });
+
+it('accepts the same complete source answer whether the transport coalesces frames or not', async () => {
+    const content = 's'.repeat(4 * 1024 * 1024);
+    const frames = [
+        'data: ' + JSON.stringify({ type: 'user_message', content }) + '\n\n',
+        'data: ' + JSON.stringify({ type: 'ai_message', content }) + '\n\n',
+        'data: {"type":"complete"}\n\n',
+    ];
+    for (const chunks of [frames, [frames.join('')]]) {
+        const body = new ReadableStream<Uint8Array>({ start(controller) {
+            const encoder = new TextEncoder();
+            for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+            controller.close();
+        } });
+        const received: Array<[string, number]> = [];
+        await readSourceStream(new Response(body, { headers: { 'content-type': 'text/event-stream' } }),
+            new AbortController().signal, event => received.push([event.type, 'content' in event ? event.content.length : 0]));
+        expect(received).toEqual([['user_message', content.length], ['ai_message', content.length], ['complete', 0]]);
+        expect(body.locked).toBe(false);
+    }
+});
+
+it('still rejects an individual source event beyond the frame limit and releases the reader', async () => {
+    const content = 's'.repeat(8 * 1024 * 1024);
+    const response = stream({ type: 'ai_message', content }, { type: 'complete' });
+    const accept = vi.fn();
+    await expect(readSourceStream(response, new AbortController().signal, accept)).rejects.toThrow('Invalid source stream');
+    expect(accept).not.toHaveBeenCalled();
+    expect(response.body?.locked).toBe(false);
+});

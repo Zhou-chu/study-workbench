@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep source-chat streaming answers readable when the network delivers several complete events in a single chunk.
+
 - Keep internal exception details out of unexpected transformation and default-prompt error responses and logs.
 
 - Keep internal errors out of podcast generation, retry, deletion, and optional metadata lookup logs. The episode list remains available when optional lookups fail.

@@ -9,6 +9,7 @@ export type SourceEvent = {
 } | {
     type: 'complete';
 };
+const MAX_FRAME_LENGTH = 8 * 1024 * 1024;
 /** Whole-answer events, not token deltas. Canceling this reader only stops observation. */
 export async function readSourceStream(response: Response, signal: AbortSignal, accept: (event: SourceEvent) => void) {
     const contentType = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
@@ -28,10 +29,10 @@ export async function readSourceStream(response: Response, signal: AbortSignal, 
             if (signal.aborted)
                 throw new Error('Observation stopped');
             buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
-            if (buffer.length > 8 * 1024 * 1024)
-                throw new Error('Invalid source stream');
             let match: RegExpExecArray | null;
             while ((match = /\r?\n\r?\n/.exec(buffer))) {
+                if (match.index > MAX_FRAME_LENGTH)
+                    throw new Error('Invalid source stream');
                 const frame = buffer.slice(0, match.index);
                 buffer = buffer.slice(match.index + match[0].length);
                 const data = frame.split(/\r?\n/).filter(l => l.startsWith('data:')).map(l => l.slice(5).trimStart()).join('\n');
@@ -57,6 +58,10 @@ export async function readSourceStream(response: Response, signal: AbortSignal, 
                 else
                     throw new Error('Unsupported event');
             }
+            // A network read can contain multiple complete events. Bound only one frame
+            // or the remaining text waiting for its delimiter.
+            if (!complete && buffer.length > MAX_FRAME_LENGTH)
+                throw new Error('Invalid source stream');
             if (done) {
                 if (!complete)
                     throw new Error('Incomplete source stream');
