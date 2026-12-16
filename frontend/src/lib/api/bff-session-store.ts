@@ -567,9 +567,9 @@ export class BffSessionStore {
     const stop = (value: R) => { finish(value); controller.abort() }
     const timer = this.#clock.setTimeout(() => stop(failure()), Math.max(0, deadline - this.#clock.now()))
     const done = () => { lease.inFlight--; this.#release(lease); settled?.() }
-    let raw: Promise<T>
-    try { raw = Promise.resolve(invoke(controller.signal)) }
-    catch (error) { raw = Promise.reject(error) }
+    // Start the adapter synchronously. The executor captures a synchronous throw
+    // and adopts an asynchronous rejection through the same failure path.
+    const raw = new Promise<T>(resolve => resolve(invoke(controller.signal)))
     void raw.then(value => {
       try {
         if (finished) { late?.(value); return }
