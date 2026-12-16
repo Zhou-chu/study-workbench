@@ -5757,7 +5757,7 @@
         "api/routers/transformations.py"
       ],
       "reason": "Direct transformation configuration and execution decisions use real DTO/domain values and response projection, with persistence, model lookup and graph invocation replaced. Covers editing, model selection, output and typed cancellation decisions; graph construction during module import remains, not ASGI, actual graph execution or durability acceptance.",
-      "sha256": "cd9c44960f42714d041027b183b1b659f2bb13847bb7197c1f5ea056b6f3bcee"
+      "sha256": "677cd04675f5a2ff500c32435fc27670e2bd067a61569e7d558603d3d9d3661b"
     },
     {
       "path": "tests/test_transformations_api.py",

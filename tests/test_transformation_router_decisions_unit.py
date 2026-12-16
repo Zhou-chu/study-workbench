@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import HTTPException
+from loguru import logger
 
 from api.models import (
     DefaultPromptUpdate,
@@ -314,3 +315,67 @@ async def test_delete_propagates_typed_storage_failure(io: Boundaries) -> None:
     with pytest.raises(DatabaseOperationError) as caught:
         await routes.delete_transformation(ID)
     assert caught.value is failure
+
+
+@pytest.mark.parametrize(
+    ("action", "detail"),
+    [
+        ("list", "Error fetching transformations"),
+        ("create", "Error creating transformation"),
+        ("execute", "Error executing transformation"),
+        ("default_get", "Error fetching default prompt"),
+        ("default_update", "Error updating default prompt"),
+        ("get", "Error fetching transformation"),
+        ("update", "Error updating transformation"),
+        ("delete", "Error deleting transformation"),
+    ],
+)
+async def test_unexpected_transformation_errors_have_confined_diagnostics(
+    io: Boundaries, action: str, detail: str
+) -> None:
+    calls = {
+        "list": (io.get_all, routes.get_transformations),
+        "create": (
+            io.save,
+            lambda: routes.create_transformation(
+                TransformationCreate(
+                    name="sample", title="Sample", description="", prompt="Sample"
+                )
+            ),
+        ),
+        "execute": (
+            io.generate,
+            lambda: routes.execute_transformation(
+                TransformationExecuteRequest(transformation_id=ID, input_text="Sample")
+            ),
+        ),
+        "default_get": (io.prompts, routes.get_default_prompt),
+        "default_update": (
+            io.store_prompt,
+            lambda: routes.update_default_prompt(
+                DefaultPromptUpdate(transformation_instructions="Sample")
+            ),
+        ),
+        "get": (io.get, lambda: routes.get_transformation(ID)),
+        "update": (
+            io.save,
+            lambda: routes.update_transformation(
+                ID, TransformationUpdate(title="Sample")
+            ),
+        ),
+        "delete": (io.delete, lambda: routes.delete_transformation(ID)),
+    }
+    io_call, route = calls[action]
+    io_call.side_effect = RuntimeError("synthetic internal diagnostic")
+    messages: list[str] = []
+    sink = logger.add(lambda message: messages.append(str(message)), format="{message}")
+    try:
+        with pytest.raises(HTTPException) as caught:
+            await route()
+    finally:
+        logger.remove(sink)
+    assert (caught.value.status_code, caught.value.detail) == (500, detail)
+    assert messages == [
+        f"Boundary operation failed: operation=transformation_{action} exception_type=RuntimeError\n"
+    ]
+    io_call.assert_awaited_once()
