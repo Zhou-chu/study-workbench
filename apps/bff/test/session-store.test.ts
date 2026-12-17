@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 
-import { BffSessionStore, digestSessionHandle, getProcessBffSessionStore, NativeCallError, type NativeCalls, type NativeEnvelope, type AccessSnapshot, type RecordRef } from '../src/session-store.js'
+import { BffSessionStore, digestSessionHandle, getProcessBffSessionStore, isSessionListReceipt, NativeCallError, type NativeCalls, type NativeEnvelope, type AccessSnapshot, type RecordRef } from '../src/session-store.js'
 
 const START = Date.parse('2026-10-21T00:00:00.000Z')
 const token = (prefix: string, byte: number) => prefix + Buffer.alloc(32, byte).toString('base64url')
@@ -598,5 +598,34 @@ describe('safe publication failures', () => {
     expect((await older).kind).not.toBe('published')
     expect(store.lookup(current.digest)).toBe(current.record)
     expect(native.revoke).not.toHaveBeenCalled()
+  })
+})
+
+
+describe('native session list receipt', () => {
+  const timestamp = '2026-10-21T00:00:00.123456Z'
+  const current = {
+    session_id: '00000000-0000-4000-8000-000000000001', device_name: '工作平板',
+    created_at: timestamp, last_used_at: timestamp, expires_at: timestamp,
+    revoked_at: null, is_current: true,
+  }
+  it('accepts empty, current and revoked device lists without changing them', () => {
+    for (const sessions of [[], [current], [{ ...current, revoked_at: timestamp, is_current: false }]]) {
+      const receipt = { sessions }
+      expect(isSessionListReceipt(receipt)).toBe(true)
+      expect(receipt.sessions).toBe(sessions)
+    }
+  })
+  it.each([
+    { created_at: '2026-02-30T00:00:00Z' }, { last_used_at: null },
+    { expires_at: '2026-10-21T00:00:00+00:00' }, { revoked_at: '' },
+    { is_current: 'yes' }, { device_name: '' }, { device_name: '研'.repeat(81) },
+    { session_id: 'unavailable' }, { nickname: '平板' },
+  ])('rejects incompatible device fields %j', patch => {
+    expect(isSessionListReceipt({ sessions: [{ ...current, ...patch }] })).toBe(false)
+  })
+  it('requires exactly one sessions array at the envelope level', () => {
+    for (const receipt of [null, [], {}, { sessions: {} }, { sessions: [null] }, { sessions: [], version: 2 }])
+      expect(isSessionListReceipt(receipt)).toBe(false)
   })
 })

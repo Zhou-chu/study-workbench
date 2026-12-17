@@ -198,8 +198,8 @@
       "targets": [
         "apps/bff/src/session-store.ts"
       ],
-      "reason": "Single in-memory session custody owner: all native create/probe/refresh/revoke boundaries doubled, fake clock/deferred promises, synthetic token envelopes. Real node crypto and module reload singleton identity are runtime/internal implementation, not network/DB or separate protocol workflow.",
-      "sha256": "2b8016221adf8809100e646f1637ab97c70b0f7fc1345b5c3303df556d75eb70"
+      "reason": "Single in-memory session custody owner: all native create/probe/refresh/revoke boundaries doubled, fake clock/deferred promises, synthetic token envelopes and a pure device-list receipt contract. Real node crypto and module reload singleton identity are runtime/internal implementation, not network/DB or separate protocol workflow.",
+      "sha256": "8cb910810380fc7289cfa7ee9cd3d956f07fb04369d17a5851235a195c7e50fe"
     },
     {
       "path": "apps/bff/test/streaming-http.test.ts",

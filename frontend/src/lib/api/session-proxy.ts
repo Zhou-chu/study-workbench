@@ -2,7 +2,7 @@ import 'server-only'
 
 import { AsyncLocalStorage } from 'node:async_hooks'
 import {
-  BffSessionStore, digestSessionHandle, getProcessBffSessionStore, NativeCallError,
+  BffSessionStore, digestSessionHandle, isSessionListReceipt, getProcessBffSessionStore, NativeCallError,
   type AccessSnapshot, type AuthOutcome, type BffSessionOptions, type NativeCalls,
   type RecordRef,
 } from './bff-session-store'
@@ -200,19 +200,8 @@ async function upstreamError(response: Response): Promise<ProxyFailure> {
     ? new ProxyFailure(code, response.status, retryAfter(response))
     : new ProxyFailure('AUTH_UNAVAILABLE', response.status >= 400 && response.status <= 599 ? response.status : 502, retryAfter(response))
 }
-function validDate(value: unknown): boolean {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/.test(value)
-    && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 19) === value.slice(0, 19)
-}
 function sessionList(body: Record<string, unknown>): Record<string, unknown> {
-  if (!exactKeys(body, ['sessions']) || !Array.isArray(body.sessions)) throw new ProxyFailure('AUTH_UNAVAILABLE')
-  for (const item of body.sessions) {
-    if (!isObject(item) || !exactKeys(item, ['session_id', 'device_name', 'created_at', 'last_used_at', 'expires_at', 'revoked_at', 'is_current'])
-      || typeof item.session_id !== 'string' || !UUID.test(item.session_id) || typeof item.device_name !== 'string'
-      || Array.from(item.device_name).length < 1 || Array.from(item.device_name).length > 80
-      || !validDate(item.created_at) || !validDate(item.last_used_at) || !validDate(item.expires_at)
-      || item.revoked_at !== null && !validDate(item.revoked_at) || typeof item.is_current !== 'boolean') throw new ProxyFailure('AUTH_UNAVAILABLE')
-  }
+  if (!isSessionListReceipt(body)) throw new ProxyFailure('AUTH_UNAVAILABLE')
   return body
 }
 

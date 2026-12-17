@@ -158,6 +158,24 @@ function dateMs(value: unknown): number {
   if (!Number.isFinite(result) || new Date(result).toISOString().slice(0, 19) !== value.slice(0, 19)) return Number.NaN
   return result
 }
+const NATIVE_SESSION_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+const DEVICE_LIST_KEYS = ['session_id', 'device_name', 'created_at', 'last_used_at', 'expires_at', 'revoked_at', 'is_current']
+function hasReceiptKeys(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key))
+}
+
+/** Only the existing bounded native list payload; adapters own HTTP limits and errors. */
+export function isSessionListReceipt(value: unknown): boolean {
+  if (!hasReceiptKeys(value, ['sessions']) || !Array.isArray(value.sessions)) return false
+  for (const item of value.sessions) {
+    if (!hasReceiptKeys(item, DEVICE_LIST_KEYS) || typeof item.session_id !== 'string' || !NATIVE_SESSION_ID.test(item.session_id)
+      || typeof item.device_name !== 'string' || Array.from(item.device_name).length < 1 || Array.from(item.device_name).length > 80
+      || !Number.isFinite(dateMs(item.created_at)) || !Number.isFinite(dateMs(item.last_used_at)) || !Number.isFinite(dateMs(item.expires_at))
+      || (item.revoked_at !== null && !Number.isFinite(dateMs(item.revoked_at))) || typeof item.is_current !== 'boolean') return false
+  }
+  return true
+}
 function validEnvelope(value: unknown, now: number): value is NativeEnvelope {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const v = value as Record<string, unknown>
