@@ -12,13 +12,7 @@ import {
   useCreateSpeakerProfile,
   useUpdateSpeakerProfile,
 } from '@/lib/hooks/use-podcasts'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { ProfileFormDialog } from './ProfileFormDialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -127,6 +121,7 @@ export function SpeakerProfileFormDialog({
   }, [open, reset, getDefaults])
 
   const onSubmit = async (values: SpeakerProfileFormValues) => {
+    if (mode === 'edit' && !initialData) return
     const payload = {
       ...values,
       description: values.description ?? '',
@@ -149,211 +144,187 @@ export function SpeakerProfileFormDialog({
   }
 
   const isSubmitting = createProfile.isPending || updateProfile.isPending
-  const disableSubmit = isSubmitting
-  const isEdit = mode === 'edit'
-
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>
-            {isEdit ? t('podcasts.editSpeakerProfile') : t('podcasts.createSpeakerProfile')}
-          </DialogTitle>
-          <DialogDescription>
-            {t('podcasts.speakerProfileFormDesc')}
-          </DialogDescription>
-        </DialogHeader>
+    <ProfileFormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      mode={mode}
+      title={t(mode === 'edit' ? 'podcasts.editSpeakerProfile' : 'podcasts.createSpeakerProfile')}
+      description={t('podcasts.speakerProfileFormDesc')}
+      isSubmitting={isSubmitting}
+      canSubmit={(mode === 'create' || Boolean(initialData))}
+      onSubmit={handleSubmit(onSubmit)}
+    >
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="name">{t('podcasts.profileName')} *</Label>
+          <Input id="name" placeholder={t('podcasts.profileNamePlaceholder')} {...register('name')} />
+          {errors.name ? (
+            <p className="text-xs text-destructive">{errors.name.message}</p>
+          ) : null}
+        </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 pt-2">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="name">{t('podcasts.profileName')} *</Label>
-              <Input id="name" placeholder={t('podcasts.profileNamePlaceholder')} {...register('name')} />
-              {errors.name ? (
-                <p className="text-xs text-destructive">{errors.name.message}</p>
+        <div className="space-y-2">
+          <Label htmlFor="description">{t('common.description')}</Label>
+          <Textarea
+            id="description"
+            rows={3}
+            placeholder={t('podcasts.descriptionPlaceholder')}
+            {...register('description')}
+          />
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <div>
+          <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+            {t('podcasts.voiceModel')}
+          </h3>
+          <Separator className="mt-2" />
+        </div>
+        <Controller
+          control={control}
+          name="voice_model"
+          render={({ field }) => (
+            <div>
+              <ModelSelector
+                label={`${t('podcasts.voiceModel')} *`}
+                modelType="text_to_speech"
+                value={field.value}
+                onChange={field.onChange}
+                placeholder={t('podcasts.selectVoiceModel')}
+              />
+              {errors.voice_model ? (
+                <p className="text-xs text-destructive mt-1">
+                  {errors.voice_model.message}
+                </p>
               ) : null}
             </div>
+          )}
+        />
+      </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="description">{t('common.description')}</Label>
-              <Textarea
-                id="description"
-                rows={3}
-                placeholder={t('podcasts.descriptionPlaceholder')}
-                {...register('description')}
-              />
-            </div>
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+              {t('podcasts.speakers')}
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              {t('podcasts.speakersDesc')}
+            </p>
           </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => append({ ...EMPTY_SPEAKER })}
+            disabled={fields.length >= 4}
+          >
+            <Plus className="mr-2 h-4 w-4" /> {t('podcasts.addSpeaker')}
+          </Button>
+        </div>
+        <Separator />
 
-          <div className="space-y-4">
-            <div>
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                {t('podcasts.voiceModel')}
-              </h3>
-              <Separator className="mt-2" />
+        {fields.map((field, index) => (
+          <div key={field.id} className="rounded-lg border p-4 space-y-4">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold">
+                {t('podcasts.speakerNumber', { number: (index + 1).toString() })}
+              </p>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => remove(index)}
+                disabled={fields.length <= 1}
+                className="text-destructive"
+              >
+                <Trash2 className="mr-2 h-4 w-4" /> {t('common.remove')}
+              </Button>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor={`speaker-name-${index}`}>{t('common.name')} *</Label>
+                <Input
+                  id={`speaker-name-${index}`}
+                  {...register(`speakers.${index}.name` as const)}
+                  placeholder={t('podcasts.hostPlaceholder', { number: (index + 1).toString() })}
+                  autoComplete="off"
+                />
+                {errors.speakers?.[index]?.name ? (
+                  <p className="text-xs text-destructive">
+                    {errors.speakers[index]?.name?.message}
+                  </p>
+                ) : null}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor={`speaker-voice-${index}`}>{t('podcasts.voiceId')} *</Label>
+                <Input
+                  id={`speaker-voice-${index}`}
+                  {...register(`speakers.${index}.voice_id` as const)}
+                  placeholder="voice_123"
+                  autoComplete="off"
+                />
+                {errors.speakers?.[index]?.voice_id ? (
+                  <p className="text-xs text-destructive">
+                    {errors.speakers[index]?.voice_id?.message}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor={`speaker-backstory-${index}`}>{t('podcasts.backstory')} *</Label>
+              <Textarea
+                id={`speaker-backstory-${index}`}
+                rows={3}
+                placeholder={t('podcasts.backstoryPlaceholder')}
+                {...register(`speakers.${index}.backstory` as const)}
+                autoComplete="off"
+              />
+              {errors.speakers?.[index]?.backstory ? (
+                <p className="text-xs text-destructive">
+                  {errors.speakers[index]?.backstory?.message}
+                </p>
+              ) : null}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor={`speaker-personality-${index}`}>{t('podcasts.personality')} *</Label>
+              <Textarea
+                id={`speaker-personality-${index}`}
+                rows={3}
+                placeholder={t('podcasts.personalityPlaceholder')}
+                {...register(`speakers.${index}.personality` as const)}
+                autoComplete="off"
+              />
+              {errors.speakers?.[index]?.personality ? (
+                <p className="text-xs text-destructive">
+                  {errors.speakers[index]?.personality?.message}
+                </p>
+              ) : null}
             </div>
             <Controller
               control={control}
-              name="voice_model"
-              render={({ field }) => (
+              name={`speakers.${index}.voice_model` as const}
+              render={({ field: vmField }) => (
                 <div>
                   <ModelSelector
-                    label={`${t('podcasts.voiceModel')} *`}
+                    label={t('podcasts.perSpeakerTtsOverride')}
                     modelType="text_to_speech"
-                    value={field.value}
-                    onChange={field.onChange}
-                    placeholder={t('podcasts.selectVoiceModel')}
+                    value={vmField.value ?? ''}
+                    onChange={(v) => vmField.onChange(v || null)}
+                    placeholder={t('podcasts.useProfileDefault')}
                   />
-                  {errors.voice_model ? (
-                    <p className="text-xs text-destructive mt-1">
-                      {errors.voice_model.message}
-                    </p>
-                  ) : null}
                 </div>
               )}
             />
           </div>
+        ))}
 
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                  {t('podcasts.speakers')}
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  {t('podcasts.speakersDesc')}
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => append({ ...EMPTY_SPEAKER })}
-                disabled={fields.length >= 4}
-              >
-                <Plus className="mr-2 h-4 w-4" /> {t('podcasts.addSpeaker')}
-              </Button>
-            </div>
-            <Separator />
-
-            {fields.map((field, index) => (
-              <div key={field.id} className="rounded-lg border p-4 space-y-4">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-semibold">
-                    {t('podcasts.speakerNumber', { number: (index + 1).toString() })}
-                  </p>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => remove(index)}
-                    disabled={fields.length <= 1}
-                    className="text-destructive"
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" /> {t('common.remove')}
-                  </Button>
-                </div>
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor={`speaker-name-${index}`}>{t('common.name')} *</Label>
-                    <Input
-                      id={`speaker-name-${index}`}
-                      {...register(`speakers.${index}.name` as const)}
-                      placeholder={t('podcasts.hostPlaceholder', { number: (index + 1).toString() })}
-                      autoComplete="off"
-                    />
-                    {errors.speakers?.[index]?.name ? (
-                      <p className="text-xs text-destructive">
-                        {errors.speakers[index]?.name?.message}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor={`speaker-voice-${index}`}>{t('podcasts.voiceId')} *</Label>
-                    <Input
-                      id={`speaker-voice-${index}`}
-                      {...register(`speakers.${index}.voice_id` as const)}
-                      placeholder="voice_123"
-                      autoComplete="off"
-                    />
-                    {errors.speakers?.[index]?.voice_id ? (
-                      <p className="text-xs text-destructive">
-                        {errors.speakers[index]?.voice_id?.message}
-                      </p>
-                    ) : null}
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor={`speaker-backstory-${index}`}>{t('podcasts.backstory')} *</Label>
-                  <Textarea
-                    id={`speaker-backstory-${index}`}
-                    rows={3}
-                    placeholder={t('podcasts.backstoryPlaceholder')}
-                    {...register(`speakers.${index}.backstory` as const)}
-                    autoComplete="off"
-                  />
-                  {errors.speakers?.[index]?.backstory ? (
-                    <p className="text-xs text-destructive">
-                      {errors.speakers[index]?.backstory?.message}
-                    </p>
-                  ) : null}
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor={`speaker-personality-${index}`}>{t('podcasts.personality')} *</Label>
-                  <Textarea
-                    id={`speaker-personality-${index}`}
-                    rows={3}
-                    placeholder={t('podcasts.personalityPlaceholder')}
-                    {...register(`speakers.${index}.personality` as const)}
-                    autoComplete="off"
-                  />
-                  {errors.speakers?.[index]?.personality ? (
-                    <p className="text-xs text-destructive">
-                      {errors.speakers[index]?.personality?.message}
-                    </p>
-                  ) : null}
-                </div>
-                <Controller
-                  control={control}
-                  name={`speakers.${index}.voice_model` as const}
-                  render={({ field: vmField }) => (
-                    <div>
-                      <ModelSelector
-                        label={t('podcasts.perSpeakerTtsOverride')}
-                        modelType="text_to_speech"
-                        value={vmField.value ?? ''}
-                        onChange={(v) => vmField.onChange(v || null)}
-                        placeholder={t('podcasts.useProfileDefault')}
-                      />
-                    </div>
-                  )}
-                />
-              </div>
-            ))}
-
-            {speakersArrayError ? (
-              <p className="text-xs text-destructive">{speakersArrayError}</p>
-            ) : null}
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={disableSubmit}>
-              {isSubmitting
-                ? t('common.saving')
-                : isEdit
-                  ? t('common.saveChanges')
-                  : t('podcasts.createProfile')}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+        {speakersArrayError ? (
+          <p className="text-xs text-destructive">{speakersArrayError}</p>
+        ) : null}
+      </div>
+    </ProfileFormDialog>
   )
 }

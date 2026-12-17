@@ -1919,6 +1919,17 @@
       "sha256": "3af0a62883466540071f68f5f1cd246774f6137cb7cf952c90ad77287ca3a66d"
     },
     {
+      "path": "frontend/src/components/podcasts/forms/ProfileForms.test.tsx",
+      "layer": "component-integration",
+      "targets": [
+        "frontend/src/components/podcasts/forms/EpisodeProfileFormDialog.tsx",
+        "frontend/src/components/podcasts/forms/SpeakerProfileFormDialog.tsx",
+        "frontend/src/components/podcasts/forms/ProfileFormDialog.tsx"
+      ],
+      "reason": "Real React dialogs and form validation with stubbed mutations and model selection, no HTTP or provider calls.",
+      "sha256": "d0cbd0a03c7fb5fa0637c2d700333dcfbdee5833f77df94aaf3f5137131ae5e0"
+    },
+    {
       "path": "frontend/src/components/providers/TurnOperationProvider.test.tsx",
       "layer": "component-integration",
       "targets": [
