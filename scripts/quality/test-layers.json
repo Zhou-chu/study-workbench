@@ -7734,7 +7734,7 @@
         "apps/bff/scripts/build-manifest.mjs"
       ],
       "reason": "Read-only Compose, gateway, image and build CLI source contracts; no runtime or subprocess.",
-      "sha256": "4a52d107d1abea546f0009051ddf689a5fbdb24753f712204159c6961814a296"
+      "sha256": "75641e2f2a4cbe48c1f20f501cdaa9a1aa7e26d3e75c464dfa63890c7867fb74"
     },
     {
       "path": "tests/test_spa_artifacts_unit.py",

@@ -90,3 +90,15 @@ def test_local_cli_verification_checks_actual_source_and_web_recipe_contract():
     assert (
         "contracts/v1/openapi.json" in (ROOT / "deploy/v1/Dockerfile.web").read_text()
     )
+
+
+def test_verification_stages_copy_the_local_git_module_required_at_import():
+    # The ESM module loader resolves top-level imports before verification starts,
+    # even when source verification (and actual Git access) is not requested.
+    dependency = "scripts/coverage-trusted-git.mjs"
+    for kind in ("web", "bff"):
+        recipe = (ROOT / f"deploy/v1/Dockerfile.{kind}").read_text()
+        verify_stage, runtime_stage = re.split(r"\nFROM ", recipe, maxsplit=2)[1:]
+        copies = set(verify_stage.splitlines())
+        assert f"COPY {dependency} /work/{dependency}" in copies, kind
+        assert dependency not in runtime_stage, kind
