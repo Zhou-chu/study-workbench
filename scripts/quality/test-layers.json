@@ -985,6 +985,15 @@
       "sha256": "e4f4908b57cf29ccb8912151d0499fcb808f0b7355e1aa90b4621e7262567fae"
     },
     {
+      "path": "apps/web/src/data/configuration-contracts.unit.test.ts",
+      "layer": "unit",
+      "targets": [
+        "apps/web/src/data/configuration-contracts.ts"
+      ],
+      "reason": "Direct settings and model receipt projections on synthetic values; no UI, network, transport or external providers.",
+      "sha256": "ff73db2d2d736ffb584cc77f30b3b10726629fe356c313f285f8784c156d20b1"
+    },
+    {
       "path": "apps/web/src/data/provider-status.unit.test.ts",
       "layer": "unit",
       "targets": [
