@@ -2418,10 +2418,11 @@
       "path": "frontend/src/lib/api/session-proxy-policy.test.ts",
       "layer": "unit",
       "targets": [
-        "frontend/src/lib/api/session-proxy-policy.ts"
+        "frontend/src/lib/api/session-proxy-policy.ts",
+        "packages/session-core/src/proxy-route-policy.ts"
       ],
       "reason": "Direct origin/header/environment/route-policy calls with literal inputs and a reviewed in-memory fixture. Does not inspect source or assert OpenAPI membership.",
-      "sha256": "d84f097fe8b9d064611bc558c63777f8609480fc349ae4f60d330d2dd56d3b39"
+      "sha256": "81491e9d13476217c94f6c294985152c9da96bc6c4b92d72f20b5e1ff9b9f061"
     },
     {
       "path": "frontend/src/lib/api/session-proxy.guards.unit.test.ts",

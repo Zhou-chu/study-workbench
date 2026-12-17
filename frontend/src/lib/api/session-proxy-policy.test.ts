@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sessionProxyRouteExamples as examples } from '../../test/fixtures/session-proxy-route-examples'
-import { getWebSessionConfig, isAllowedWebRead, matchApiRoute } from './session-proxy-policy'
+import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, type RoutePolicy } from './session-proxy-policy'
 
 const WEB_ORIGIN = 'https://workbench.example'
 const deviceEnv = () => {
@@ -174,5 +174,47 @@ describe('matchApiRoute', () => {
   it('does not treat encoded static names as reviewable routes', () => {
     expect(matchApiRoute('GET', '/api/%6eotebooks')).toBeNull()
     expect(matchApiRoute('POST', '/api/credentials/%6digrate-encryption')).toBeNull()
+  })
+})
+
+describe('shared proxy response metadata', () => {
+  const download: RoutePolicy = { method: 'GET', template: '/api/sources/{source_id}/download', kind: 'download', headerClass: 'download' }
+  const stream: RoutePolicy = { method: 'POST', template: '/api/search/ask', kind: 'sse', headerClass: 'sse' }
+
+  it.each([
+    [{}, '4'],
+    [{ 'content-encoding': 'identity' }, '4'],
+    [{ 'content-encoding': 'gzip' }, null],
+  ] as [Record<string, string>, string | null][])('keeps range metadata and only usable length for %j', (encoding, length) => {
+    const upstream = new Response(null, { status: 206, headers: {
+      'content-range': 'bytes 0-3/12', 'content-length': '4', 'accept-ranges': 'bytes', ...encoding,
+    } })
+    const headers = proxyResponseHeaders(upstream, download)
+    expect(headers.get('content-range')).toBe('bytes 0-3/12')
+    expect(headers.get('accept-ranges')).toBe('bytes')
+    expect(headers.get('content-length')).toBe(length)
+    expect(headers.has('content-encoding')).toBe(false)
+  })
+
+  it.each([
+    [undefined, undefined], ['0', 1], ['12', 12], ['90', 60], ['Thu, 01 Jan 2026 00:00:00 GMT', undefined],
+  ] as [string | undefined, number | undefined][])('bounds retry guidance %s', (retry, expected) => {
+    const upstream = new Response(null, { status: 429, headers: retry === undefined ? {} : { 'retry-after': retry } })
+    expect(proxyRetryAfter(upstream)).toBe(expected)
+    expect(proxyResponseHeaders(upstream, stream).get('retry-after')).toBe(expected === undefined ? null : String(expected))
+  })
+
+  it('sets no-buffering headers only on successful streams', () => {
+    const success = proxyResponseHeaders(new Response(null, { headers: { 'content-length': '42' } }), stream)
+    expect(success.get('content-type')).toBe('text/event-stream; charset=utf-8')
+    expect(success.get('cache-control')).toBe('no-store, no-transform')
+    expect(success.get('x-accel-buffering')).toBe('no')
+    expect(success.has('content-length')).toBe(false)
+
+    const denied = proxyResponseHeaders(new Response(null, { status: 401, headers: { 'content-type': 'application/json' } }), stream)
+    expect(denied.get('content-type')).toBe('application/json')
+    expect(denied.get('cache-control')).toBe('no-store')
+    expect(denied.get('www-authenticate')).toBe('Bearer')
+    expect(denied.has('x-accel-buffering')).toBe(false)
   })
 })
