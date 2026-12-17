@@ -287,6 +287,8 @@ def test_source_inventory_hashes_only_checked_in_inputs_for_the_selected_runtime
     paths = git.call_args.args
     assert paths[:3] == ("ls-files", "-z", "--")
     assert "contracts/v1/openapi.json" in paths and app in paths
+    assert "scripts/coverage-trusted-git.mjs" in paths
+    assert "scripts/coverage-git-provision.mjs" in paths
     for dependency in (
         "packages/domain",
         "packages/turn-core",

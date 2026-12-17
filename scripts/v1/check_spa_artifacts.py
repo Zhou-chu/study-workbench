@@ -142,6 +142,8 @@ def source_inventory(kind):
         "packages/contracts",
         "deploy/v1",
         "scripts/v1/spa-artifact-common.mjs",
+        "scripts/coverage-trusted-git.mjs",
+        "scripts/coverage-git-provision.mjs",
         "scripts/v1/check_spa_artifacts.py",
         "scripts/v1/container_check.py",
         ".dockerignore",

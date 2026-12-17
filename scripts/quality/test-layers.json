@@ -7743,7 +7743,7 @@
         "scripts/v1/check_spa_artifacts.py"
       ],
       "reason": "Direct verifier decisions for release association, bundle and contract integrity. File reads, inventory and Git are in-memory doubles; no artifact, subprocess or external service runs.",
-      "sha256": "90730003590d5e85e2816f0e23394ec5f029927a6799c059ca411793df70a000"
+      "sha256": "cef84a943f76465099c9f6b828115f54ba31bb29e68e86afe60255c36ce3dc25"
     },
     {
       "path": "apps/web/scripts/build-manifest.unit.test.mjs",
