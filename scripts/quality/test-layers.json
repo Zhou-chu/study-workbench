@@ -190,7 +190,7 @@
         "frontend/src/lib/api/bff-session-store.ts"
       ],
       "reason": "Compares emitted source for both server-only session stores and verifies the Next.js server-only boundary; does not execute runtime session flows.",
-      "sha256": "e75d70cc4eba511bba19ac62d61816b4e6ca6f1d38b823a9c169cf1f6450be73"
+      "sha256": "ec8af904f02a2d7f61dcc94ca61ad14800dff1cd2983885bd1e342d24fddb220"
     },
     {
       "path": "apps/bff/test/session-store.test.ts",
@@ -1458,7 +1458,7 @@
         "frontend/next.config.ts"
       ],
       "reason": "Actual artifact assembly, source and artifact filesystem operations, configuration loading and OS resources, never individual pure units.",
-      "sha256": "c3cbc75281e669933e458f9ff3dacdd13256ac8377540c02f13c50eab270d4f5"
+      "sha256": "bf31c9166e835eb36a5b4fbd3add70cd91c3affdf9ade35be9f03351985de017"
     },
     {
       "path": "frontend/src/app/(dashboard)/advanced/components/RebuildEmbeddings.review-validation.test.tsx",
@@ -7743,7 +7743,7 @@
         "scripts/v1/check_spa_artifacts.py"
       ],
       "reason": "Direct verifier decisions for release association, bundle and contract integrity. File reads, inventory and Git are in-memory doubles; no artifact, subprocess or external service runs.",
-      "sha256": "cef84a943f76465099c9f6b828115f54ba31bb29e68e86afe60255c36ce3dc25"
+      "sha256": "a0f950eb72c2a430b3369265b0c40df54e30c2cd9f6b2cfb7bb76dc7836c383f"
     },
     {
       "path": "apps/web/scripts/build-manifest.unit.test.mjs",

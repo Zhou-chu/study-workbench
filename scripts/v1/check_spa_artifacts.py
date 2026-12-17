@@ -149,6 +149,8 @@ def source_inventory(kind):
         ".dockerignore",
         "apps/" + kind,
     ]
+    if kind == "bff":
+        paths.append("packages/session-core/src/index.ts")
     if kind == "web":
         paths += [
             "packages/domain",

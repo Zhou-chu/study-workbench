@@ -9,8 +9,8 @@ export function coverageConfig(partition: string) {
   outputFile:{json:fileURLToPath(new URL('../coverage/diagnostics/'+partition+'-tests.json',import.meta.url))},
   coverage:{
    enabled:true,provider:'v8',
-   allowExternal:partition==='domain',
-   include:['src/**/*.{ts,tsx,js,jsx,mjs,cjs}',...(partition==='domain'?['../turn-core/src/**/*.mjs']:[])],
+   allowExternal:partition==='domain'||partition==='bff',
+   include:['src/**/*.{ts,tsx,js,jsx,mjs,cjs}',...(partition==='domain'?['../turn-core/src/**/*.mjs']:[]),...(partition==='bff'?['../../packages/session-core/src/index.ts']:[])],
    exclude:['**/*.test.*','**/*.spec.*','**/*.d.ts',...((partition==='web'||partition==='legacy-web')?['src/test/**']:[])],
    reporter:['text','json','json-summary','lcov'],
    reportsDirectory:fileURLToPath(new URL('../coverage/'+partition+'/',import.meta.url)),

@@ -26,6 +26,7 @@ export function inventory(root,partition,directory) {
  const files=[];
  function walk(path){for(const item of readdirSync(path,{withFileTypes:true})){const file=resolve(path,item.name);if(item.isDirectory())walk(file);else if(/\.(?:[cm]?js|jsx|tsx?)$/.test(file)&&!/(?:\.test\.|\.spec\.|\.d\.ts$)/.test(file)&&!((partition==='web'||partition==='legacy-web')&&relative(resolve(root,directory),file).replaceAll('\\','/').startsWith('src/test/')))files.push(file);}}
  for(const path of roots)if(existsSync(resolve(root,path)))walk(resolve(root,path));
+ if(partition==='bff'&&existsSync(resolve(root,'packages/session-core/src/index.ts')))files.push(resolve(root,'packages/session-core/src/index.ts'));
  if(partition==='node-tools')files.push(resolve(root,'apps/web/public/theme-bootstrap.js'));
  if(partition==='legacy-node-tools')files.push(resolve(root,'frontend/start-server.js'));
  return files.sort(compareCoverageKeys);

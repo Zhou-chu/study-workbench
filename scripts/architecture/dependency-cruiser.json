@@ -1,6 +1,26 @@
 {
   "forbidden": [
     {
+      "name": "session-runtime-only-server-entrypoints",
+      "severity": "error",
+      "from": {
+        "pathNot": "^(?:apps/bff/src/session-store\\.ts|frontend/src/lib/api/bff-session-store\\.ts)$"
+      },
+      "to": {
+        "path": "^packages/session-core/src/"
+      }
+    },
+    {
+      "name": "session-runtime-no-app-dependencies",
+      "severity": "error",
+      "from": {
+        "path": "^packages/session-core/src/"
+      },
+      "to": {
+        "path": "^(?:apps|frontend|packages)/|(?:^|/)node_modules/"
+      }
+    },
+    {
       "name": "shared-no-app-or-platform",
       "severity": "error",
       "from": {

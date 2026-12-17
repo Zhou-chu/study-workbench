@@ -1,31 +1,16 @@
 import { readFileSync } from 'node:fs'
-import ts from 'typescript'
 import { expect, it } from 'vitest'
+import * as canonical from '../../../packages/session-core/src/index.js'
+import * as split from '../src/session-store.js'
 
 const legacyPath = new URL('../../../frontend/src/lib/api/bff-session-store.ts', import.meta.url)
-const splitPath = new URL('../src/session-store.ts', import.meta.url)
-const serverOnlyGuard = /^import 'server-only'\r?\n/
 
-function runtimeSource(source: string) {
-  const result = ts.transpileModule(source, {
-    reportDiagnostics: true,
-    compilerOptions: {
-      target: ts.ScriptTarget.ES2022,
-      module: ts.ModuleKind.ESNext,
-      removeComments: true,
-      newLine: ts.NewLineKind.LineFeed,
-    },
-  })
-  expect(result.diagnostics).toEqual([])
-  return result.outputText.trim()
-}
-
-it('keeps the two deployed session-store runtimes identical without removing the Next server boundary', () => {
-  const legacy = readFileSync(legacyPath, 'utf8')
-  const split = readFileSync(splitPath, 'utf8')
-  expect(legacy).toMatch(serverOnlyGuard)
-  expect(split).not.toMatch(serverOnlyGuard)
-  // The two builds use different optional-property typing. Compare emitted code,
-  // stripping only the Next-specific guard, not arbitrary imports or statements.
-  expect(runtimeSource(legacy.replace(serverOnlyGuard, ''))).toBe(runtimeSource(split))
+it('uses one session runtime and retains the legacy Next server-only boundary', () => {
+  expect(split.BffSessionStore).toBe(canonical.BffSessionStore)
+  expect(split.NativeCallError).toBe(canonical.NativeCallError)
+  expect(split.getProcessBffSessionStore).toBe(canonical.getProcessBffSessionStore)
+  expect(readFileSync(legacyPath, 'utf8').trim().split(/\r?\n/)).toEqual([
+    "import 'server-only'",
+    "export * from '../../../../packages/session-core/src/index'",
+  ])
 })

@@ -15,6 +15,8 @@ async function fixture(t) {
   t.after(() => rm(temp, { recursive: true, force: true }))
   await mkdir(path.join(temp, 'contracts/v1'), { recursive: true })
   await writeFile(path.join(temp, 'contracts/v1/openapi.json'), '{}')
+  await mkdir(path.join(temp, 'packages/session-core/src'), { recursive: true })
+  await writeFile(path.join(temp, 'packages/session-core/src/index.ts'), 'export const fixture = 1')
   const source = path.join(temp, 'frontend')
   for (const dir of ['src', 'public', 'scripts']) await mkdir(path.join(source, dir), { recursive: true })
   for (const [name, value] of Object.entries({ 'package.json': '{}', 'package-lock.json': '{}', 'next.config.ts': 'export default {}', 'tsconfig.json': '{}', 'postcss.config.mjs': 'export default {}', 'start-server.js': '// start', 'src/page.tsx': 'public source', 'public/logo.svg': '<svg/>', 'scripts/prepare-pdf-assets.mjs': '// fixture' })) await writeFile(path.join(source, name), value)
@@ -207,4 +209,11 @@ test('physical turn-core build input is inventoried and stale installed copies a
   assert.ok(inventory.files['../packages/turn-core/src/index.mjs'])
   await writeFile(path.join(installed, 'src/index.mjs'), 'export const value = 2')
   await assert.rejects(() => lib.sourceInventory(source), /installed turn-core differs/)
+})
+
+test('changes to the canonical session runtime invalidate the legacy artifact', async t => {
+  const { lib, temp, source, artifact } = await build(t)
+  assert.ok((await lib.sourceInventory(source)).files['../packages/session-core/src/index.ts'])
+  await writeFile(path.join(temp, 'packages/session-core/src/index.ts'), 'export const fixture = 2')
+  await assert.rejects(() => lib.verifyArtifact(source, artifact), /source.*changed/)
 })
