@@ -84,3 +84,34 @@ it.each([{ id: '', revision: 5 }, { id: 'note:one', revision: 4 }, { id: 'note:o
   expect(result.baseRevision).toBe(4)
   expect(result.content).toBe(draft.content)
 })
+
+it('does not apply a matching save receipt that names a different note', () => {
+  const editor = createEditor('n', draft, { id: 'note:one', revision: 4 })
+  const pending = reduceEditor(editor, { type: 'begin-save', operationId: 'current' })
+  const result = reduceEditor(pending, {
+    type: 'save-success', operationId: 'current', note: { id: 'note:two', revision: 5 }
+  })
+  expect(result).toMatchObject({ noteId: 'note:one', baseRevision: 4, saveResult: 'unknown' })
+  expect(result.pending).toBe(pending.pending)
+})
+
+it('clears dirty state when an existing note is edited back to the saved text', () => {
+  const editor = createEditor('n', draft, { id: 'note:one', revision: 4 })
+  const edited = reduceEditor(editor, { type: 'edit', title: 'Draft title' })
+  expect(edited.dirty).toBe(true)
+  expect(reduceEditor(edited, { type: 'edit', title: draft.title })).toMatchObject({
+    title: draft.title, content: draft.content, dirty: false, revision: 2
+  })
+})
+
+it('does not release a pending save when an older attempt reports not sent', () => {
+  const editor = createEditor('n', draft)
+  const pending = reduceEditor(editor, { type: 'begin-save', operationId: 'current' })
+  expect(reduceEditor(pending, { type: 'save-not-sent', operationId: 'stale' })).toBe(pending)
+  expect(pending.saveResult).toBe('saving')
+})
+
+it('does not dispatch a note write with a blank operation ID', () => {
+  const editor = createEditor('n', draft)
+  expect(reduceEditor(editor, { type: 'begin-save', operationId: '  ' })).toBe(editor)
+})

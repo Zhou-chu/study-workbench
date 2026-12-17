@@ -3075,7 +3075,7 @@
         "packages/domain/src/editor.ts"
       ],
       "reason": "Every case exercises one editor reducer/constructor state machine using literal DTOs. Only same-unit pure copy/freezing utility; no other state machine, I/O or application coordinator.",
-      "sha256": "eb7fac42951d882c5c3daa5ad45f2d1d16531b54d473d54ba4fec233e907948d"
+      "sha256": "3e47f32faf72934a808faf60416a281e2aac9be0e38128a7e237464139a6bab1"
     },
     {
       "path": "packages/domain/src/embedding-disclosure.test.ts",
