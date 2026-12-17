@@ -45,6 +45,35 @@ class SonarReportsTests(unittest.TestCase):
             ):
                 normalize_lcov(partition, record, tracked)
 
+    def test_bff_shared_session_source_keeps_counters(self) -> None:
+        alias = b"../../packages/session-core/src/index.ts"
+        canonical = "packages/session-core/src/index.ts"
+        record = LCOV.replace(b"src/index.ts", alias)
+        self.assertEqual(
+            normalize_lcov("bff", record, {canonical}),
+            record.replace(alias, canonical.encode()),
+        )
+
+    def test_bff_shared_session_alias_requires_exact_path_and_owner(self) -> None:
+        alias = b"../../packages/session-core/src/index.ts"
+        canonical = "packages/session-core/src/index.ts"
+        record = LCOV.replace(b"src/index.ts", alias)
+        for partition, data, tracked in (
+            ("bff", record, set()),
+            ("web", record, {canonical}),
+            ("bff", record + record, {canonical}),
+            (
+                "bff",
+                record.replace(b"src/index.ts", b"src/../src/index.ts"),
+                {canonical},
+            ),
+        ):
+            with (
+                self.subTest(partition=partition, data=data),
+                self.assertRaises(ReportError),
+            ):
+                normalize_lcov(partition, data, tracked)
+
     def test_bad_lcov_is_rejected(self) -> None:
         for source in (
             b"",

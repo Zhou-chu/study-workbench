@@ -21,10 +21,15 @@ PARTITION_ROOTS = {
     "web": "apps/web",
     "web-transport": "packages/web-transport",
 }
-# Vitest's domain reporter writes this one sibling runtime relative to
-# packages/domain. Keep that path explicit; never normalize arbitrary "..".
-DOMAIN_SHARED_LCOV_PATH = "../turn-core/src/index.mjs"
-DOMAIN_SHARED_SOURCE = "packages/turn-core/src/index.mjs"
+# Vitest reports shared runtimes relative to the owning partition.
+# Accept only these exact paths; never normalize arbitrary "..".
+SHARED_LCOV_SOURCES = {
+    ("domain", "../turn-core/src/index.mjs"): "packages/turn-core/src/index.mjs",
+    (
+        "bff",
+        "../../packages/session-core/src/index.ts",
+    ): "packages/session-core/src/index.ts",
+}
 JS_SUFFIXES = {".cjs", ".js", ".jsx", ".mjs", ".ts", ".tsx"}
 PYTHON_ROOTS = {"api", "open_notebook", "commands", "scripts", "deploy", "apps"}
 
@@ -59,8 +64,9 @@ def normalize_lcov(partition: str, data: bytes, tracked: set[str]) -> bytes:
         line = raw.rstrip(b"\r\n")
         if line.startswith(b"SF:"):
             path = text(line[3:])
-            if partition == "domain" and path == DOMAIN_SHARED_LCOV_PATH:
-                canonical = DOMAIN_SHARED_SOURCE
+            shared = SHARED_LCOV_SOURCES.get((partition, path))
+            if shared is not None:
+                canonical = shared
             elif valid_relative(path):
                 canonical = f"{root}/{path}" if root else path
             else:
