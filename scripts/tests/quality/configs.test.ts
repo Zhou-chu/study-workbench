@@ -4,10 +4,10 @@ afterEach(()=>{vi.unstubAllEnvs();vi.resetModules();});
 it.each(['web','legacy-web','contracts','domain','bff','web-transport'])('coverage config retains untouched production src for %s',name=>{
  const config=coverageConfig(name);expect(config.envDir).toBe(false);
  const appSources='src/**/*.{ts,tsx,js,jsx,mjs,cjs}';
- const sharedSources='../turn-core/src/**/*.mjs';
- const domainOwnsSharedSources=name==='domain';
- expect(config.test?.coverage).toMatchObject({enabled:true,provider:'v8',reportOnFailure:true,allowExternal:domainOwnsSharedSources});
- expect(config.test?.coverage?.include).toEqual(domainOwnsSharedSources ? [appSources,sharedSources] : [appSources]);
+ const externalSources=name==='domain'?['../turn-core/src/**/*.mjs']
+  :name==='bff'?['../../packages/session-core/src/index.ts']:[];
+ expect(config.test?.coverage).toMatchObject({enabled:true,provider:'v8',reportOnFailure:true,allowExternal:externalSources.length>0});
+ expect(config.test?.coverage?.include).toEqual([appSources,...externalSources]);
  expect(config.test?.coverage?.exclude?.includes('src/test/**')).toBe(['web','legacy-web'].includes(name));
 });
 it('workspace coverage entrypoints retain their own report destinations',async()=>{

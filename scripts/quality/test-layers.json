@@ -3462,7 +3462,7 @@
         "packages/web-transport/coverage.config.ts"
       ],
       "reason": "Direct configuration object and environment-dependent value checks with stubbed environment values; no tooling inventory scan.",
-      "sha256": "bfd3f2e91913d55cd9e6072adf2698bc7074df32aba8f0fb34f3294b068d0718"
+      "sha256": "f80f6de391f0692236f3e110ab87c53848b6d885adc22c913392bcb60d490cb9"
     },
     {
       "path": "scripts/tests/quality/configs-tooling-scan.test.ts",
@@ -3485,7 +3485,7 @@
         "scripts/coverage-scope.mjs"
       ],
       "reason": "Exercises actual file inventories and temporary environments, Git fixture directories and child processes.",
-      "sha256": "64f22e98c98674e07469c57021ffef7fcac9cffb1c0ff5cef69debbb4d5518ef"
+      "sha256": "10ec4e59d239e2b35d52640050a1705ad6f2b2ee14972264ee7af975d6451a88"
     },
     {
       "path": "scripts/tests/quality/trusted-git.test.ts",

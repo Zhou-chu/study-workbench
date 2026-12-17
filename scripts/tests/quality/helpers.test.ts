@@ -70,6 +70,14 @@ it('production inventory distinguishes fixtures, declarations, tests and entrypo
  expect(inventory(root,'node-tools',null)).toHaveLength(4);
  expect(inventory(root,'legacy-node-tools',null)).toEqual([join(root,'frontend/scripts/build.mjs'),join(root,'frontend/start-server.js')]);
 });
+it('counts the shared session runtime exactly once in the BFF partition',()=>{
+ const root=temp(),file='packages/session-core/src/index.ts';
+ mkdirSync(join(root,'packages/session-core/src'),{recursive:true});
+ writeFileSync(join(root,file),'export const fixture=1;');
+ const partitions=[['bff','apps/bff'],['web','apps/web'],['legacy-web','frontend'],['domain','packages/domain']];
+ expect(partitions.filter(([name,dir])=>inventory(root,name,dir).includes(join(root,file))).map(([name])=>name)).toEqual(['bff']);
+ expect(auditReport(root,'bff','apps/bff').missing).toEqual([file]);
+});
 it('source audit accepts exact reports and rejects malformed JSON instead of silently passing',()=>{
  const root=temp();mkdirSync(join(root,'packages/domain/src'),{recursive:true});const source=join(root,'packages/domain/src/core.ts');writeFileSync(source,'export const x=1;');
  const report=join(root,'coverage/domain');mkdirSync(report,{recursive:true});
