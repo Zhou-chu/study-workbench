@@ -73,6 +73,51 @@ def test_archive_valid_fixture_extracts_only_expected_root(tmp_path):
     assert (tmp_path / "git-2.56.1/README").read_bytes() == b"abc"
 
 
+def test_node_resolver_requires_the_setup_node_24_cache(tmp_path, monkeypatch):
+    m = bootstrap()
+    cache = tmp_path / "tools"
+    executable = cache / "node" / "24.1.2" / "x64" / "bin" / "node"
+    executable.parent.mkdir(parents=True)
+    executable.touch()
+    monkeypatch.setenv("RUNNER_TOOL_CACHE", str(cache))
+    monkeypatch.setattr(m.shutil, "which", lambda command: str(executable))
+    assert m.hosted_node() == executable
+    monkeypatch.setenv("RUNNER_TOOL_CACHE", str(executable.parent))
+    with pytest.raises(ValueError, match="hosted Node 24"):
+        m.hosted_node()
+
+
+@pytest.mark.parametrize(
+    "name", ["pr-pdf-browser.yml", "pr-quality.yml", "pr-u003-split-browser.yml"]
+)
+def test_ci_provisioning_uses_setup_node_without_executable_argument(name):
+    flow = yaml.load(
+        (ROOT / ".github/workflows" / name).read_text(), Loader=yaml.BaseLoader
+    )
+    calls = 0
+    for job in flow["jobs"].values():
+        steps = job["steps"]
+        for index, step in enumerate(steps):
+            script = step.get("run", "")
+            if "scripts/ci/prepare_tools.py" not in script:
+                continue
+            calls += 1
+            matching = [
+                line
+                for line in script.splitlines()
+                if "scripts/ci/prepare_tools.py" in line
+            ]
+            assert len(matching) == 1
+            assert matching[0].split()[-1] == "scripts/ci/prepare_tools.py"
+            assert any(
+                earlier.get("uses", "").startswith("actions/setup-node@")
+                and earlier.get("with", {}).get("node-version", "").split(".")[0]
+                == "24"
+                for earlier in steps[:index]
+            )
+    assert calls > 0
+
+
 def test_workflow_permissions_and_independent_gates():
     path = ROOT / ".github/workflows/pr-quality.yml"
     assert path.is_file(), "PR candidate workflow must exist"

@@ -10,6 +10,8 @@ import io
 import os
 import posixpath
 import pwd
+import re
+import shutil
 import stat
 import subprocess
 import tarfile
@@ -146,19 +148,43 @@ def prepare(home: Path, node: Path) -> tuple[Path, Path]:
     return binary.parent, token
 
 
+def hosted_node() -> Path:
+    """Use only the Node 24 binary selected by the pinned setup-node step."""
+    cache = Path(os.environ["RUNNER_TOOL_CACHE"])
+    executable = shutil.which("node")
+    if (
+        not cache.is_absolute()
+        or executable is None
+        or not Path(executable).is_absolute()
+    ):
+        raise ValueError("Hosted setup-node executable required")
+    node = Path(executable).resolve(strict=True)
+    try:
+        parts = node.relative_to(cache.resolve(strict=True)).parts
+    except ValueError:
+        raise ValueError("Node executable is outside the hosted tool cache") from None
+    if (
+        len(parts) != 5
+        or parts[0] != "node"
+        or not re.fullmatch(r"24\.[0-9]+\.[0-9]+", parts[1])
+        or parts[2] != "x64"
+        or parts[3:] != ("bin", "node")
+        or not node.is_file()
+    ):
+        raise ValueError("Expected the hosted Node 24 executable")
+    return node
+
+
 def main() -> None:
     import argparse
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--node", type=Path, required=True)
-    options = parser.parse_args()
-    if not options.node.is_absolute() or not options.node.is_file():
-        parser.error("Explicit absolute setup-node executable required")
+    parser.parse_args()
     if os.environ.get("GITHUB_ACTIONS") != "true":
         parser.error("Preparation is only for an explicit hosted GitHub job")
     # Ignore HOME overrides; matches the coverage registration trust anchor.
     home = Path(pwd.getpwuid(os.getuid()).pw_dir)
-    git_bin, token = prepare(home, options.node)
+    git_bin, token = prepare(home, hosted_node())
     for variable, line in [
         ("GITHUB_PATH", str(git_bin)),
         ("GITHUB_ENV", "NOTEBOOK_TOKEN_CACHE=" + str(token)),

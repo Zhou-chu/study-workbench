@@ -87,7 +87,7 @@ jobs:
         npm ci --prefix frontend --install-links --ignore-scripts
       id: dependencies
     - name: Prepare authenticated Git and tokenizer (no system install)
-      run: .venv/bin/python scripts/ci/prepare_tools.py --node "$(node -p process.execPath)"
+      run: .venv/bin/python scripts/ci/prepare_tools.py
       id: prepare
     - name: Mixed Python regression (not pure-unit coverage)
       run: .venv/bin/python scripts/offline_pytest.py --tiktoken-cache "$NOTEBOOK_TOKEN_CACHE" -- tests/ -ra --junitxml="$RUNNER_TEMP/mixed-python.xml"
@@ -129,7 +129,7 @@ jobs:
         npm ci --prefix frontend --install-links --ignore-scripts
       id: dependencies
     - name: Prepare authenticated Git and tokenizer (no system install)
-      run: .venv/bin/python scripts/ci/prepare_tools.py --node "$(node -p process.execPath)"
+      run: .venv/bin/python scripts/ci/prepare_tools.py
       id: prepare
     - name: Strict complete unit gate (currently expected to fail closed)
       run: node scripts/coverage-unit-all.mjs --python="$GITHUB_WORKSPACE/.venv/bin/python" --tiktoken-cache="$NOTEBOOK_TOKEN_CACHE"
@@ -175,7 +175,7 @@ jobs:
         npm ci --ignore-scripts
         npm ci --prefix frontend --install-links --ignore-scripts
     - name: Prepare authenticated Git and tokenizer (no system install)
-      run: .venv/bin/python scripts/ci/prepare_tools.py --node "$(node -p process.execPath)"
+      run: .venv/bin/python scripts/ci/prepare_tools.py
     - name: Collect mixed JavaScript coverage
       run: |
         npm run coverage
