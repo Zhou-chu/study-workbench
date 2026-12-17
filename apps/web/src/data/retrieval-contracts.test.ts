@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { sourceContext } from '../test/source-fixtures';
 import { profile, preview, receipt, status } from '../test/retrieval-fixtures';
-import { indexBody, parseProfile, parsePreview, parseReceipt, parseStatus, parseIndexJob, parseMaintenance, disclosure, versions, producerHash, type IndexRequest } from './retrieval-contracts';
+import { indexBody, parseProfile, parsePreview, parseReceipt, parseStatus, parseChild, parseIndexJob, parseMaintenance, disclosure, versions, producerHash, type IndexRequest } from './retrieval-contracts';
 const p=()=>parsePreview(preview,'n',['v-old'],parseProfile(profile));
 const request:IndexRequest={source_version_ids:['v-old'],profile_id:'p',preview_hash:preview.preview_hash,acknowledge_external_processing:true,idempotency_key:'original',retry_of_job_id:null,acknowledge_duplicate_embedding_cost:false};
 function hash(v:unknown):string {
@@ -104,4 +104,54 @@ it('matches the Python producer when Unicode field names cross the BMP boundary'
  const draft={'𐐀':'outside BMP','Ａ':'fullwidth',a:{'𐐀':2,'Ａ':1}};
  expect(await producerHash(draft)).toBe(expected);
  expect(await producerHash({a:{'Ａ':1,'𐐀':2},'Ａ':'fullwidth','𐐀':'outside BMP'})).toBe(expected);
+});
+
+
+it('keeps reparse queued until a successful receipt identifies the fresh extraction', async () => {
+ sourceContext();
+ const original = {notebookId:'n', versionId:'v-old', extractionId:null, operation:'reparse' as const, idempotency_key:'run-reparse'};
+ const queued = {job_id:'reparse-job', notebook_id:'n', source_version_id:'v-old', extraction_id:null, operation:'reparse',
+  idempotency_key:'run-reparse', fresh_extraction_id:'ex-new', remote_may_continue:false, state:'queued',
+  request_hash:hash({operation:'reparse', extraction_id:null})};
+ await expect(parseMaintenance(queued, original)).resolves.toMatchObject({state:'queued', result:null});
+ const result = {source_version_id:'v-old', extraction_id:'ex-new', evidence_count:0, status:'ready'};
+ await expect(parseMaintenance({...queued, state:'succeeded', result}, original, 'reparse-job'))
+  .resolves.toMatchObject({state:'succeeded', result:{extraction_id:'ex-new', evidence_count:0, status:'ready'}});
+ await expect(parseMaintenance({...queued, state:'succeeded', result:{...result, extraction_id:'ex-old'}}, original, 'reparse-job'))
+  .rejects.toThrow('Invalid semantic evidence');
+});
+
+it('distinguishes loading progress from confirmed evidence completion', () => {
+ const row = {...receipt.jobs[0], source_version_id:null, state:'running', completed_evidence:1, total_evidence:2, error:null};
+ expect(parseChild(row)).toMatchObject({state:'running', source_version_id:null, completed_evidence:1, total_evidence:2});
+ expect(parseChild({...row, state:'failed', error:{code:'INGEST_FAILED', message:'extra diagnostic'}}))
+  .toMatchObject({state:'failed', errorCode:'INGEST_FAILED'});
+ expect(()=>parseChild({...row, completed_evidence:3})).toThrow('Invalid semantic evidence');
+});
+
+it('only marks an entire index ready after the selected child has indexed every item', () => {
+ const done = {...receipt.jobs[0], completed_evidence:2, state:'succeeded'};
+ const result = parseReceipt({...receipt, state:'succeeded', jobs:[done]}, p());
+ expect(result).toMatchObject({state:'succeeded', jobs:[{state:'succeeded', completed_evidence:2}]});
+ expect(Object.isFrozen(result.jobs)).toBe(true);
+ expect(()=>parseReceipt({...receipt, state:'succeeded', jobs:[{...done, completed_evidence:1}]}, p()))
+  .toThrow('Invalid semantic evidence');
+});
+
+it('accepts exactly one confirmed retry target and keeps original disclosure metadata', () => {
+ const retry = {...request, retry_of_job_id:'prior-job', acknowledge_duplicate_embedding_cost:true};
+ const body = indexBody(retry);
+ expect(body).toEqual(retry);
+ expect(Object.isFrozen(body)).toBe(true);
+ expect(Object.isFrozen(body.source_version_ids)).toBe(true);
+});
+
+it('keeps empty index previews and never changes the requested embedding model', () => {
+ const current = parseProfile(profile);
+ const input = {...preview, evidence_count:0, input_bytes:0, warnings:['No extracted evidence yet']};
+ expect(parsePreview(input, 'n', ['v-old'], current)).toMatchObject({
+  evidence_count:0, input_bytes:0, warnings:['No extracted evidence yet'],
+ });
+ expect(()=>parsePreview({...input, profile:{...profile, model_name:'different-model'}}, 'n', ['v-old'], current))
+  .toThrow('Invalid semantic evidence');
 });
