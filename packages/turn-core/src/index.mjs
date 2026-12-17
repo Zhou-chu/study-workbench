@@ -110,6 +110,23 @@ export const has = (row, field) => Object.prototype.hasOwnProperty.call(row, fie
 export const ids = (value) => Array.isArray(value) && Array.from(value).every(text)
 const nullableText = (value) => value === null || typeof value === 'string'
 
+const observedStates = new Set(['queued', 'running', 'waiting_remote', 'succeeded', 'failed', 'needs_reauth', 'submission_unknown', 'cancelled_local'])
+const checkReasons = new Set(['not-found', 'ambiguous', 'malformed', 'mismatch', 'unconfirmed', 'answer-unavailable'])
+export const observedTurnState = value => observedStates.has(value) ? value : 'unknown'
+export const safeTurnReason = reason => checkReasons.has(reason) ? reason : 'malformed'
+
+/** Source selection at admission, independent of either UI's retrieval and target policy. */
+export function validTurnSelection(request) {
+  if (!text(request.notebook_id) || !['question', 'outline'].includes(request.task) || !['independent', 'notebooklm'].includes(request.engine)) return false
+  if (!['local', 'remote'].includes(request.selection_origin) || !text(request.message) || [...request.message].length > 50_000) return false
+  const { source_version_ids: local, remote_source_ids: remote, remote_notebook_id: remoteNotebook } = request
+  if (!ids(local) || local.length > 20 || !ids(remote) || remote.length > 20) return false
+  if (remoteNotebook !== undefined && remoteNotebook !== null && !text(remoteNotebook)) return false
+  if (request.selection_origin === 'local' ? !local.length || !!remote.length : !remote.length || !!local.length) return false
+  if (request.engine === 'independent' && request.selection_origin !== 'local') return false
+  return request.engine !== 'notebooklm' || text(remoteNotebook)
+}
+
 export const equalReceipt = (a, b) => a.jobId === b.jobId && a.turnId === b.turnId
 export function readReceipt(value) {
   if (!record(value) || Object.keys(value).length !== 4 || value.dispatch_ack !== 'unknown' || value.retry_safe !== false || !text(value.job_id) || !text(value.turn_id)) return null

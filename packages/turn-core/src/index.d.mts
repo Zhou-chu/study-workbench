@@ -103,3 +103,10 @@ export declare function sameJson(a: unknown, b: unknown): boolean;
 export declare function makeTurnRequestNormalizer(retrievalFields: readonly string[], validRetrievalOptions: (request: Row) => boolean): (value: unknown) => Row | null;
 export declare function succeeded(value: Row): boolean;
 export declare function validCitations(value: unknown): boolean;
+
+export declare function observedTurnState(value: unknown): State;
+export declare function safeTurnReason(value: unknown): Reason;
+export declare function validTurnSelection(request: Readonly<{
+    notebook_id?: unknown; task?: unknown; engine?: unknown; selection_origin?: unknown; message?: unknown;
+    source_version_ids?: unknown; remote_source_ids?: unknown; remote_notebook_id?: unknown;
+}>): boolean;

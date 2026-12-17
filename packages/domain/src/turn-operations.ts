@@ -1,4 +1,5 @@
-import { createRegistry } from '@study/turn-core'
+import { createRegistry, observedTurnState, safeTurnReason, validTurnSelection } from '@study/turn-core'
+export { observedTurnState } from '@study/turn-core'
 import { matchesEmbeddingDisclosure, queryDisclosureIdentityFromRequest, type EmbeddingDisclosure } from './embedding-disclosure.js'
 import type { ObservedTurnState, SafeTurnPostOutcome, TurnReceipt, TurnRequest, TurnView } from '@study/contracts'
 export type { ObservedTurnState, TurnReceipt } from '@study/contracts'
@@ -41,12 +42,6 @@ export interface TurnRegistry {
   getSnapshot(notebookId: string): TurnOperation | null
   subscribe(listener: () => void): () => void
 }
-const states = new Set<ObservedTurnState>(['queued', 'running', 'waiting_remote', 'succeeded', 'failed', 'needs_reauth', 'submission_unknown', 'cancelled_local'])
-export function observedTurnState(value: unknown): ObservedTurnState {
-  return typeof value === 'string' && states.has(value as ObservedTurnState) ? value as ObservedTurnState : 'unknown'
-}
-const reasons = new Set<UnknownTurnReason>(['not-found', 'ambiguous', 'malformed', 'mismatch', 'unconfirmed', 'answer-unavailable'])
-const safeReason = (reason: UnknownTurnReason): UnknownTurnReason => reasons.has(reason) ? reason : 'malformed'
 const nonempty = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0
 const revision = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0
 function validInput(input: ValidatedTurnCapture): boolean {
@@ -60,15 +55,10 @@ function validInput(input: ValidatedTurnCapture): boolean {
   const target = context.target
   if (!['legacy_password', 'device_sessions'].includes(target.mode) || !nonempty(target.apiBase) || !(target.protocol === null || nonempty(target.protocol))) return false
   if (!safeHttpTarget(target.apiBase)) return false
-  if (!request || !validRetrievalOptions(request) || !nonempty(request.notebook_id) || !['question', 'outline'].includes(request.task) || !['independent', 'notebooklm'].includes(request.engine)) return false
-  if (!['local', 'remote'].includes(request.selection_origin) || !nonempty(request.message) || [...request.message].length > 50_000) return false
-  if (![request.source_version_ids, request.remote_source_ids].every(ids => Array.isArray(ids) && ids.length <= 20 && Array.from(ids).every(nonempty))) return false
-  if (request.remote_notebook_id !== undefined && request.remote_notebook_id !== null && !nonempty(request.remote_notebook_id)) return false
-  if (request.selection_origin === 'local' ? !request.source_version_ids.length || !!request.remote_source_ids.length : !request.remote_source_ids.length || !!request.source_version_ids.length) return false
-  if (request.engine === 'independent' && request.selection_origin !== 'local') return false
+  if (!request || !validRetrievalOptions(request) || !validTurnSelection(request)) return false
   if (request.retrieval_mode === 'hybrid' && !matchesEmbeddingDisclosure(input.embeddingDisclosure, queryDisclosureIdentityFromRequest(request))) return false
   if (request.retrieval_mode === 'hybrid' && (request.engine !== 'independent' || request.selection_origin !== 'local' || request.task !== 'question')) return false
-  return request.engine !== 'notebooklm' || nonempty(request.remote_notebook_id)
+  return true
 }
 function copyCapture(input: ValidatedTurnCapture, operationId: string): TurnCapture {
   const request = input.request
@@ -101,7 +91,7 @@ export function canReplayCapturedTurn(capture: Pick<TurnCapture, 'dto' | 'embedd
 export function createTurnRegistry(createOperationId: () => string): TurnRegistry {
   return createRegistry<ValidatedTurnCapture, TurnCapture>({
     createOperationId: createOperationId, validInput, copyCapture, canReplayCapturedTurn,
-    observedTurnState, safeReason, requireNonemptyOperationId: true,
+    observedTurnState, safeReason: safeTurnReason, requireNonemptyOperationId: true,
     maxPendingNotebooks: MAX_PENDING_NOTEBOOKS, maxCaptureBytes: MAX_CAPTURE_BYTES,
   })
 }
