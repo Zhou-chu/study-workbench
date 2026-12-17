@@ -47,3 +47,29 @@ def test_frontend_container_install_keeps_lock_and_disables_dependency_lifecycle
         if "npm ci " in line and line.lstrip().startswith("RUN ")
     ]
     assert installs == [["--install-links", "--ignore-scripts"]]
+
+
+def test_legacy_runtime_only_copies_named_application_inputs():
+    source = (ROOT / "Dockerfile").read_text()
+    runtime = source.split(" AS runtime-base\n", 1)[1].split(
+        "FROM runtime-base AS single", 1
+    )[0]
+    input_copies = [
+        line.removeprefix("COPY ")
+        for line in runtime.splitlines()
+        if line.startswith("COPY ") and not line.startswith("COPY --from=")
+    ]
+    assert set(input_copies) == {
+        "pyproject.toml uv.lock .python-version /app/",
+        "open_notebook/ /app/open_notebook/",
+        "api/ /app/api/",
+        "commands/ /app/commands/",
+        "prompts/ /app/prompts/",
+        "scripts/docker-entrypoint.sh scripts/wait-for-api.sh /app/scripts/",
+        "supervisord.conf /etc/supervisor/conf.d/supervisord.conf",
+    }
+    assert len(input_copies) == len(set(input_copies))
+    assert (
+        "COPY supervisord.surrealdb.conf /app/supervisord.surrealdb.conf"
+        in (source.split("FROM runtime-base AS single\n", 1)[1])
+    )

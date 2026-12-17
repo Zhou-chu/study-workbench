@@ -89,8 +89,14 @@ WORKDIR /app
 # Copy the virtual environment from the backend builder
 COPY --from=backend-builder /app/.venv /app/.venv
 
-# Copy the source code
-COPY . /app
+# Import only the server runtime inputs. The built frontend is copied
+# separately; the checkout, tests and local working files are not runtime inputs.
+COPY pyproject.toml uv.lock .python-version /app/
+COPY open_notebook/ /app/open_notebook/
+COPY api/ /app/api/
+COPY commands/ /app/commands/
+COPY prompts/ /app/prompts/
+COPY scripts/docker-entrypoint.sh scripts/wait-for-api.sh /app/scripts/
 
 # Copy pre-downloaded tiktoken encoding from builder (outside /data/ — volume-mount safe)
 COPY --from=backend-builder /app/tiktoken-cache /app/tiktoken-cache
@@ -154,6 +160,7 @@ COPY --from=surreal-binary /surreal /usr/local/bin/surreal
 RUN mkdir -p /mydata
 
 # Enable the surrealdb program in supervisord (appended to the shared config)
+COPY supervisord.surrealdb.conf /app/supervisord.surrealdb.conf
 RUN cat /app/supervisord.surrealdb.conf >> /etc/supervisor/conf.d/supervisord.conf
 
 # Stage 6 (default): Regular multi-container image (SurrealDB runs externally).
