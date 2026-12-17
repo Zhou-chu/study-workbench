@@ -7,7 +7,17 @@
         "pathNot": "^(?:apps/bff/src/session-store\\.ts|frontend/src/lib/api/bff-session-store\\.ts)$"
       },
       "to": {
-        "path": "^packages/session-core/src/"
+        "path": "^packages/session-core/src/index\\.ts$"
+      }
+    },
+    {
+      "name": "session-route-policy-only-server-adapters",
+      "severity": "error",
+      "from": {
+        "pathNot": "^(?:apps/bff/src/policy\\.ts|frontend/src/lib/api/session-proxy-policy\\.ts)$"
+      },
+      "to": {
+        "path": "^packages/session-core/src/proxy-route-policy\\.ts$"
       }
     },
     {

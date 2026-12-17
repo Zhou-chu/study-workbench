@@ -127,9 +127,12 @@ export async function sourceInventory(source) {
   const contract = path.resolve(source, '../contracts/v1/openapi.json')
   await noSymlinkPath(contract)
   files['../contracts/v1/openapi.json'] = await fileRecord(contract)
-  const sessionCore = path.resolve(source, '../packages/session-core/src/index.ts')
-  await noSymlinkPath(sessionCore)
-  files['../packages/session-core/src/index.ts'] = await fileRecord(sessionCore)
+  for (const name of ['index.ts', 'proxy-route-policy.ts']) {
+    const relative = '../packages/session-core/src/' + name
+    const input = path.resolve(source, relative)
+    await noSymlinkPath(input)
+    files[relative] = await fileRecord(input)
+  }
   // The independent frontend installs this one local package as physical files.
   // Record the canonical source and reject stale installed or symlinked copies.
   const packageJson = JSON.parse(await readPublicFile(path.join(source, 'package.json'), 64 * 1024))

@@ -17,6 +17,7 @@ async function fixture(t) {
   await writeFile(path.join(temp, 'contracts/v1/openapi.json'), '{}')
   await mkdir(path.join(temp, 'packages/session-core/src'), { recursive: true })
   await writeFile(path.join(temp, 'packages/session-core/src/index.ts'), 'export const fixture = 1')
+  await writeFile(path.join(temp, 'packages/session-core/src/proxy-route-policy.ts'), 'export const policy = 1')
   const source = path.join(temp, 'frontend')
   for (const dir of ['src', 'public', 'scripts']) await mkdir(path.join(source, dir), { recursive: true })
   for (const [name, value] of Object.entries({ 'package.json': '{}', 'package-lock.json': '{}', 'next.config.ts': 'export default {}', 'tsconfig.json': '{}', 'postcss.config.mjs': 'export default {}', 'start-server.js': '// start', 'src/page.tsx': 'public source', 'public/logo.svg': '<svg/>', 'scripts/prepare-pdf-assets.mjs': '// fixture' })) await writeFile(path.join(source, name), value)
@@ -215,5 +216,12 @@ test('changes to the canonical session runtime invalidate the legacy artifact', 
   const { lib, temp, source, artifact } = await build(t)
   assert.ok((await lib.sourceInventory(source)).files['../packages/session-core/src/index.ts'])
   await writeFile(path.join(temp, 'packages/session-core/src/index.ts'), 'export const fixture = 2')
+  await assert.rejects(() => lib.verifyArtifact(source, artifact), /source.*changed/)
+})
+
+test('changes to the canonical route policy invalidate the legacy artifact', async t => {
+  const { lib, temp, source, artifact } = await build(t)
+  assert.ok((await lib.sourceInventory(source)).files['../packages/session-core/src/proxy-route-policy.ts'])
+  await writeFile(path.join(temp, 'packages/session-core/src/proxy-route-policy.ts'), 'export const policy = 2')
   await assert.rejects(() => lib.verifyArtifact(source, artifact), /source.*changed/)
 })

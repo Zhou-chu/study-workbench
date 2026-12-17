@@ -290,6 +290,9 @@ def test_source_inventory_hashes_only_checked_in_inputs_for_the_selected_runtime
     assert "scripts/coverage-trusted-git.mjs" in paths
     assert "scripts/coverage-git-provision.mjs" in paths
     assert ("packages/session-core/src/index.ts" in paths) is (kind == "bff")
+    assert ("packages/session-core/src/proxy-route-policy.ts" in paths) is (
+        kind == "bff"
+    )
     for dependency in (
         "packages/domain",
         "packages/turn-core",

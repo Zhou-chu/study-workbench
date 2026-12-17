@@ -5,7 +5,7 @@ it.each(['web','legacy-web','contracts','domain','bff','web-transport'])('covera
  const config=coverageConfig(name);expect(config.envDir).toBe(false);
  const appSources='src/**/*.{ts,tsx,js,jsx,mjs,cjs}';
  const externalSources=name==='domain'?['../turn-core/src/**/*.mjs']
-  :name==='bff'?['../../packages/session-core/src/index.ts']:[];
+  :name==='bff'?['../../packages/session-core/src/index.ts','../../packages/session-core/src/proxy-route-policy.ts']:[];
  expect(config.test?.coverage).toMatchObject({enabled:true,provider:'v8',reportOnFailure:true,allowExternal:externalSources.length>0});
  expect(config.test?.coverage?.include).toEqual([appSources,...externalSources]);
  expect(config.test?.coverage?.exclude?.includes('src/test/**')).toBe(['web','legacy-web'].includes(name));

@@ -53,3 +53,22 @@ describe('route source parity', () => {
     }
   })
 })
+
+it('delegates shared rules without changing either approved route surface', () => {
+  const splitAdapter = readFileSync(new URL('../src/policy.ts', import.meta.url), 'utf8')
+  const legacyAdapter = readFileSync(new URL('../../../frontend/src/lib/api/session-proxy-policy.ts', import.meta.url), 'utf8')
+  for (const adapter of [splitAdapter, legacyAdapter]) {
+    expect(adapter).toContain('packages/session-core/src/proxy-route-policy')
+    expect(adapter).not.toContain('const routeDefinitions')
+  }
+  const methods = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
+  for (const [allowedMethods, template, kind = 'json'] of browserRoutes) {
+    const example = template.replaceAll(/\{[^}]+\}/g, 'notebook-example')
+    for (const method of methods) {
+      const policy = matchApiRoute(method, example + '?view=compact')
+      if (allowedMethods.split(' ').includes(method)) {
+        expect(policy, `${method} ${example}`).toEqual({ method, template, kind, headerClass: kind })
+      }
+    }
+  }
+})

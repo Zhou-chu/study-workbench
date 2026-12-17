@@ -51,3 +51,8 @@ describe('matchApiRoute', () => {
     }
   })
 })
+
+it('does not add split-only server routes to the legacy surface', () => {
+  expect(matchApiRoute('GET', '/api/personal/notebooks/notebook-example/workspace-view')).toBeNull()
+  expect(matchApiRoute('GET', '/api/personal/client-capabilities')).toBeNull()
+})

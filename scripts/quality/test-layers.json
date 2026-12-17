@@ -103,7 +103,7 @@
         "contracts/v1/openapi.json"
       ],
       "reason": "Cross-checks the independent reviewed route corpus against checked-in OpenAPI and parses production frontend API-client source via filesystem and TypeScript AST before comparing to route policy.",
-      "sha256": "aa0a1542e203bd4430a64971ddfddcaf3e03a9e422e7c6332b217cf0009ba1b5"
+      "sha256": "1a6f794e921b72dba500966bde4f7d220016cc3adae2d5d0c13d387dfce3876d"
     },
     {
       "path": "apps/bff/test/private-ingress-classifier.unit.test.ts",
@@ -1458,7 +1458,7 @@
         "frontend/next.config.ts"
       ],
       "reason": "Actual artifact assembly, source and artifact filesystem operations, configuration loading and OS resources, never individual pure units.",
-      "sha256": "bf31c9166e835eb36a5b4fbd3add70cd91c3affdf9ade35be9f03351985de017"
+      "sha256": "63f7203bc317d4de16094ea38578143aaca40fbb3295e5dc977a771780bcdf45"
     },
     {
       "path": "frontend/src/app/(dashboard)/advanced/components/RebuildEmbeddings.review-validation.test.tsx",
@@ -2412,7 +2412,7 @@
         "contracts/v1/openapi.json"
       ],
       "reason": "Checks reviewed operations against the checked-in OpenAPI contract and parses production API call sites via TypeScript AST to check existing policy parity; no HTTP dispatch.",
-      "sha256": "a48d484cc8ef88bbcddd4c1fd0551063d913e400dfb9269c7c26bd8e08700350"
+      "sha256": "9cf2bae08973ca1728049a28d462d17de50fdf14c495d731ad2578e57c249f7e"
     },
     {
       "path": "frontend/src/lib/api/session-proxy-policy.test.ts",
@@ -3462,7 +3462,7 @@
         "packages/web-transport/coverage.config.ts"
       ],
       "reason": "Direct configuration object and environment-dependent value checks with stubbed environment values; no tooling inventory scan.",
-      "sha256": "f80f6de391f0692236f3e110ab87c53848b6d885adc22c913392bcb60d490cb9"
+      "sha256": "18eaaa834e899b5355d01c754a77ff53c94f1b4ae6414d299f0a1eb475f4677f"
     },
     {
       "path": "scripts/tests/quality/configs-tooling-scan.test.ts",
@@ -3485,7 +3485,7 @@
         "scripts/coverage-scope.mjs"
       ],
       "reason": "Exercises actual file inventories and temporary environments, Git fixture directories and child processes.",
-      "sha256": "10ec4e59d239e2b35d52640050a1705ad6f2b2ee14972264ee7af975d6451a88"
+      "sha256": "f89a8c506f3aa8c42b5019d960e0fc60ba46d8d2d241c52ba506553960129d0e"
     },
     {
       "path": "scripts/tests/quality/trusted-git.test.ts",
@@ -5828,7 +5828,7 @@
         "scripts/ci/sonar_reports.py"
       ],
       "reason": "Pure report validation on synthetic byte strings and tracked path sets; no Git subprocess, filesystem writes, or service calls.",
-      "sha256": "57c9486849d6acfdf32a621ab177a1ad0a1fa95123dddfc1d6cf717e2355c27d"
+      "sha256": "0db9eff68b41a4aad279951c42bfc1f03caca9e23d93e82e95513646b99e0988"
     },
     {
       "path": "tests/test_ui_design_document_contract.py",
@@ -7743,7 +7743,7 @@
         "scripts/v1/check_spa_artifacts.py"
       ],
       "reason": "Direct verifier decisions for release association, bundle and contract integrity. File reads, inventory and Git are in-memory doubles; no artifact, subprocess or external service runs.",
-      "sha256": "a0f950eb72c2a430b3369265b0c40df54e30c2cd9f6b2cfb7bb76dc7836c383f"
+      "sha256": "8b62d53e3a778e521dacfa806a921333fd9469995e7e3a36757e804af0960c07"
     },
     {
       "path": "apps/web/scripts/build-manifest.unit.test.mjs",

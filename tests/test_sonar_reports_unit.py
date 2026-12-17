@@ -74,6 +74,16 @@ class SonarReportsTests(unittest.TestCase):
             ):
                 normalize_lcov(partition, data, tracked)
 
+    def test_bff_shared_route_policy_is_counted_in_one_partition(self) -> None:
+        alias = b"../../packages/session-core/src/proxy-route-policy.ts"
+        name = "packages/session-core/src/proxy-route-policy.ts"
+        lcov = LCOV.replace(b"src/index.ts", alias)
+        self.assertEqual(
+            normalize_lcov("bff", lcov, {name}), lcov.replace(alias, name.encode())
+        )
+        with self.assertRaises(ReportError):
+            normalize_lcov("legacy-web", lcov, {name})
+
     def test_bad_lcov_is_rejected(self) -> None:
         for source in (
             b"",

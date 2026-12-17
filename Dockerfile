@@ -10,7 +10,7 @@ WORKDIR /app/frontend
 # Copy dependency files first to leverage cache
 COPY frontend/package.json frontend/package-lock.json ./
 COPY packages/turn-core/ /app/packages/turn-core/
-COPY packages/session-core/src/index.ts /app/packages/session-core/src/index.ts
+COPY packages/session-core/src/index.ts packages/session-core/src/proxy-route-policy.ts /app/packages/session-core/src/
 ARG NPM_REGISTRY=https://registry.npmjs.org/
 RUN npm config set registry ${NPM_REGISTRY} \
  && npm config set fetch-retries 5 \

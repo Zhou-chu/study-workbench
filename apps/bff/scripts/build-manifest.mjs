@@ -12,10 +12,16 @@ export async function emitBffRuntime(app,candidate){
   if((await readFile(entry,'utf8')).trim()!=="export * from '../../../packages/session-core/src/index.js';")throw Error('Unexpected compiled session entry');
   await writeFile(entry,"export * from './session-core.js';\n");
   const appOutput=path.join(emitted,'apps/bff/src');
+  const policyEntry=path.join(appOutput,'policy.js');
+  const original=await readFile(policyEntry,'utf8');
+  const policyImport="'../../../packages/session-core/src/proxy-route-policy.js'";
+  if(original.split(policyImport).length!==3)throw Error('Unexpected compiled browser policy entry');
+  await writeFile(policyEntry,original.replaceAll(policyImport,"'./proxy-route-policy.js'"));
   for(const name of await readdir(appOutput)){
    await cp(path.join(appOutput,name),path.join(candidate,name),{recursive:true,errorOnExist:true,force:false});
   }
   await copyFile(path.join(emitted,'packages/session-core/src/index.js'),path.join(candidate,'session-core.js'),constants.COPYFILE_EXCL);
+  await copyFile(path.join(emitted,'packages/session-core/src/proxy-route-policy.js'),path.join(candidate,'proxy-route-policy.js'),constants.COPYFILE_EXCL);
  }finally{await rm(emitted,{recursive:true,force:true});}
 }
 export async function buildBff(slot){

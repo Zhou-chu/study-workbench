@@ -24,6 +24,9 @@ PARTITION_ROOTS = {
 # Vitest reports shared runtimes relative to the owning partition.
 # Accept only these exact paths; never normalize arbitrary "..".
 SHARED_LCOV_SOURCES = {
+    ("bff", "../../packages/session-core/src/proxy-route-policy.ts"): (
+        "packages/session-core/src/proxy-route-policy.ts"
+    ),
     ("domain", "../turn-core/src/index.mjs"): "packages/turn-core/src/index.mjs",
     (
         "bff",
