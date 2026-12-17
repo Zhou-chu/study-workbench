@@ -192,16 +192,15 @@ jobs:
           --cov-report="xml:$PWD/coverage/python.xml"
     - name: Package only normalized coverage from this checkout
       run: |
-        out="$RUNNER_TEMP/notebook-sonar"
-        .venv/bin/python scripts/ci/sonar_reports.py --revision "$PR_SHA" \
-          --bundle "$PWD/coverage" --output "$out"
+        out="$PWD/coverage/notebook-sonar"
+        .venv/bin/python scripts/ci/sonar_reports.py --revision "$PR_SHA"
         printf '%s\n' "$PR_SHA" > "$out/revision.txt"
         printf '%s\n' "$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT" > "$out/run.txt"
         (cd "$out" && export LC_ALL=C && sha256sum ./*.lcov.info ./python.xml ./revision.txt ./run.txt > SHA256SUMS)
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         name: notebook-sonar-${{ github.run_attempt }}-${{ github.event.pull_request.head.sha }}
-        path: ${{ runner.temp }}/notebook-sonar/
+        path: coverage/notebook-sonar/
         if-no-files-found: error
         retention-days: 7
   sonar:

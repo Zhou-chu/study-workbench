@@ -112,7 +112,8 @@ class SonarReportsTests(unittest.TestCase):
     def test_prepare_requires_unique_partition_ownership_before_writing(self) -> None:
         with TemporaryDirectory() as directory:
             root = Path(directory)
-            bundle, output = root / "bundle", root / "normalized"
+            bundle = root / "coverage"
+            output = bundle / "notebook-sonar"
             tracked = {"api/test.py"}
             expected = {}
             for partition, source_root in PARTITION_ROOTS.items():
@@ -135,10 +136,12 @@ class SonarReportsTests(unittest.TestCase):
             revision = "a" * 40
             with patch("scripts.ci.sonar_reports.tracked_files", return_value=tracked):
                 with self.assertRaisesRegex(ReportError, "multiple partitions"):
-                    prepare(root, revision, bundle, output)
+                    prepare(root, revision)
                 self.assertFalse(output.exists())
                 duplicate.write_bytes(original)
-                prepare(root, revision, bundle, output)
+                prepare(root, revision)
+                with self.assertRaises(FileExistsError):
+                    prepare(root, revision)
             self.assertEqual(
                 {p.name: p.read_bytes() for p in output.iterdir()}, expected
             )

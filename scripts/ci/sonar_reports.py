@@ -201,9 +201,10 @@ def read_report(root: Path, report: Path) -> bytes:
     return path.read_bytes()
 
 
-def prepare(repo: Path, revision: str, bundle: Path, output: Path) -> None:
+def prepare(repo: Path, revision: str) -> None:
     tracked = tracked_files(repo, revision)
-    bundle = bundle.absolute()
+    bundle = repo / "coverage"
+    output = bundle / "notebook-sonar"
     reports = {
         f"{partition}.lcov.info": normalize_lcov(
             partition, read_report(bundle, Path(partition) / "lcov.info"), tracked
@@ -222,21 +223,18 @@ def prepare(repo: Path, revision: str, bundle: Path, output: Path) -> None:
     reports["python.xml"] = normalize_cobertura(
         read_report(bundle, Path("python.xml")), tracked
     )
-    output.mkdir()
+    output.mkdir(mode=0o700)
     for name, data in reports.items():
-        (output / name).write_bytes(data)
+        with (output / name).open("xb") as report:
+            report.write(data)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--revision", required=True)
-    parser.add_argument("--bundle", required=True, type=Path)
-    parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     try:
-        prepare(
-            Path(__file__).resolve().parents[2], args.revision, args.bundle, args.output
-        )
+        prepare(Path(__file__).resolve().parents[2], args.revision)
     except (OSError, ReportError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f"{exc}\n")
 
