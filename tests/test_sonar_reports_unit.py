@@ -11,6 +11,7 @@ from scripts.ci.sonar_reports import (
     normalize_cobertura,
     normalize_lcov,
     prepare,
+    tracked_files,
 )
 
 LCOV = b"TN:\nSF:src/index.ts\nFN:1,f\nFNDA:2,f\nDA:1,2\nBRDA:1,0,0,2\nLF:1\nLH:1\nend_of_record\n"
@@ -79,6 +80,34 @@ class SonarReportsTests(unittest.TestCase):
         ):
             with self.subTest(source=source), self.assertRaises(ReportError):
                 normalize_cobertura(source, {"api/test.py"})
+
+    def test_tracked_inventory_uses_verified_git_identity_with_repository_as_cwd(
+        self,
+    ) -> None:
+        repo = Path("/tmp/notebook checkout")
+        revision = "a" * 40
+        tree = b"100644 blob abc\tapi/test.py\x00120000 blob def\tapi/link.py\0"
+        with patch(
+            "scripts.ci.sonar_reports.subprocess.check_output",
+            side_effect=[revision + "\n", tree],
+        ) as git:
+            self.assertEqual(tracked_files(repo, revision), {"api/test.py"})
+        self.assertEqual(
+            git.call_args_list[0].args, (["git", "rev-parse", "--verify", "HEAD"],)
+        )
+        self.assertEqual(
+            git.call_args_list[1].args, (["git", "ls-tree", "-r", "-z", revision],)
+        )
+        for call in git.call_args_list:
+            self.assertEqual(call.kwargs["cwd"], repo)
+
+    def test_tracks_no_files_when_the_checkout_does_not_match(self) -> None:
+        with patch(
+            "scripts.ci.sonar_reports.subprocess.check_output", return_value="b" * 40
+        ) as git:
+            with self.assertRaisesRegex(ReportError, "Checkout revision"):
+                tracked_files(Path("/tmp/notebook checkout"), "a" * 40)
+        git.assert_called_once()
 
     def test_prepare_requires_unique_partition_ownership_before_writing(self) -> None:
         with TemporaryDirectory() as directory:

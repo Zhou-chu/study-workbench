@@ -176,15 +176,14 @@ def normalize_cobertura(data: bytes, tracked: set[str]) -> bytes:
 def tracked_files(repo: Path, revision: str) -> set[str]:
     if not re.fullmatch(r"[a-f0-9]{40}", revision):
         raise ReportError("Expected a full commit SHA")
-    if (
-        subprocess.check_output(
-            ["git", "-C", str(repo), "rev-parse", "HEAD"], text=True
-        ).strip()
-        != revision
-    ):
+    checkout_revision = subprocess.check_output(
+        ["git", "rev-parse", "--verify", "HEAD"], cwd=repo, text=True
+    ).strip()
+    if checkout_revision != revision:
         raise ReportError("Checkout revision does not match coverage input revision")
+    # Read the verified commit, not a moving HEAD or the CLI-supplied argument.
     tree = subprocess.check_output(
-        ["git", "-C", str(repo), "ls-tree", "-r", "-z", revision]
+        ["git", "ls-tree", "-r", "-z", checkout_revision], cwd=repo
     )
     return {
         text(path)
@@ -230,13 +229,14 @@ def prepare(repo: Path, revision: str, bundle: Path, output: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repo", required=True, type=Path)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--bundle", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     try:
-        prepare(args.repo, args.revision, args.bundle, args.output)
+        prepare(
+            Path(__file__).resolve().parents[2], args.revision, args.bundle, args.output
+        )
     except (OSError, ReportError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f"{exc}\n")
 
