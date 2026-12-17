@@ -1589,10 +1589,12 @@
       "path": "frontend/src/app/(dashboard)/notebooks/components/NotebookRow.test.tsx",
       "layer": "component-integration",
       "targets": [
-        "frontend/src/app/(dashboard)/notebooks/components/NotebookRow.tsx"
+        "frontend/src/app/(dashboard)/notebooks/components/NotebookRow.tsx",
+        "frontend/src/app/(dashboard)/notebooks/components/NotebookCard.tsx",
+        "frontend/src/app/(dashboard)/notebooks/components/NotebookEntryActions.tsx"
       ],
       "reason": "Real React DOM and menu composition with Next routing and mutation I/O replaced; tests native anchor/focus/modifier click semantics and independent archive/delete. Component integration, not logical business unit or browser E2E.",
-      "sha256": "8179ec6a370073edabdfa30a7e0459473e58e074b659751905235f989560d686"
+      "sha256": "552e62de588b3a92dac48466b9de649bde2212c2225c1c8bc2fbf8f61f1f95cf"
     },
     {
       "path": "frontend/src/app/(dashboard)/notebooks/components/NotesColumn.test.tsx",

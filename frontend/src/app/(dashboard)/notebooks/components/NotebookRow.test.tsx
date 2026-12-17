@@ -1,13 +1,15 @@
+import { createPortal } from 'react-dom'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { NotebookResponse } from '@/lib/types/api'
+import { NotebookCard } from './NotebookCard'
 import { NotebookRow } from './NotebookRow'
 
 const { push, mutate } = vi.hoisted(() => ({ push: vi.fn(), mutate: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
 vi.mock('next/link', () => ({ default: ({ children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props}>{children}</a> }))
 vi.mock('@/lib/hooks/use-notebooks', () => ({ useUpdateNotebook: () => ({ mutate }) }))
-vi.mock('./NotebookDeleteDialog', () => ({ NotebookDeleteDialog: ({ open }: { open: boolean }) => open ? <div role="dialog" aria-label="delete confirmation" /> : null }))
+vi.mock('./NotebookDeleteDialog', () => ({ NotebookDeleteDialog: ({ open }: { open: boolean }) => open ? createPortal(<div role="dialog" aria-label="delete confirmation"><button type="button">Keep notebook</button></div>, document.body) : null }))
 const notebook = { id: 'notebook:with space', name: 'Research', description: 'Readable description', source_count: 3, note_count: 2, updated: '2026-01-01', archived: false } as NotebookResponse
 beforeEach(() => vi.clearAllMocks())
 
@@ -45,14 +47,18 @@ it('keeps keyboard focus on native navigation and menu controls without nested c
   expect(menu).toHaveFocus()
 })
 
-it('keeps archive and delete independent of navigation', async () => {
-  render(<NotebookRow notebook={notebook} />)
+it.each([
+  ['row', NotebookRow, false], ['card', NotebookCard, false],
+  ['archived row', NotebookRow, true], ['archived card', NotebookCard, true],
+] as const)('%s keeps archive and delete accessible and independent of navigation', (_name, Entry, archived) => {
+  render(<Entry notebook={{ ...notebook, archived }} />)
   fireEvent.keyDown(screen.getByRole('button', { name: 'common.actions' }), { key: 'Enter' })
-  fireEvent.click(screen.getByRole('menuitem', { name: 'notebooks.archive' }))
-  expect(mutate).toHaveBeenCalledWith({ id: notebook.id, data: { archived: true } })
+  fireEvent.click(screen.getByRole('menuitem', { name: archived ? 'notebooks.unarchive' : 'notebooks.archive' }))
+  expect(mutate).toHaveBeenCalledWith({ id: notebook.id, data: { archived: !archived } })
   expect(push).not.toHaveBeenCalled()
   fireEvent.keyDown(screen.getByRole('button', { name: 'common.actions' }), { key: 'Enter' })
   fireEvent.click(screen.getByRole('menuitem', { name: 'common.delete' }))
   expect(screen.getByRole('dialog', { name: 'delete confirmation' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Keep notebook' }))
   expect(push).not.toHaveBeenCalled()
 })
