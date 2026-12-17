@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Finish source-chat observation when the final event arrives, even if closing the network stream is slow.
+
 - Keep source processing unresolved instead of retrying when another graph error masks an uncertain submission.
 
 - Model discovery finds existing models pasted with leading or trailing whitespace.

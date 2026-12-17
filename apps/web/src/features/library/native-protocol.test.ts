@@ -156,3 +156,32 @@ it('still rejects an individual source event beyond the frame limit and releases
     expect(accept).not.toHaveBeenCalled();
     expect(response.body?.locked).toBe(false);
 });
+
+it.each(['complete', 'abort'] as const)('settles %s without waiting for transport cancellation to finish', async mode => {
+    let finishCleanup!: () => void;
+    const cleanup = new Promise<void>(resolve => { finishCleanup = resolve; });
+    const cancel = vi.fn(() => cleanup);
+    const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+            if (mode === 'complete') controller.enqueue(new TextEncoder().encode('data: {"type":"complete"}\n\n'));
+        },
+        cancel,
+    });
+    const controller = new AbortController(), accept = vi.fn();
+    const settled = readSourceStream(new Response(body, { headers: { 'content-type': 'text/event-stream' } }), controller.signal, accept)
+        .then(() => 'complete', (error: Error) => error.message);
+    if (mode === 'abort') controller.abort();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        const deadline = new Promise<string>(resolve => { timer = setTimeout(() => resolve('waiting for cleanup'), 100); });
+        expect(await Promise.race([settled, deadline])).toBe(mode === 'complete' ? 'complete' : 'Observation stopped');
+        expect(cancel).toHaveBeenCalledOnce();
+        expect(body.locked).toBe(false);
+        if (mode === 'complete') expect(accept).toHaveBeenCalledExactlyOnceWith({ type: 'complete' });
+        else expect(accept).not.toHaveBeenCalled();
+    } finally {
+        clearTimeout(timer);
+        finishCleanup();
+        await settled;
+    }
+});

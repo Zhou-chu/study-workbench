@@ -71,7 +71,8 @@ export async function readSourceStream(response: Response, signal: AbortSignal, 
     }
     finally {
         signal.removeEventListener('abort', abort);
-        await reader.cancel().catch(() => { });
+        // Cancellation starts immediately, but transport teardown must not hold the UI open.
+        void reader.cancel().catch(() => { });
         reader.releaseLock();
     }
 }

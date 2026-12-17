@@ -765,7 +765,7 @@
         "apps/web/src/data/native-chat.ts"
       ],
       "reason": "Direct native DTO/identity predicates and stream parser with synthetic Response/ReadableStream, cancel spy and callback. No actual transport or session workflow. Full test file reviewed; classification only, no test or coverage run.",
-      "sha256": "ef438b570c99626f604c79b9b27d17fce76909bb5755a472aa4844635e55cc21"
+      "sha256": "a8287a83e8c7d81c7f63b96a2fa48b4c991ac201a65e5ff940f5179b4edfb045"
     },
     {
       "path": "apps/web/src/features/library/native-store.test.ts",
