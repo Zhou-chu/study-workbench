@@ -6,7 +6,7 @@ import {
 } from './session-store.js'
 import { classifyIngressResponse } from './public-config.js'
 import { validateBffConfig, type WebSessionConfig } from './config.js'
-import { gateRequestTarget, isAllowedWebRead, matchApiRoute, type RoutePolicy } from './policy.js'
+import { gateRequestTarget, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, type RoutePolicy } from './policy.js'
 
 const AUTH_BYTES = 8192
 const LIST_BYTES = 262_144
@@ -40,10 +40,6 @@ function outcomeResponse(outcome: AuthOutcome): Response {
   if (outcome.kind === 'refresh-needed') return failure('ACCESS_EXPIRED')
   if (outcome.kind === 'reauth-required') return failure('AUTH_REQUIRED')
   return outcome.kind === 'busy' ? failure('AUTH_BUSY', 429, 1) : failure('AUTH_UNAVAILABLE')
-}
-function retryAfter(response: Response): number | undefined {
-  const value = response.headers.get('retry-after')
-  return value && /^\d{1,10}$/.test(value) ? Math.max(1, Math.min(60, Number(value))) : undefined
 }
 function isObject(value: unknown): value is Record<string, unknown> { return !!value && typeof value === 'object' && !Array.isArray(value) }
 function exactKeys(value: Record<string, unknown>, keys: string[]): boolean {
@@ -149,27 +145,6 @@ function rawPath(req: Request): string {
   if (!match) throw new ProxyFailure('AUTH_INVALID_REQUEST')
   return match[1]!
 }
-function responseHeaders(upstream: Response, route: RoutePolicy): Headers {
-  const headers = new Headers(BASE_HEADERS)
-  const allowed = ['content-type', 'content-disposition', 'content-range', 'accept-ranges', 'etag', 'last-modified', 'vary']
-  for (const name of allowed) { const value = upstream.headers.get(name); if (value !== null) headers.set(name, value) }
-  // Node fetch decompresses upstream bytes. Request identity, and never relay a
-  // stale compressed length/encoding if the server ignores that request.
-  if (!upstream.headers.has('content-encoding') || upstream.headers.get('content-encoding') === 'identity') {
-    const length = upstream.headers.get('content-length')
-    if (length && /^\d+$/.test(length)) headers.set('Content-Length', length)
-  }
-  if (upstream.status === 401) headers.set('WWW-Authenticate', 'Bearer')
-  const retry = retryAfter(upstream)
-  if (retry !== undefined) headers.set('Retry-After', String(retry))
-  if (route.kind === 'sse' && upstream.ok) {
-    headers.set('Content-Type', 'text/event-stream; charset=utf-8')
-    headers.set('Cache-Control', 'no-store, no-transform')
-    headers.set('X-Accel-Buffering', 'no')
-    headers.delete('content-length')
-  }
-  return headers
-}
 function requestHeaders(req: Request, route: RoutePolicy, access?: string, native = false): Headers {
   const headers = new Headers({ 'Accept-Encoding': 'identity' })
   for (const name of ['accept', 'content-type', 'origin', 'x-studyworkbench-csrf']) {
@@ -227,8 +202,8 @@ async function upstreamError(response: Response): Promise<ProxyFailure> {
   let code: unknown
   try { const body = await readJson(response.body); code = isObject(body.error) ? body.error.code : undefined } catch { /* Never echo untrusted error bytes. */ }
   return typeof code === 'string' && ERROR_STATUS[code] === response.status
-    ? new ProxyFailure(code, response.status, retryAfter(response))
-    : new ProxyFailure('AUTH_UNAVAILABLE', response.status >= 400 && response.status <= 599 ? response.status : 502, retryAfter(response))
+    ? new ProxyFailure(code, response.status, proxyRetryAfter(response))
+    : new ProxyFailure('AUTH_UNAVAILABLE', response.status >= 400 && response.status <= 599 ? response.status : 502, proxyRetryAfter(response))
 }
 function sessionList(body: Record<string, unknown>): Record<string, unknown> {
   if (!isSessionListReceipt(body)) throw new ProxyFailure('AUTH_UNAVAILABLE')
@@ -437,7 +412,7 @@ export function createSessionProxy(inputConfig: WebSessionConfig, options: Proxy
     rejectUnexpectedIngress(upstream, route)
     const body = access ? await observeResourceError(upstream, access, store) : upstream.body
     return new Response(req.method === 'HEAD' || [204, 205, 304].includes(upstream.status) ? null : body,
-      { status: upstream.status, headers: responseHeaders(upstream, route) })
+      { status: upstream.status, headers: proxyResponseHeaders(upstream, route) })
   }
   async function resource(req: Request, route: RoutePolicy, cookie: CookieState, path: string): Promise<Response> {
     let snapshot: AccessSnapshot | undefined
@@ -478,7 +453,7 @@ export function createSessionProxy(inputConfig: WebSessionConfig, options: Proxy
       ...(body ? { body: JSON.stringify(body) } : {}), cache: 'no-store', redirect: 'manual' })
     if (isRedirect(response)) { cancelBody(response.body); throw new ProxyFailure('UPSTREAM_UNAVAILABLE', 502) }
     if (!response.ok) throw await upstreamError(response)
-    const responseHeader = responseHeaders(response, route)
+    const responseHeader = proxyResponseHeaders(response, route)
     if ([204, 205, 304].includes(response.status)) return new Response(null, { status: response.status, headers: responseHeader })
     // Explicit native auth still uses the same bounded JSON/media boundary.
     // Native token JSON is returned only in this already-classified branch.

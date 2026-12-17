@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getWebSessionConfig } from '../src/config.js'
-import { isAllowedWebRead, matchApiRoute } from '../src/policy.js'
+import { isAllowedWebRead, matchApiRoute, proxyResponseHeaders } from '../src/policy.js'
 import { browserRoutes } from './route-corpus.js'
 
 const WEB_ORIGIN = 'https://workbench.example'
@@ -180,5 +180,42 @@ describe('matchApiRoute', () => {
   it('does not treat encoded static names as reviewable routes', () => {
     expect(matchApiRoute('GET', '/api/%6eotebooks')).toBeNull()
     expect(matchApiRoute('POST', '/api/credentials/%6digrate-encryption')).toBeNull()
+  })
+})
+
+
+describe('common browser proxy response metadata', () => {
+  const download = matchApiRoute('GET', '/api/sources/source-1/download')!
+  const stream = matchApiRoute('POST', '/api/search/ask')!
+  it('preserves range and cache validators on ordinary partial downloads', () => {
+    const response = new Response(null, { status: 206, headers: {
+      'content-type': 'application/pdf', 'content-range': 'bytes 0-9/50', 'accept-ranges': 'bytes',
+      'content-disposition': 'attachment; filename="course.pdf"', 'content-length': '10', etag: '"a1"',
+    } })
+    const headers = proxyResponseHeaders(response, download)
+    expect(headers.get('content-range')).toBe('bytes 0-9/50')
+    expect(headers.get('content-length')).toBe('10')
+    expect(headers.get('content-disposition')).toBe('attachment; filename="course.pdf"')
+    expect(headers.get('etag')).toBe('"a1"')
+    expect(headers.get('cache-control')).toBe('no-store')
+  })
+  it('does not relay stale compressed lengths and keeps a live stream unbuffered', () => {
+    const headers = { 'content-type': 'application/json', 'content-encoding': 'gzip', 'content-length': '44' }
+    const decoded = proxyResponseHeaders(new Response(null, { headers }), download)
+    expect(decoded.get('content-length')).toBeNull()
+    expect(decoded.get('content-encoding')).toBeNull()
+    const live = proxyResponseHeaders(new Response(null, { headers: { 'content-length': '44' } }), stream)
+    expect(live.get('content-type')).toBe('text/event-stream; charset=utf-8')
+    expect(live.get('cache-control')).toBe('no-store, no-transform')
+    expect(live.get('x-accel-buffering')).toBe('no')
+    expect(live.get('content-length')).toBeNull()
+  })
+  it('keeps 401 and normal backoff metadata on a stream error', () => {
+    const response = new Response(null, { status: 401, headers: { 'content-type': 'application/json', 'retry-after': '120' } })
+    const headers = proxyResponseHeaders(response, stream)
+    expect(headers.get('www-authenticate')).toBe('Bearer')
+    expect(headers.get('retry-after')).toBe('60')
+    expect(headers.get('content-type')).toBe('application/json')
+    expect(headers.get('x-accel-buffering')).toBeNull()
   })
 })

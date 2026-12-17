@@ -93,7 +93,7 @@
         "apps/bff/src/config.ts"
       ],
       "reason": "Direct route/header/config predicates with synthetic inputs, a checked-in literal route fixture and reversible environment stubs; no external calls or source discovery.",
-      "sha256": "04a7cf1ea4570fe56c09a50c4a27bb12dad48b23f1dc884bd2665e6e85322812"
+      "sha256": "23f56f94802396f7d354cbbf8d03a95b889997df0770125464bdc4a1dc061ad3"
     },
     {
       "path": "apps/bff/test/policy-source-parity.test.ts",

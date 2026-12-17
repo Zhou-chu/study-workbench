@@ -154,3 +154,31 @@ export function matchBrowserApiRoute(method: string, rawUrl: string, surface: 's
   return (surface === 'split' ? splitRoutes : legacyRoutes).find(route => route.policy.method === method && route.segments.length === segments.length
     && route.segments.every((segment, index) => segment.startsWith('{') || segment === segments[index]))?.policy ?? null
 }
+
+/** Response metadata only; routing and authentication stay in each adapter. */
+export function proxyRetryAfter(response: Response): number | undefined {
+  const value = response.headers.get('retry-after')
+  return value && /^\d{1,10}$/.test(value) ? Math.max(1, Math.min(60, Number(value))) : undefined
+}
+
+export function proxyResponseHeaders(upstream: Response, route: RoutePolicy): Headers {
+  const headers = new Headers({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' })
+  const allowed = ['content-type', 'content-disposition', 'content-range', 'accept-ranges', 'etag', 'last-modified', 'vary']
+  for (const name of allowed) { const value = upstream.headers.get(name); if (value !== null) headers.set(name, value) }
+  // Node fetch decompresses upstream bytes. Request identity, and never relay a
+  // stale compressed length/encoding if the server ignores that request.
+  if (!upstream.headers.has('content-encoding') || upstream.headers.get('content-encoding') === 'identity') {
+    const length = upstream.headers.get('content-length')
+    if (length && /^\d+$/.test(length)) headers.set('Content-Length', length)
+  }
+  if (upstream.status === 401) headers.set('WWW-Authenticate', 'Bearer')
+  const retry = proxyRetryAfter(upstream)
+  if (retry !== undefined) headers.set('Retry-After', String(retry))
+  if (route.kind === 'sse' && upstream.ok) {
+    headers.set('Content-Type', 'text/event-stream; charset=utf-8')
+    headers.set('Cache-Control', 'no-store, no-transform')
+    headers.set('X-Accel-Buffering', 'no')
+    headers.delete('content-length')
+  }
+  return headers
+}
