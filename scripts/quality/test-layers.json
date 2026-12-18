@@ -4586,6 +4586,15 @@
       "sha256": "44d571578008edee1fb1444a776ca26a7e6411a7d0ba720047af8e7fb2f95e0b"
     },
     {
+      "path": "tests/test_languages_router_unit.py",
+      "layer": "unit",
+      "targets": [
+        "api/routers/languages.py"
+      ],
+      "reason": "Direct locale list projection with synthetic language records and locale metadata; no HTTP, file access or runtime dataset.",
+      "sha256": "40a37b9cf2fcef507c7fc5e6457f662bcfb72aa09f96d07182c822468eb371fe"
+    },
+    {
       "path": "tests/test_lifespan_cancellation.py",
       "layer": "unit",
       "targets": [
