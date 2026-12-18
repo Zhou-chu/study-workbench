@@ -239,6 +239,24 @@ export async function readProxyJson(body: ReadableStream<Uint8Array> | null, lim
   }
 }
 
+export function isProxyJsonContentType(headers: Headers): boolean { return headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() === 'application/json' }
+export function cancelProxyBody(body: ReadableStream<Uint8Array> | null): void { if (body) void body.cancel().catch(() => {}) }
+export async function readNativeProxyJson(response: Response, limit = PROXY_AUTH_BYTES): Promise<Record<string, unknown>> {
+  if (!isProxyJsonContentType(response.headers)) { cancelProxyBody(response.body); throw new ProxyFailure('AUTH_UNAVAILABLE') }
+  try { return await readProxyJson(response.body, limit) }
+  catch { throw new ProxyFailure('AUTH_UNAVAILABLE') }
+}
+export async function readProxyAuthBody(req: Request, empty = false): Promise<Record<string, unknown>> {
+  const length = req.headers.get('content-length')
+  if (length !== null && !/^\d+$/.test(length)) throw new ProxyFailure('AUTH_INVALID_REQUEST')
+  if (length !== null && Number(length) > PROXY_AUTH_BYTES) throw new ProxyFailure('AUTH_BODY_TOO_LARGE')
+  if (!empty && !isProxyJsonContentType(req.headers)) throw new ProxyFailure('AUTH_UNSUPPORTED_MEDIA_TYPE')
+  if (empty) {
+    if ((await readProxyBytes(req.body, PROXY_AUTH_BYTES)).length) throw new ProxyFailure('AUTH_INVALID_REQUEST')
+    return {}
+  }
+  return readProxyJson(req.body)
+}
 /** Normalize upstream failures without exposing raw error details to the browser. */
 export async function proxyUpstreamError(
   response: Response,

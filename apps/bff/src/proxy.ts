@@ -6,7 +6,7 @@ import {
 } from './session-store.js'
 import { classifyIngressResponse } from './public-config.js'
 import { validateBffConfig, type WebSessionConfig } from './config.js'
-import { gateRequestTarget, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyUpstreamError, PROXY_BASE_HEADERS as BASE_HEADERS, proxyFailureResponse as failure, proxyStatusForCode, ProxyFailure, PROXY_AUTH_BYTES as AUTH_BYTES, readProxyBytes as readBytes, readProxyJson as readJson, observeProxyResourceError, proxyAuthOutcomeResponse as outcomeResponse, type RoutePolicy } from './policy.js'
+import { gateRequestTarget, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyUpstreamError, PROXY_BASE_HEADERS as BASE_HEADERS, proxyFailureResponse as failure, proxyStatusForCode, ProxyFailure, PROXY_AUTH_BYTES as AUTH_BYTES, isProxyJsonContentType as jsonType, cancelProxyBody as cancelBody, readNativeProxyJson as nativeJson, readProxyAuthBody as authBody, readProxyJson as readJson, observeProxyResourceError, proxyAuthOutcomeResponse as outcomeResponse, type RoutePolicy } from './policy.js'
 
 const LIST_BYTES = 262_144
 const COOKIE_NAMES = ['__Host-sw-session', 'sw-session']
@@ -18,24 +18,6 @@ function json(value: unknown, status = 200, headers = new Headers(BASE_HEADERS))
 }
 function exactKeys(value: Record<string, unknown>, keys: string[]): boolean {
   return Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key))
-}
-function jsonType(headers: Headers): boolean { return headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() === 'application/json' }
-function cancelBody(body: ReadableStream<Uint8Array> | null): void { if (body) void body.cancel().catch(() => {}) }
-async function nativeJson(response: Response, limit = AUTH_BYTES): Promise<Record<string, unknown>> {
-  if (!jsonType(response.headers)) { cancelBody(response.body); throw new ProxyFailure('AUTH_UNAVAILABLE') }
-  try { return await readJson(response.body, limit) }
-  catch { throw new ProxyFailure('AUTH_UNAVAILABLE') }
-}
-async function authBody(req: Request, empty = false): Promise<Record<string, unknown>> {
-  const length = req.headers.get('content-length')
-  if (length !== null && !/^\d+$/.test(length)) throw new ProxyFailure('AUTH_INVALID_REQUEST')
-  if (length !== null && Number(length) > AUTH_BYTES) throw new ProxyFailure('AUTH_BODY_TOO_LARGE')
-  if (!empty && !jsonType(req.headers)) throw new ProxyFailure('AUTH_UNSUPPORTED_MEDIA_TYPE')
-  if (empty) {
-    if ((await readBytes(req.body, AUTH_BYTES)).length) throw new ProxyFailure('AUTH_INVALID_REQUEST')
-    return {}
-  }
-  return readJson(req.body)
 }
 function loginInput(body: Record<string, unknown>): { password: string; device_name: string } {
   if (!exactKeys(body, ['password', 'device_name']) || typeof body.password !== 'string' || typeof body.device_name !== 'string'

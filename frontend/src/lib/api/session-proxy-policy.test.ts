@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sessionProxyRouteExamples as examples } from '../../test/fixtures/session-proxy-route-examples'
-import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, proxyFailureResponse, observeProxyResourceError, proxyAuthOutcomeResponse, proxyUpstreamError, readProxyJson, type RoutePolicy } from './session-proxy-policy'
+import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, proxyFailureResponse, observeProxyResourceError, proxyAuthOutcomeResponse, proxyUpstreamError, readProxyJson, readProxyAuthBody, readNativeProxyJson, type RoutePolicy } from './session-proxy-policy'
 
 const WEB_ORIGIN = 'https://workbench.example'
 const deviceEnv = () => {
@@ -309,5 +309,20 @@ describe('shared bounded JSON reader', () => {
     await expect(readProxyJson(stream, 2)).rejects.toMatchObject({ code: 'AUTH_BODY_TOO_LARGE', status: 413 })
     expect(cancel).toHaveBeenCalledOnce()
     expect(stream.locked).toBe(false)
+  })
+})
+
+describe('shared auth proxy body policy', () => {
+  it('reads JSON with media type parameters and permits a truly empty request', async () => {
+    const req = new Request(WEB_ORIGIN, { method: 'POST', headers: { 'Content-Type': 'Application/JSON; charset=utf-8' }, body: '{"device_name":"台式机"}' })
+    await expect(readProxyAuthBody(req)).resolves.toEqual({ device_name: '台式机' })
+    await expect(readProxyAuthBody(new Request(WEB_ORIGIN, { method: 'POST' }), true)).resolves.toEqual({})
+  })
+
+  it('maps a non-JSON native response to unavailable and cancels its body', async () => {
+    const cancel = vi.fn()
+    const response = new Response(new ReadableStream({ cancel }), { headers: { 'Content-Type': 'text/plain' } })
+    await expect(readNativeProxyJson(response)).rejects.toMatchObject({ code: 'AUTH_UNAVAILABLE' })
+    expect(cancel).toHaveBeenCalledOnce()
   })
 })
