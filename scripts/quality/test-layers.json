@@ -3779,7 +3779,7 @@
         "api/routers/config.py"
       ],
       "reason": "Direct config, version cache and health decisions with injected time, release lookup and repository query; no client, network or database.",
-      "sha256": "00b1617a44ce87fe4f71fb0fdc822931650cbc00b3b75c25b0d1e2148357a1d5"
+      "sha256": "0ff5e5e9dbbc4cd3ca583583fb7ecc92df47154e93edbcb52dd2fc2dfea96a45"
     },
     {
       "path": "tests/test_connection_test_classification.py",

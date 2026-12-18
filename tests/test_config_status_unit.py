@@ -1,5 +1,7 @@
 """Runtime settings decisions with a fake clock, repository and release lookup."""
 
+import asyncio
+from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -85,4 +87,59 @@ async def test_config_keeps_local_version_and_db_status_if_update_lookup_fails(
         "latestVersion": None,
         "hasUpdate": False,
         "dbStatus": "offline",
+    }
+
+
+@pytest.mark.parametrize(
+    "document,expected",
+    [
+        (b'[project]\nversion = "1.2"\n', "1.2"),
+        (b"[project]\n", "unknown"),
+        (b"[invalid", "unknown"),
+    ],
+)
+def test_current_version_reads_local_metadata_without_network(
+    monkeypatch, document, expected
+):
+    def open_project(path, mode):
+        assert path.name == "pyproject.toml"
+        assert mode == "rb"
+        return BytesIO(document)
+
+    monkeypatch.setattr(subject, "open", open_project, raising=False)
+    assert subject.get_version() == expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "failure", [asyncio.TimeoutError(), ConnectionError("synthetic offline storage")]
+)
+async def test_config_stays_available_when_the_database_check_fails(
+    monkeypatch, clock, failure
+):
+    monkeypatch.setattr(subject, "get_version", lambda: "1.0")
+    monkeypatch.setattr(
+        subject, "get_version_from_github_async", AsyncMock(return_value="1.2")
+    )
+    monkeypatch.setattr(subject, "repo_query", AsyncMock(side_effect=failure))
+    assert await subject.get_config(Request({"type": "http"})) == {
+        "version": "1.0",
+        "latestVersion": "1.2",
+        "hasUpdate": True,
+        "dbStatus": "offline",
+    }
+
+
+@pytest.mark.asyncio
+async def test_config_reports_online_without_inventing_an_update(monkeypatch, clock):
+    monkeypatch.setattr(subject, "get_version", lambda: "1.0")
+    monkeypatch.setattr(
+        subject, "get_version_from_github_async", AsyncMock(return_value="1.0")
+    )
+    monkeypatch.setattr(subject, "repo_query", AsyncMock(return_value=[{"result": 1}]))
+    assert await subject.get_config(Request({"type": "http"})) == {
+        "version": "1.0",
+        "latestVersion": "1.0",
+        "hasUpdate": False,
+        "dbStatus": "online",
     }
