@@ -5019,6 +5019,15 @@
       "sha256": "0446c63f8cfc157e5c648b10af6ea4be2b59cfe1938523e9fde460565e4e2b5e"
     },
     {
+      "path": "tests/test_podcast_projection_unit.py",
+      "layer": "unit",
+      "targets": [
+        "api/routers/podcasts.py"
+      ],
+      "reason": "Direct episode projection and model lookup doubles; no HTTP, database, audio file or provider requests.",
+      "sha256": "f833f59e849f05a2041e90453a62c8d99cdd6681d67ea000cb68d09e300a8a42"
+    },
+    {
       "path": "tests/test_podcast_prompt_templates.py",
       "layer": "unit",
       "targets": [
