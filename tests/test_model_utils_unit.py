@@ -26,8 +26,12 @@ def test_podcast_transcript_projects_nested_speaker_models_to_plain_fields():
 
 
 def test_mixed_podcast_payload_keeps_dictionaries_lists_and_scalars():
+    source_notes: list[str] = []
     payload = {
-        "outline": [Segment(speaker="Host", text="Introduction"), {"notes": []}],
+        "outline": [
+            Segment(speaker="Host", text="Introduction"),
+            {"notes": source_notes},
+        ],
         "duration": 12,
         "title": "回顾",
         "audio": None,
@@ -41,4 +45,4 @@ def test_mixed_podcast_payload_keeps_dictionaries_lists_and_scalars():
         "audio": None,
     }
     result["outline"][1]["notes"].append("only in receipt")
-    assert payload["outline"][1]["notes"] == []
+    assert source_notes == []
