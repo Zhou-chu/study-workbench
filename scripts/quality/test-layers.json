@@ -3069,6 +3069,15 @@
       "sha256": "f0d975b2153e126192bd02c30eb2724226ff94d756dffbcbe08bf720e9c97b83"
     },
     {
+      "path": "packages/domain/src/context.test.ts",
+      "layer": "unit",
+      "targets": [
+        "packages/domain/src/context.ts"
+      ],
+      "reason": "Tests pure dispatch identity snapshots and retrieval option projection and validation; no I/O or other collaborators.",
+      "sha256": "0d94b340b3c14ee7d0a17012fbc53f84d29645d27672181a2a3fffdfbfabeab9"
+    },
+    {
       "path": "packages/domain/src/editor.test.ts",
       "layer": "unit",
       "targets": [
