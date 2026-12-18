@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sessionProxyRouteExamples as examples } from '../../test/fixtures/session-proxy-route-examples'
-import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, type RoutePolicy } from './session-proxy-policy'
+import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, proxyFailureResponse, type RoutePolicy } from './session-proxy-policy'
 
 const WEB_ORIGIN = 'https://workbench.example'
 const deviceEnv = () => {
@@ -216,5 +216,23 @@ describe('shared proxy response metadata', () => {
     expect(denied.get('cache-control')).toBe('no-store')
     expect(denied.get('www-authenticate')).toBe('Bearer')
     expect(denied.has('x-accel-buffering')).toBe(false)
+  })
+})
+
+describe('shared browser proxy failure responses', () => {
+  it.each([
+    ['AUTH_REQUIRED', undefined, undefined, 401, 'Bearer', null, 'Request could not be completed.'],
+    ['CROSS_SITE_REQUEST', undefined, undefined, 403, null, null, 'Cross-site request rejected.'],
+    ['AUTH_BUSY', undefined, 0, 429, null, '1', 'Request could not be completed.'],
+    ['AUTH_UNAVAILABLE', 504, 120, 504, null, '60', 'Request could not be completed.'],
+    ['ROUTE_UNAVAILABLE', undefined, undefined, 502, null, null, 'Request could not be completed.'],
+  ] as const)('preserves public status and headers for %s', async (code, override, delay, status, auth, retry, message) => {
+    const response = proxyFailureResponse(code, override, delay)
+    expect(response.status).toBe(status)
+    expect(response.headers.get('www-authenticate')).toBe(auth)
+    expect(response.headers.get('retry-after')).toBe(retry)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(await response.json()).toEqual({ error: { code, message } })
   })
 })

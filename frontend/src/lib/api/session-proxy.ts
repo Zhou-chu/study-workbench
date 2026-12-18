@@ -6,7 +6,7 @@ import {
   type AccessSnapshot, type AuthOutcome, type BffSessionOptions, type NativeCalls,
   type RecordRef,
 } from './bff-session-store'
-import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, type RoutePolicy, type WebSessionConfig } from './session-proxy-policy'
+import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, PROXY_BASE_HEADERS as BASE_HEADERS, proxyFailureResponse as failure, proxyStatusForCode, type RoutePolicy, type WebSessionConfig } from './session-proxy-policy'
 
 const AUTH_BYTES = 8192
 const LIST_BYTES = 262_144
@@ -15,22 +15,8 @@ const OLD_COOKIES = ['__Host-sw-access', '__Host-sw-refresh', 'sw-access', 'sw-r
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS'])
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE']
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
-const BASE_HEADERS = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
-const ERROR_STATUS: Record<string, number> = {
-  AUTH_INVALID_REQUEST: 400, AUTH_MIXED_CREDENTIALS: 400, AUTH_INVALID_CREDENTIALS: 401,
-  AUTH_REQUIRED: 401, ACCESS_EXPIRED: 401, REFRESH_REJECTED: 401, AUTH_PENDING: 401,
-  CROSS_SITE_REQUEST: 403, AUTH_BODY_TOO_LARGE: 413, AUTH_UNSUPPORTED_MEDIA_TYPE: 415,
-  AUTH_RATE_LIMITED: 429, AUTH_BUSY: 429, AUTH_UNAVAILABLE: 503,
-}
 class ProxyFailure extends Error {
-  constructor(readonly code: string, readonly status = ERROR_STATUS[code] ?? 502, readonly retryAfter?: number) { super(code) }
-}
-function failure(code: string, status?: number, retryAfter?: number): Response {
-  const headers = new Headers(BASE_HEADERS)
-  const actualStatus = status ?? ERROR_STATUS[code] ?? 502
-  if (actualStatus === 401) headers.set('WWW-Authenticate', 'Bearer')
-  if (retryAfter !== undefined) headers.set('Retry-After', String(Math.max(1, Math.min(60, retryAfter))))
-  return Response.json({ error: { code, message: code === 'CROSS_SITE_REQUEST' ? 'Cross-site request rejected.' : 'Request could not be completed.' } }, { status: actualStatus, headers })
+  constructor(readonly code: string, readonly status = proxyStatusForCode(code) ?? 502, readonly retryAfter?: number) { super(code) }
 }
 function json(value: unknown, status = 200, headers = new Headers(BASE_HEADERS)): Response {
   return Response.json(value, { status, headers })
@@ -171,7 +157,7 @@ function transportFailure(context: RequestContext | undefined, error: ProxyFailu
 async function upstreamError(response: Response): Promise<ProxyFailure> {
   let code: unknown
   try { const body = await readJson(response.body); code = isObject(body.error) ? body.error.code : undefined } catch { /* Never echo untrusted error bytes. */ }
-  return typeof code === 'string' && ERROR_STATUS[code] === response.status
+  return typeof code === 'string' && proxyStatusForCode(code) === response.status
     ? new ProxyFailure(code, response.status, proxyRetryAfter(response))
     : new ProxyFailure('AUTH_UNAVAILABLE', response.status >= 400 && response.status <= 599 ? response.status : 502, proxyRetryAfter(response))
 }
@@ -266,7 +252,7 @@ export function createSessionProxy(config: WebSessionConfig, options: ProxyOptio
       if (response.status !== 201) {
         const error = await upstreamError(response)
         if (['AUTH_INVALID_REQUEST', 'AUTH_INVALID_CREDENTIALS', 'AUTH_RATE_LIMITED', 'AUTH_UNAVAILABLE'].includes(error.code)
-          && ERROR_STATUS[error.code] === error.status) throw new NativeCallError(error.code as 'AUTH_INVALID_REQUEST', error.retryAfter)
+          && proxyStatusForCode(error.code) === error.status) throw new NativeCallError(error.code as 'AUTH_INVALID_REQUEST', error.retryAfter)
         transportFailure(context.getStore(), error)
       }
       if (!jsonType(response.headers)) { cancelBody(response.body); throw new ProxyFailure('AUTH_UNAVAILABLE') }

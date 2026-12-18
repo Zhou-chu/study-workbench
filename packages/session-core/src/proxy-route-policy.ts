@@ -182,3 +182,23 @@ export function proxyResponseHeaders(upstream: Response, route: RoutePolicy): He
   }
   return headers
 }
+
+export const PROXY_BASE_HEADERS = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
+const ERROR_STATUS: Record<string, number> = {
+  AUTH_INVALID_REQUEST: 400, AUTH_MIXED_CREDENTIALS: 400, AUTH_INVALID_CREDENTIALS: 401,
+  AUTH_REQUIRED: 401, ACCESS_EXPIRED: 401, REFRESH_REJECTED: 401, AUTH_PENDING: 401,
+  CROSS_SITE_REQUEST: 403, AUTH_BODY_TOO_LARGE: 413, AUTH_UNSUPPORTED_MEDIA_TYPE: 415,
+  AUTH_RATE_LIMITED: 429, AUTH_BUSY: 429, AUTH_UNAVAILABLE: 503,
+}
+
+export function proxyStatusForCode(code: string): number | undefined {
+  return Object.hasOwn(ERROR_STATUS, code) ? ERROR_STATUS[code] : undefined
+}
+
+export function proxyFailureResponse(code: string, status?: number, retryAfter?: number): Response {
+  const headers = new Headers(PROXY_BASE_HEADERS)
+  const actualStatus = status ?? proxyStatusForCode(code) ?? 502
+  if (actualStatus === 401) headers.set('WWW-Authenticate', 'Bearer')
+  if (retryAfter !== undefined) headers.set('Retry-After', String(Math.max(1, Math.min(60, retryAfter))))
+  return Response.json({ error: { code, message: code === 'CROSS_SITE_REQUEST' ? 'Cross-site request rejected.' : 'Request could not be completed.' } }, { status: actualStatus, headers })
+}

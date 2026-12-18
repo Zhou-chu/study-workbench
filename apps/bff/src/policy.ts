@@ -1,5 +1,5 @@
 import { matchBrowserApiRoute, type RoutePolicy } from '../../../packages/session-core/src/proxy-route-policy.js'
-export { isAllowedWebRead, proxyResponseHeaders, proxyRetryAfter, type RouteHeaderClass, type RouteKind, type RoutePolicy } from '../../../packages/session-core/src/proxy-route-policy.js'
+export { isAllowedWebRead, proxyResponseHeaders, proxyRetryAfter, PROXY_BASE_HEADERS, proxyFailureResponse, proxyStatusForCode, type RouteHeaderClass, type RouteKind, type RoutePolicy } from '../../../packages/session-core/src/proxy-route-policy.js'
 
 export function matchApiRoute(method: string, rawUrl: string): RoutePolicy | null {
   return matchBrowserApiRoute(method, rawUrl, 'split')
