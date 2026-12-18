@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sessionProxyRouteExamples as examples } from '../../test/fixtures/session-proxy-route-examples'
-import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, proxyFailureResponse, observeProxyResourceError, type RoutePolicy } from './session-proxy-policy'
+import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, proxyFailureResponse, observeProxyResourceError, proxyAuthOutcomeResponse, type RoutePolicy } from './session-proxy-policy'
 
 const WEB_ORIGIN = 'https://workbench.example'
 const deviceEnv = () => {
@@ -245,5 +245,30 @@ describe('shared browser proxy session observation', () => {
     const output = await observeProxyResourceError(response, 8192, code => observed.push(code))
     expect(await new Response(output).text()).toBe(body)
     expect(observed).toEqual(status === 401 ? ['ACCESS_EXPIRED'] : [])
+  })
+})
+
+describe('shared proxy auth outcome responses', () => {
+  const metadata = { session_id: 'test-session', access_expires_at: 'later', refresh_expires_at: 'later', generation: 1 }
+  it('returns confirmed metadata with cache protection', async () => {
+    const response = proxyAuthOutcomeResponse({ kind: 'confirmed', metadata })
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(await response.json()).toEqual(metadata)
+  })
+
+  it.each([
+    ['pending', 'AUTH_PENDING', 401, null],
+    ['refresh-needed', 'ACCESS_EXPIRED', 401, null],
+    ['reauth-required', 'AUTH_REQUIRED', 401, null],
+    ['busy', 'AUTH_BUSY', 429, '1'],
+    ['unavailable', 'AUTH_UNAVAILABLE', 503, null],
+  ] as const)('maps %s without returning session metadata', async (kind, code, status, retry) => {
+    const response = proxyAuthOutcomeResponse({ kind, metadata })
+    expect(response.status).toBe(status)
+    expect(response.headers.get('retry-after')).toBe(retry)
+    expect(response.headers.get('www-authenticate')).toBe(status === 401 ? 'Bearer' : null)
+    expect(await response.json()).toEqual({ error: { code, message: 'Request could not be completed.' } })
   })
 })

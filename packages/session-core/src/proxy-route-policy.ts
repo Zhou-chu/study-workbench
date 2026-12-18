@@ -203,6 +203,18 @@ export function proxyFailureResponse(code: string, status?: number, retryAfter?:
   return Response.json({ error: { code, message: code === 'CROSS_SITE_REQUEST' ? 'Cross-site request rejected.' : 'Request could not be completed.' } }, { status: actualStatus, headers })
 }
 
+/** Serialize auth-store outcomes consistently on both browser proxy surfaces. */
+export function proxyAuthOutcomeResponse(outcome:
+  | { kind: 'confirmed' | 'pending' | 'refresh-needed'; metadata: unknown }
+  | { kind: 'reauth-required' | 'unavailable' | 'busy' },
+): Response {
+  if (outcome.kind === 'confirmed') return Response.json(outcome.metadata, { headers: PROXY_BASE_HEADERS })
+  if (outcome.kind === 'pending') return proxyFailureResponse('AUTH_PENDING')
+  if (outcome.kind === 'refresh-needed') return proxyFailureResponse('ACCESS_EXPIRED')
+  if (outcome.kind === 'reauth-required') return proxyFailureResponse('AUTH_REQUIRED')
+  return outcome.kind === 'busy' ? proxyFailureResponse('AUTH_BUSY', 429, 1) : proxyFailureResponse('AUTH_UNAVAILABLE')
+}
+
 /** Peek only bounded JSON 401 errors; reconstruct every original byte, including
  * oversized/non-auth errors, without cloning or buffering resource streams. */
 export async function observeProxyResourceError(

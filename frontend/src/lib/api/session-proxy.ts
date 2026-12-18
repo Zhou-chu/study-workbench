@@ -3,10 +3,10 @@ import 'server-only'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import {
   BffSessionStore, digestSessionHandle, isSessionListReceipt, getProcessBffSessionStore, NativeCallError,
-  type AccessSnapshot, type AuthOutcome, type BffSessionOptions, type NativeCalls,
+  type AccessSnapshot, type BffSessionOptions, type NativeCalls,
   type RecordRef,
 } from './bff-session-store'
-import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, PROXY_BASE_HEADERS as BASE_HEADERS, proxyFailureResponse as failure, proxyStatusForCode, observeProxyResourceError, type RoutePolicy, type WebSessionConfig } from './session-proxy-policy'
+import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, PROXY_BASE_HEADERS as BASE_HEADERS, proxyFailureResponse as failure, proxyStatusForCode, observeProxyResourceError, proxyAuthOutcomeResponse as outcomeResponse, type RoutePolicy, type WebSessionConfig } from './session-proxy-policy'
 
 const AUTH_BYTES = 8192
 const LIST_BYTES = 262_144
@@ -20,13 +20,6 @@ class ProxyFailure extends Error {
 }
 function json(value: unknown, status = 200, headers = new Headers(BASE_HEADERS)): Response {
   return Response.json(value, { status, headers })
-}
-function outcomeResponse(outcome: AuthOutcome): Response {
-  if (outcome.kind === 'confirmed') return json(outcome.metadata)
-  if (outcome.kind === 'pending') return failure('AUTH_PENDING')
-  if (outcome.kind === 'refresh-needed') return failure('ACCESS_EXPIRED')
-  if (outcome.kind === 'reauth-required') return failure('AUTH_REQUIRED')
-  return outcome.kind === 'busy' ? failure('AUTH_BUSY', 429, 1) : failure('AUTH_UNAVAILABLE')
 }
 function isObject(value: unknown): value is Record<string, unknown> { return !!value && typeof value === 'object' && !Array.isArray(value) }
 function exactKeys(value: Record<string, unknown>, keys: string[]): boolean {
