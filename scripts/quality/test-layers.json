@@ -3095,7 +3095,7 @@
         "packages/domain/src/context.ts"
       ],
       "reason": "One operation state-machine unit: context ownership predicates and context freezing implement its transition rules. Tests drive events/literal contexts and observe states/tokens; no independent coordinator, service or I/O.",
-      "sha256": "75987c35cd8a1908cb88b1de1cdace729735a545c15ff2aa9a250836a81ccec5"
+      "sha256": "4a208118c4bc7871854e6938fd61f7d92f17b50deb1f4c0099d27129242944d5"
     },
     {
       "path": "packages/domain/src/scope.test.ts",

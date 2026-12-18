@@ -79,3 +79,36 @@ it('publishes an immutable attempt token and accepts its own settlement', () => 
   expect(accepted.receipt?.job_id).toBe('current-job')
   expect(reduceOperation(accepted, { type: 'succeeded', token: active.token! }).state).toBe('succeeded')
 })
+
+it('preserves an existing receipt when a later response names a different turn', () => {
+  const pending = submitting()
+  const accepted = reduceOperation(pending, {
+    type: 'accepted', token: pending.token!, receipt: { job_id: 'job', turn_id: 'turn-a' }
+  })
+  const disputed = reduceOperation(accepted, {
+    type: 'accepted', token: pending.token!, receipt: { job_id: 'job', turn_id: 'turn-b' }
+  })
+  expect(disputed.state).toBe('unknown')
+  expect(disputed.receipt).toBe(accepted.receipt)
+  expect(reduceOperation(disputed, { type: 'retry', context, sessionGeneration: 3 })).toBe(disputed)
+})
+
+it('does not let a late result from the first attempt settle the retry', () => {
+  const first = submitting()
+  const unknown = reduceOperation(first, { type: 'unknown', token: first.token! })
+  const retry = reduceOperation(unknown, { type: 'retry', context, sessionGeneration: 3 })
+  expect(retry.attempt).toBe(2)
+  expect(reduceOperation(retry, { type: 'succeeded', token: first.token! })).toBe(retry)
+  const confirmed = reduceOperation(retry, { type: 'succeeded', token: retry.token! })
+  expect(confirmed.state).toBe('succeeded')
+  expect(reduceOperation(confirmed, { type: 'failed', token: retry.token! })).toBe(confirmed)
+})
+
+it('distinguishes a local not-sent result from an uncertain retry', () => {
+  const first = submitting()
+  const notSent = reduceOperation(first, { type: 'not-sent', token: first.token! })
+  expect(notSent).toMatchObject({ state: 'idle', token: null })
+  const unknown = reduceOperation(first, { type: 'unknown', token: first.token! })
+  const retry = reduceOperation(unknown, { type: 'retry', context, sessionGeneration: 3 })
+  expect(reduceOperation(retry, { type: 'not-sent', token: retry.token! }).state).toBe('unknown')
+})
