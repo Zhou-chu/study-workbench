@@ -203,6 +203,42 @@ export function proxyFailureResponse(code: string, status?: number, retryAfter?:
   return Response.json({ error: { code, message: code === 'CROSS_SITE_REQUEST' ? 'Cross-site request rejected.' : 'Request could not be completed.' } }, { status: actualStatus, headers })
 }
 
+export const PROXY_AUTH_BYTES = 8192
+export class ProxyFailure extends Error {
+  constructor(readonly code: string, readonly status = proxyStatusForCode(code) ?? 502, readonly retryAfter?: number) { super(code) }
+}
+export function isProxyJsonObject(value: unknown): value is Record<string, unknown> { return !!value && typeof value === 'object' && !Array.isArray(value) }
+/** Bounded incremental reads for auth JSON only; never used on an upload/SSE/download. */
+export async function readProxyBytes(body: ReadableStream<Uint8Array> | null, limit: number): Promise<Uint8Array> {
+  if (!body) return new Uint8Array()
+  const reader = body.getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > limit) { void reader.cancel().catch(() => {}); throw new ProxyFailure('AUTH_BODY_TOO_LARGE') }
+      chunks.push(value)
+    }
+  } finally { reader.releaseLock() }
+  const bytes = new Uint8Array(size)
+  let offset = 0
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength }
+  return bytes
+}
+export async function readProxyJson(body: ReadableStream<Uint8Array> | null, limit = PROXY_AUTH_BYTES): Promise<Record<string, unknown>> {
+  try {
+    const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await readProxyBytes(body, limit)))
+    if (!isProxyJsonObject(value)) throw new Error()
+    return value
+  } catch (error) {
+    if (error instanceof ProxyFailure) throw error
+    throw new ProxyFailure('AUTH_INVALID_REQUEST')
+  }
+}
+
 /** Normalize upstream failures without exposing raw error details to the browser. */
 export async function proxyUpstreamError(
   response: Response,

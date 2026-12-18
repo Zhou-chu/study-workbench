@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sessionProxyRouteExamples as examples } from '../../test/fixtures/session-proxy-route-examples'
-import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, proxyFailureResponse, observeProxyResourceError, proxyAuthOutcomeResponse, proxyUpstreamError, type RoutePolicy } from './session-proxy-policy'
+import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, proxyFailureResponse, observeProxyResourceError, proxyAuthOutcomeResponse, proxyUpstreamError, readProxyJson, type RoutePolicy } from './session-proxy-policy'
 
 const WEB_ORIGIN = 'https://workbench.example'
 const deviceEnv = () => {
@@ -287,5 +287,27 @@ describe('shared proxy upstream errors', () => {
     const response = new Response(null, { status: 504 })
     expect(await proxyUpstreamError(response, async () => { throw new Error('unreadable response') }))
       .toEqual(['AUTH_UNAVAILABLE', 504, undefined])
+  })
+})
+
+describe('shared bounded JSON reader', () => {
+  it('decodes a Chinese JSON object split across byte chunks at the exact limit', async () => {
+    const bytes = new TextEncoder().encode('{"title":"资料"}')
+    const stream = new ReadableStream<Uint8Array>({ start(controller) {
+      for (const byte of bytes) controller.enqueue(Uint8Array.of(byte))
+      controller.close()
+    } })
+    expect(await readProxyJson(stream, bytes.length)).toEqual({ title: '资料' })
+    expect(stream.locked).toBe(false)
+  })
+  it.each(['[]', 'null', '{unfinished'])('rejects non-object or incomplete JSON %s', async body => {
+    await expect(readProxyJson(new Response(body).body, 64)).rejects.toMatchObject({ code: 'AUTH_INVALID_REQUEST', status: 400 })
+  })
+  it('cancels an oversized stream and releases its reader', async () => {
+    const cancel = vi.fn()
+    const stream = new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(Uint8Array.of(1, 2, 3)) }, cancel })
+    await expect(readProxyJson(stream, 2)).rejects.toMatchObject({ code: 'AUTH_BODY_TOO_LARGE', status: 413 })
+    expect(cancel).toHaveBeenCalledOnce()
+    expect(stream.locked).toBe(false)
   })
 })

@@ -6,56 +6,21 @@ import {
 } from './session-store.js'
 import { classifyIngressResponse } from './public-config.js'
 import { validateBffConfig, type WebSessionConfig } from './config.js'
-import { gateRequestTarget, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyUpstreamError, PROXY_BASE_HEADERS as BASE_HEADERS, proxyFailureResponse as failure, proxyStatusForCode, observeProxyResourceError, proxyAuthOutcomeResponse as outcomeResponse, type RoutePolicy } from './policy.js'
+import { gateRequestTarget, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyUpstreamError, PROXY_BASE_HEADERS as BASE_HEADERS, proxyFailureResponse as failure, proxyStatusForCode, ProxyFailure, PROXY_AUTH_BYTES as AUTH_BYTES, isProxyJsonObject as isObject, readProxyBytes as readBytes, readProxyJson as readJson, observeProxyResourceError, proxyAuthOutcomeResponse as outcomeResponse, type RoutePolicy } from './policy.js'
 
-const AUTH_BYTES = 8192
 const LIST_BYTES = 262_144
 const COOKIE_NAMES = ['__Host-sw-session', 'sw-session']
 const OLD_COOKIES = ['__Host-sw-access', '__Host-sw-refresh', 'sw-access', 'sw-refresh']
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS'])
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
-class ProxyFailure extends Error {
-  constructor(readonly code: string, readonly status = proxyStatusForCode(code) ?? 502, readonly retryAfter?: number) { super(code) }
-}
 function json(value: unknown, status = 200, headers = new Headers(BASE_HEADERS)): Response {
   return Response.json(value, { status, headers })
 }
-function isObject(value: unknown): value is Record<string, unknown> { return !!value && typeof value === 'object' && !Array.isArray(value) }
 function exactKeys(value: Record<string, unknown>, keys: string[]): boolean {
   return Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key))
 }
 function jsonType(headers: Headers): boolean { return headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() === 'application/json' }
 function cancelBody(body: ReadableStream<Uint8Array> | null): void { if (body) void body.cancel().catch(() => {}) }
-/** Bounded incremental reads for auth JSON only; never used on an upload/SSE/download. */
-async function readBytes(body: ReadableStream<Uint8Array> | null, limit: number): Promise<Uint8Array> {
-  if (!body) return new Uint8Array()
-  const reader = body.getReader()
-  const chunks: Uint8Array[] = []
-  let size = 0
-  try {
-    while (true) {
-      const { value, done } = await reader.read()
-      if (done) break
-      size += value.byteLength
-      if (size > limit) { void reader.cancel().catch(() => {}); throw new ProxyFailure('AUTH_BODY_TOO_LARGE') }
-      chunks.push(value)
-    }
-  } finally { reader.releaseLock() }
-  const bytes = new Uint8Array(size)
-  let offset = 0
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength }
-  return bytes
-}
-async function readJson(body: ReadableStream<Uint8Array> | null, limit = AUTH_BYTES): Promise<Record<string, unknown>> {
-  try {
-    const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await readBytes(body, limit)))
-    if (!isObject(value)) throw new Error()
-    return value
-  } catch (error) {
-    if (error instanceof ProxyFailure) throw error
-    throw new ProxyFailure('AUTH_INVALID_REQUEST')
-  }
-}
 async function nativeJson(response: Response, limit = AUTH_BYTES): Promise<Record<string, unknown>> {
   if (!jsonType(response.headers)) { cancelBody(response.body); throw new ProxyFailure('AUTH_UNAVAILABLE') }
   try { return await readJson(response.body, limit) }
