@@ -4691,6 +4691,15 @@
       "sha256": "4d77d694d2578aa3978679e2f98f10ea81f22b5bf1fb68ec729965f5e2d9b678"
     },
     {
+      "path": "tests/test_model_utils_unit.py",
+      "layer": "unit",
+      "targets": [
+        "open_notebook/utils/model_utils.py"
+      ],
+      "reason": "Pure transformation of Pydantic models and literal collection values; no network, database or provider calls.",
+      "sha256": "80f5d83e2e188897f707fd88fe184c658552551e5174a8ab70c1f5c34e113218"
+    },
+    {
       "path": "tests/test_models_api.py",
       "layer": "api-integration",
       "targets": [
