@@ -3555,7 +3555,7 @@
         "open_notebook/graphs/ask.py"
       ],
       "reason": "Direct nodes/trigger_queries/strategy schema; model provision/invoke and vector_search replaced; real internal parsing/message assembly, static prompt read only. Full-file independent review at f10d0f4; SHA256 verified after merge.",
-      "sha256": "60ab470316fcdd0a72da691efafb3f82291cf7e8698d947d17f954a86b3c01b4"
+      "sha256": "217cb1b0b330d9a2404ff488ec530fee50fe6726c437bf00ff9642d3791ebbe4"
     },
     {
       "path": "tests/test_asset_operation_cancellation_review.py",

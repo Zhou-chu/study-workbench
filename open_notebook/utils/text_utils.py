@@ -128,7 +128,7 @@ def clean_thinking_content(content: str) -> str:
     return cleaned_content
 
 
-def extract_text_content(content) -> str:
+def extract_text_content(content: object) -> str:
     """Extract text from LLM response content.
 
     Handles both plain string responses and structured content formats
@@ -141,8 +141,6 @@ def extract_text_content(content) -> str:
     Returns:
         The extracted text content as a string.
     """
-    if content is None:
-        return ""
     if isinstance(content, str):
         return content
     if isinstance(content, list):
@@ -160,16 +158,13 @@ def extract_text_content(content) -> str:
             if isinstance(text, str):
                 text_parts.append(text)
         return "".join(text_parts)
-    return str(content)
+    # Unsupported envelopes are not user-visible text.
+    return ""
 
 
 def require_visible_chat_text(content: object) -> str:
     """Reject empty replies before a chat graph can checkpoint them."""
-    text = (
-        clean_thinking_content(extract_text_content(content))
-        if isinstance(content, (str, list))
-        else ""
-    )
+    text = clean_thinking_content(extract_text_content(content))
     if not text.strip():
         raise IncompleteGenerationError(
             "The model returned an empty response. Try again, or pick a "
