@@ -323,3 +323,27 @@ def test_compacts_only_runs_with_three_newlines_after_removing_thought(
     assert clean_thinking_content(f"First<think>metadata</think>{spacer}Second") == (
         f"First{expected}Second"
     )
+
+
+def test_count_uses_encoded_length_for_pasted_notes(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    text = "课堂笔记里的标记 <|endoftext|> 只是正文。"
+    encode = Mock(return_value=[1, 2, 3])
+    get_encoding = Mock(return_value=SimpleNamespace(encode=encode))
+    monkeypatch.setattr("tiktoken.get_encoding", get_encoding)
+
+    assert token_count(text) == 3
+    get_encoding.assert_called_once_with("o200k_base")
+    encode.assert_called_once_with(text, disallowed_special=())
+
+
+@pytest.mark.parametrize(
+    ("tokens", "rate", "expected"),
+    [(0, 2.5, 0.0), (250_000, 2.5, 0.625), (1_000_000, 0.15, 0.15)],
+)
+def test_token_cost_scales_by_the_selected_per_million_rate(tokens, rate, expected):
+    from open_notebook.utils.token_utils import token_cost
+
+    assert token_cost(tokens, rate) == pytest.approx(expected)
