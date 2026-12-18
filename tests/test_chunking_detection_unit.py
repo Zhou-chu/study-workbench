@@ -397,3 +397,34 @@ def test_code_with_embedded_html_is_indexed_as_source_code(filename):
 def test_generic_text_can_still_use_structured_html_detection(filename):
     html = "<!DOCTYPE html><html><head><title>Example</title><body><h1>Draft</h1><p>Text</p></body></html>"
     assert detect_content_type(html, filename) is ContentType.HTML
+
+
+@pytest.mark.parametrize(
+    ("filename", "expected"),
+    [
+        ("lesson.py", ["def main():", "x=1"]),
+        ("lesson.txt", ["def main():"]),
+        ("lesson.download", ["def main():"]),
+        (None, ["def main():"]),
+    ],
+)
+def test_short_code_tail_is_retained_for_known_code_not_plain_notes(
+    fake_splitters, filename, expected
+):
+    fake_splitters.plain.return_value.split_text.return_value = [
+        "def main():",
+        "x=1",
+    ]
+    assert (
+        chunking.chunk_text(
+            "A synthetic source with two chunks", ContentType.PLAIN, file_path=filename
+        )
+        == expected
+    )
+    fake_splitters.markdown.assert_not_called()
+    fake_splitters.html.assert_not_called()
+
+
+def test_plain_import_returns_only_nonblank_chunks(fake_splitters):
+    fake_splitters.plain.return_value.split_text.return_value = [" ", "\n"]
+    assert chunking.chunk_text("A blank splitter result", ContentType.PLAIN) == []
