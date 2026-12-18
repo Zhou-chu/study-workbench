@@ -161,12 +161,9 @@ class TestDetectContentType:
 
     def test_extension_takes_priority(self):
         """Test that file extension takes priority over heuristics."""
-        # Text looks like markdown but file is .txt
         md_text = "# Header\n\nSome [link](url) content"
-        content_type = detect_content_type(md_text, "file.txt")
-        # Should use extension (plain) unless heuristics are very high confidence
-        # In this case, markdown confidence might override
-        assert content_type in (ContentType.PLAIN, ContentType.MARKDOWN)
+        assert detect_content_type(md_text, "file.txt") is ContentType.PLAIN
+        assert detect_content_type(md_text) is ContentType.MARKDOWN
 
     def test_no_extension_uses_heuristics(self):
         """Test that heuristics are used when no extension is available."""
@@ -428,3 +425,29 @@ def test_short_code_tail_is_retained_for_known_code_not_plain_notes(
 def test_plain_import_returns_only_nonblank_chunks(fake_splitters):
     fake_splitters.plain.return_value.split_text.return_value = [" ", "\n"]
     assert chunking.chunk_text("A blank splitter result", ContentType.PLAIN) == []
+
+
+def test_rich_markdown_import_overrides_generic_text_extension():
+    lecture = (
+        "# Lecture notes\n## Part A\n## Part B\n"
+        "- Check units\n- Compare results\n1. Write a conclusion\n"
+        "> Keep the assumptions visible\n"
+        "**Important**: use the `base case`.\n"
+        "[Figure](figure.png) and [Table](table.csv)\n"
+    )
+
+    kind, confidence = detect_content_type_from_heuristics(lecture)
+
+    assert kind is ContentType.MARKDOWN
+    assert confidence == 1.0
+    assert detect_content_type(lecture, "lecture.txt") is ContentType.MARKDOWN
+
+
+def test_single_list_item_and_quote_do_not_override_plain_text():
+    note = "- Bring the notebook\n> Meet after class\n"
+    assert detect_content_type(note) is ContentType.PLAIN
+
+
+def test_an_incomplete_link_draft_does_not_count_as_a_markdown_link():
+    note = "See [the first figure] and [the next figure](draft"
+    assert detect_content_type(note) is ContentType.PLAIN
