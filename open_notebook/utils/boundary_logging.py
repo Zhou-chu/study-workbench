@@ -19,6 +19,7 @@ _OPERATIONS = frozenset(
         "podcast_episode_get",
         "podcast_episode_audio",
         "podcast_generate",
+        "podcast_notebook_context",
         "transformation_list",
         "transformation_create",
         "transformation_execute",

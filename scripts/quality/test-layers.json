@@ -4959,6 +4959,15 @@
       "sha256": "0653e4e646175bc8235d7d0fe19fb9c8d08e53b0a41c3c4cfdcb54a0f269d899"
     },
     {
+      "path": "tests/test_podcast_content_policy_unit.py",
+      "layer": "unit",
+      "targets": [
+        "api/podcast_service.py"
+      ],
+      "reason": "Podcast submission decisions with mocked notebook, profiles, and queue; no provider calls, persistence or HTTP.",
+      "sha256": "76c1dff1367369c94d6abfab9c8412345cc5cbe23472e06087da58e8aa1d4ecc"
+    },
+    {
       "path": "tests/test_podcast_credential_fail_closed.py",
       "layer": "unit",
       "targets": [

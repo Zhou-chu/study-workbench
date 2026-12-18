@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Do not queue podcast generation with a notebook ID in place of missing or unreadable notebook text.
+
 - Keep raw storage exception details out of logs when viewing, deleting or saving an insight as a note.
 
 - Do not display malformed model metadata as chat or Ask answers; discard it during partial answer synthesis.
