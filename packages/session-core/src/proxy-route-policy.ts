@@ -203,6 +203,22 @@ export function proxyFailureResponse(code: string, status?: number, retryAfter?:
   return Response.json({ error: { code, message: code === 'CROSS_SITE_REQUEST' ? 'Cross-site request rejected.' : 'Request could not be completed.' } }, { status: actualStatus, headers })
 }
 
+/** Normalize upstream failures without exposing raw error details to the browser. */
+export async function proxyUpstreamError(
+  response: Response,
+  readBoundedJson: (body: ReadableStream<Uint8Array> | null) => Promise<Record<string, unknown>>,
+): Promise<[code: string, status: number, retryAfter: number | undefined]> {
+  const { status } = response
+  let code: unknown
+  try {
+    const { error } = await readBoundedJson(response.body)
+    if (error && typeof error === 'object' && !Array.isArray(error)) code = (error as Record<string, unknown>).code
+  } catch { /* Unreadable responses use the generic public code. */ }
+  const retryAfter = proxyRetryAfter(response)
+  if (typeof code === 'string' && proxyStatusForCode(code) === status) return [code, status, retryAfter]
+  return ['AUTH_UNAVAILABLE', status >= 400 && status <= 599 ? status : 502, retryAfter]
+}
+
 /** Serialize auth-store outcomes consistently on both browser proxy surfaces. */
 export function proxyAuthOutcomeResponse(outcome:
   | { kind: 'confirmed' | 'pending' | 'refresh-needed'; metadata: unknown }

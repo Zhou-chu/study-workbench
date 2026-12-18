@@ -6,7 +6,7 @@ import {
 } from './session-store.js'
 import { classifyIngressResponse } from './public-config.js'
 import { validateBffConfig, type WebSessionConfig } from './config.js'
-import { gateRequestTarget, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, PROXY_BASE_HEADERS as BASE_HEADERS, proxyFailureResponse as failure, proxyStatusForCode, observeProxyResourceError, proxyAuthOutcomeResponse as outcomeResponse, type RoutePolicy } from './policy.js'
+import { gateRequestTarget, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyUpstreamError, PROXY_BASE_HEADERS as BASE_HEADERS, proxyFailureResponse as failure, proxyStatusForCode, observeProxyResourceError, proxyAuthOutcomeResponse as outcomeResponse, type RoutePolicy } from './policy.js'
 
 const AUTH_BYTES = 8192
 const LIST_BYTES = 262_144
@@ -178,11 +178,7 @@ function transportFailure(context: RequestContext | undefined, error: ProxyFailu
   throw error
 }
 async function upstreamError(response: Response): Promise<ProxyFailure> {
-  let code: unknown
-  try { const body = await readJson(response.body); code = isObject(body.error) ? body.error.code : undefined } catch { /* Never echo untrusted error bytes. */ }
-  return typeof code === 'string' && proxyStatusForCode(code) === response.status
-    ? new ProxyFailure(code, response.status, proxyRetryAfter(response))
-    : new ProxyFailure('AUTH_UNAVAILABLE', response.status >= 400 && response.status <= 599 ? response.status : 502, proxyRetryAfter(response))
+  return new ProxyFailure(...await proxyUpstreamError(response, readJson))
 }
 function sessionList(body: Record<string, unknown>): Record<string, unknown> {
   if (!isSessionListReceipt(body)) throw new ProxyFailure('AUTH_UNAVAILABLE')

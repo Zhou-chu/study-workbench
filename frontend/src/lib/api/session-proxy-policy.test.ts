@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sessionProxyRouteExamples as examples } from '../../test/fixtures/session-proxy-route-examples'
-import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, proxyFailureResponse, observeProxyResourceError, proxyAuthOutcomeResponse, type RoutePolicy } from './session-proxy-policy'
+import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, proxyFailureResponse, observeProxyResourceError, proxyAuthOutcomeResponse, proxyUpstreamError, type RoutePolicy } from './session-proxy-policy'
 
 const WEB_ORIGIN = 'https://workbench.example'
 const deviceEnv = () => {
@@ -270,5 +270,22 @@ describe('shared proxy auth outcome responses', () => {
     expect(response.headers.get('retry-after')).toBe(retry)
     expect(response.headers.get('www-authenticate')).toBe(status === 401 ? 'Bearer' : null)
     expect(await response.json()).toEqual({ error: { code, message: 'Request could not be completed.' } })
+  })
+})
+
+describe('shared proxy upstream errors', () => {
+  it.each([
+    [429, { error: { code: 'AUTH_RATE_LIMITED' } }, 'AUTH_RATE_LIMITED', 429],
+    [503, { error: { code: 'AUTH_RATE_LIMITED' } }, 'AUTH_UNAVAILABLE', 503],
+    [404, { error: { code: 'NOT_FOUND' } }, 'AUTH_UNAVAILABLE', 404],
+    [200, { error: [] }, 'AUTH_UNAVAILABLE', 502],
+  ] as const)('retains only a recognized code with matching status (%s)', async (status, body, code, visibleStatus) => {
+    const response = new Response(null, { status, headers: { 'retry-after': '120' } })
+    expect(await proxyUpstreamError(response, async () => body)).toEqual([code, visibleStatus, 60])
+  })
+  it('falls back when the bounded reader cannot decode the body', async () => {
+    const response = new Response(null, { status: 504 })
+    expect(await proxyUpstreamError(response, async () => { throw new Error('unreadable response') }))
+      .toEqual(['AUTH_UNAVAILABLE', 504, undefined])
   })
 })
