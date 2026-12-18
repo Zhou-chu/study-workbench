@@ -6,7 +6,7 @@ import {
   type AccessSnapshot, type BffSessionOptions, type NativeCalls,
   type RecordRef,
 } from './bff-session-store'
-import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyUpstreamError, PROXY_BASE_HEADERS as BASE_HEADERS, proxyFailureResponse as failure, proxyStatusForCode, ProxyFailure, PROXY_AUTH_BYTES as AUTH_BYTES, isProxyJsonContentType as jsonType, cancelProxyBody as cancelBody, readNativeProxyJson as nativeJson, readProxyAuthBody as authBody, readProxyJson as readJson, observeProxyResourceError, proxyAuthOutcomeResponse as outcomeResponse, type RoutePolicy, type WebSessionConfig } from './session-proxy-policy'
+import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyUpstreamError, PROXY_BASE_HEADERS as BASE_HEADERS, proxyFailureResponse as failure, proxyStatusForCode, ProxyFailure, PROXY_AUTH_BYTES as AUTH_BYTES, isProxyJsonContentType as jsonType, cancelProxyBody as cancelBody, readNativeProxyJson as nativeJson, readProxyAuthBody as authBody, hasExactProxyFields as exactKeys, readProxyLoginInput as loginInput, hasProxyCredentialFields as containsCredentials, readProxyJson as readJson, observeProxyResourceError, proxyAuthOutcomeResponse as outcomeResponse, type RoutePolicy, type WebSessionConfig } from './session-proxy-policy'
 
 const LIST_BYTES = 262_144
 const COOKIE_NAMES = ['__Host-sw-session', 'sw-session']
@@ -16,19 +16,6 @@ const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE']
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 function json(value: unknown, status = 200, headers = new Headers(BASE_HEADERS)): Response {
   return Response.json(value, { status, headers })
-}
-function exactKeys(value: Record<string, unknown>, keys: string[]): boolean {
-  return Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key))
-}
-function loginInput(body: Record<string, unknown>): { password: string; device_name: string } {
-  if (!exactKeys(body, ['password', 'device_name']) || typeof body.password !== 'string' || typeof body.device_name !== 'string'
-    || new TextEncoder().encode(body.password).byteLength > 4096) throw new ProxyFailure('AUTH_INVALID_REQUEST')
-  const name = body.device_name.trim()
-  if (Array.from(name).length < 1 || Array.from(name).length > 80) throw new ProxyFailure('AUTH_INVALID_REQUEST')
-  return { password: body.password, device_name: name }
-}
-function containsCredentials(body: Record<string, unknown>): boolean {
-  return ['access_token', 'refresh_token', 'session_id', 'token'].some(key => Object.hasOwn(body, key))
 }
 type CookieState = { ambient: boolean; obsolete: boolean; handle?: string; present: boolean }
 function cookies(req: Request, config: WebSessionConfig): CookieState {

@@ -2431,7 +2431,7 @@
         "packages/session-core/src/proxy-route-policy.ts"
       ],
       "reason": "Direct origin/header/environment/route-policy calls with literal inputs and a reviewed in-memory fixture. Does not inspect source or assert OpenAPI membership.",
-      "sha256": "c4788fb7e26c3d570cc1d9a854ef7987ec43e5089ffce5c163625819989e89cf"
+      "sha256": "7fe87e75f4a2f0c54bf9ea4b830bcc59049036ddb6a3cb8a96ab5edb0465a440"
     },
     {
       "path": "frontend/src/lib/api/session-proxy.guards.unit.test.ts",

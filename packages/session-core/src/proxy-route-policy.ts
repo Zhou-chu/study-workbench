@@ -257,6 +257,19 @@ export async function readProxyAuthBody(req: Request, empty = false): Promise<Re
   }
   return readProxyJson(req.body)
 }
+export function hasExactProxyFields(value: Record<string, unknown>, keys: string[]): boolean {
+  return Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key))
+}
+export function readProxyLoginInput(body: Record<string, unknown>): { password: string; device_name: string } {
+  if (!hasExactProxyFields(body, ['password', 'device_name']) || typeof body.password !== 'string' || typeof body.device_name !== 'string'
+    || new TextEncoder().encode(body.password).byteLength > 4096) throw new ProxyFailure('AUTH_INVALID_REQUEST')
+  const name = body.device_name.trim()
+  if (Array.from(name).length < 1 || Array.from(name).length > 80) throw new ProxyFailure('AUTH_INVALID_REQUEST')
+  return { password: body.password, device_name: name }
+}
+export function hasProxyCredentialFields(body: Record<string, unknown>): boolean {
+  return ['access_token', 'refresh_token', 'session_id', 'token'].some(key => Object.hasOwn(body, key))
+}
 /** Normalize upstream failures without exposing raw error details to the browser. */
 export async function proxyUpstreamError(
   response: Response,

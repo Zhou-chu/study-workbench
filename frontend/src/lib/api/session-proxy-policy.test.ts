@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sessionProxyRouteExamples as examples } from '../../test/fixtures/session-proxy-route-examples'
-import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, proxyFailureResponse, observeProxyResourceError, proxyAuthOutcomeResponse, proxyUpstreamError, readProxyJson, readProxyAuthBody, readNativeProxyJson, type RoutePolicy } from './session-proxy-policy'
+import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, proxyFailureResponse, observeProxyResourceError, proxyAuthOutcomeResponse, proxyUpstreamError, readProxyJson, readProxyAuthBody, readNativeProxyJson, readProxyLoginInput, type RoutePolicy } from './session-proxy-policy'
 
 const WEB_ORIGIN = 'https://workbench.example'
 const deviceEnv = () => {
@@ -325,4 +325,11 @@ describe('shared auth proxy body policy', () => {
     await expect(readNativeProxyJson(response)).rejects.toMatchObject({ code: 'AUTH_UNAVAILABLE' })
     expect(cancel).toHaveBeenCalledOnce()
   })
+})
+
+it('trims the device label but preserves the password in shared login input', () => {
+  expect(readProxyLoginInput({password:' pass ',device_name:'  台式机  '}))
+    .toEqual({password:' pass ',device_name:'台式机'})
+  expect(() => readProxyLoginInput({password:'pass',device_name:'台'.repeat(81)}))
+    .toThrow(expect.objectContaining({code:'AUTH_INVALID_REQUEST'}))
 })
