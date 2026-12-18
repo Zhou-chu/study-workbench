@@ -5969,7 +5969,7 @@
         "open_notebook/utils/version_utils.py"
       ],
       "reason": "Direct text, visible chat reply and version predicates with injected tokenizer-failure cases; no real metadata lookup, network, database or token cache use.",
-      "sha256": "a57c4dbf18e7c5061074cdbac550da65ca4afb7e1439e2e11b8a97d127e9facd"
+      "sha256": "58a696274bfd6480f958924f75a4b068a4ce6d2a8e54f09a2a10ffe95beb9ac7"
     },
     {
       "path": "tests/test_ux_multipart_unit.py",

@@ -254,6 +254,21 @@ def test_empty_chat_reply_never_becomes_a_completed_answer(content):
         require_visible_chat_text(content)
 
 
+@pytest.mark.parametrize(
+    "content",
+    [
+        {},
+        {"type": "tool_use", "name": "lookup"},
+        {"type": "reasoning", "text": "draft"},
+        0,
+    ],
+    ids=["empty-object", "tool-metadata", "reasoning-object", "number"],
+)
+def test_malformed_top_level_reply_is_not_saved_as_visible_text(content: object):
+    with pytest.raises(IncompleteGenerationError, match="empty response"):
+        require_visible_chat_text(content)
+
+
 def test_structured_chat_only_uses_visible_text_parts():
     assert (
         require_visible_chat_text(

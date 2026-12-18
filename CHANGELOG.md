@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Reject malformed non-text chat replies instead of saving their metadata as messages.
+
 - Disable saving a podcast profile edit when the profile to edit is missing; cancellation remains available.
 
 - Give notebook grid actions an accessible name and share archive and delete behavior with the list view.

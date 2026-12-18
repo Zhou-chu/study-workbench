@@ -165,7 +165,11 @@ def extract_text_content(content) -> str:
 
 def require_visible_chat_text(content: object) -> str:
     """Reject empty replies before a chat graph can checkpoint them."""
-    text = clean_thinking_content(extract_text_content(content))
+    text = (
+        clean_thinking_content(extract_text_content(content))
+        if isinstance(content, (str, list))
+        else ""
+    )
     if not text.strip():
         raise IncompleteGenerationError(
             "The model returned an empty response. Try again, or pick a "
