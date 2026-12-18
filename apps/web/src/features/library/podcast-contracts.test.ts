@@ -63,3 +63,30 @@ it('retains configured segment count and optional token budget', () => {
     expect(() => parseEpisodeProfile({ ...ep, num_segments: 2.5 })).toThrow(TypeError);
     expect(() => parseEpisodeProfile({ ...ep, max_tokens: 2.5 })).toThrow(TypeError);
 });
+
+it('keeps the speaker profile record independent of the producer response', () => {
+    const speaker = { name: 'Host', pronunciation: 'TeX' };
+    const response = { ...sp, speakers: [speaker], voice_model: null };
+    const profile = parseSpeakerProfile(response);
+    speaker.pronunciation = 'Changed after receipt';
+    expect(profile.voice_model).toBeNull();
+    expect(profile.speakers).toEqual([{ name: 'Host', pronunciation: 'TeX' }]);
+    expect(parseSpeakerProfile({ ...sp, speakers: [] }).speakers).toEqual([]);
+});
+
+it('rejects incomplete profiles rather than showing an apparently available generation option', () => {
+    expect(() => parseEpisodeProfile({ ...ep, num_segments: undefined })).toThrow(TypeError);
+    expect(() => parseEpisodeProfile({ ...ep, default_briefing: null })).toThrow(TypeError);
+    expect(() => parseSpeakerProfile({ ...sp, speakers: undefined })).toThrow(TypeError);
+    expect(() => parseSpeakerProfile({ ...sp, speakers: [null] })).toThrow(TypeError);
+});
+
+it('preserves nullable history fields and copies profile summaries for completed episodes', () => {
+    const settings = { name: 'Lecture guide' };
+    const result = parsePodcastEpisode({ ...episode, audio_url: null, created: null,
+        episode_profile: settings, transcript: null, outline: { title: 'Outline' } });
+    settings.name = 'Changed';
+    expect(result).toMatchObject({ episode_profile: { name: 'Lecture guide' }, transcript: null,
+        created: null, outline: { title: 'Outline' } });
+    expect(podcastAudioPath(result)).toBeNull();
+});

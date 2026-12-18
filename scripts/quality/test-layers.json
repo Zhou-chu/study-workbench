@@ -785,7 +785,7 @@
         "apps/web/src/i18n/podcast-messages.ts"
       ],
       "reason": "Direct producer DTO parsing, canonical audio path and retry predicates plus locale value contracts; no transport or stateful podcast workflow. Full test file reviewed; classification only, no test or coverage run.",
-      "sha256": "263d71014aa546b9ebf3a65fb155362341f97f236f41e37264df6c5845fc0ab9"
+      "sha256": "e0ecf2abb3c4b9db5028a03eed914299c84838ddf42e04c5f7a473de88456418"
     },
     {
       "path": "apps/web/src/features/library/podcast-download-name.test.ts",
