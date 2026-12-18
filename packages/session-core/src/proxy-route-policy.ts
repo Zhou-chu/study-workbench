@@ -207,7 +207,7 @@ export const PROXY_AUTH_BYTES = 8192
 export class ProxyFailure extends Error {
   constructor(readonly code: string, readonly status = proxyStatusForCode(code) ?? 502, readonly retryAfter?: number) { super(code) }
 }
-export function isProxyJsonObject(value: unknown): value is Record<string, unknown> { return !!value && typeof value === 'object' && !Array.isArray(value) }
+function isProxyJsonObject(value: unknown): value is Record<string, unknown> { return !!value && typeof value === 'object' && !Array.isArray(value) }
 /** Bounded incremental reads for auth JSON only; never used on an upload/SSE/download. */
 export async function readProxyBytes(body: ReadableStream<Uint8Array> | null, limit: number): Promise<Uint8Array> {
   if (!body) return new Uint8Array()
