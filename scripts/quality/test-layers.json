@@ -3773,6 +3773,15 @@
       "sha256": "047d6716b50ca21abcd12cec6c850ddda5b1113ef9e665bd407be19914fb2936"
     },
     {
+      "path": "tests/test_config_status_unit.py",
+      "layer": "unit",
+      "targets": [
+        "api/routers/config.py"
+      ],
+      "reason": "Direct config, version cache and health decisions with injected time, release lookup and repository query; no client, network or database.",
+      "sha256": "00b1617a44ce87fe4f71fb0fdc822931650cbc00b3b75c25b0d1e2148357a1d5"
+    },
+    {
       "path": "tests/test_connection_test_classification.py",
       "layer": "unit",
       "targets": [
