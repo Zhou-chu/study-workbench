@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GeneratePodcastDialog } from './GeneratePodcastDialog'
 import { podcastsApi } from '@/lib/api/podcasts'
 import { NotebookSelection } from './generate-podcast-selection'
@@ -44,7 +44,40 @@ function tree(open: boolean, onOpenChange: (value: boolean) => void, client: Que
   return <QueryClientProvider client={client}><GeneratePodcastDialog open={open} onOpenChange={onOpenChange} /></QueryClientProvider>
 }
 
-describe('podcast uncertain submission dialog', () => {
+beforeEach(() => {
+  showToast.mockClear()
+  vi.mocked(podcastsApi.generatePodcast).mockReset()
+})
+
+describe('podcast submission dialog', () => {
+  it('shows one result per attempt and keeps the draft available after a rejection', async () => {
+    const api = vi.mocked(podcastsApi.generatePodcast)
+    api.mockRejectedValueOnce(new Error('request rejected'))
+    api.mockResolvedValueOnce({
+      job_id: 'command:example', status: 'submitted', message: 'Queued',
+      episode_profile: 'Test profile', episode_name: 'My retained title',
+    })
+    const onOpenChange = vi.fn()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    render(tree(true, onOpenChange, client))
+    await fillDraft()
+    const generate = screen.getByRole('button', { name: 'podcasts.generate' })
+    fireEvent.click(generate)
+    await waitFor(() => expect(generate).toBeEnabled())
+    expect(api).toHaveBeenCalledTimes(1)
+    expect(showToast.mock.calls.map(([item]) => item.title)).toEqual(['podcasts.failedToStartGeneration'])
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('podcasts.episodeName')).toHaveValue('My retained title')
+    expect(screen.getByLabelText('context selection')).toHaveTextContent('full')
+
+    fireEvent.click(generate)
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(api).toHaveBeenCalledTimes(2)
+    expect(showToast.mock.calls.map(([item]) => item.title)).toEqual([
+      'podcasts.failedToStartGeneration', 'podcasts.generationStarted',
+    ])
+  })
+
   it('retains the draft on close/reopen and gates remounted new attempts without contradictory messages', async () => {
     const api = vi.mocked(podcastsApi.generatePodcast)
     const unknown = { response: { status: 409, data: { detail: {

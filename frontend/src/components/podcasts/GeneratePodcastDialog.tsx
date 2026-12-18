@@ -5,7 +5,7 @@ import { Loader2 } from 'lucide-react'
 import { useQueries } from '@tanstack/react-query'
 
 import { useNotebooks } from '@/lib/hooks/use-notebooks'
-import { hasUncertainCommandSubmission, isCommandSubmissionUnknown } from '@/lib/utils/command-submission'
+import { hasUncertainCommandSubmission } from '@/lib/utils/command-submission'
 import { useEpisodeProfiles, useGeneratePodcast } from '@/lib/hooks/use-podcasts'
 import { chatApi } from '@/lib/api/chat'
 import { sourcesApi } from '@/lib/api/sources'
@@ -439,18 +439,16 @@ export function GeneratePodcastDialog({ open, onOpenChange }: GeneratePodcastDia
 
       // mutateAsync resolves only after the mutation's onSuccess handler has
       // awaited the episode list refetch, so it is safe to close immediately.
-      await generatePodcast.mutateAsync(payload)
-
-      toast({
-        title: t('common.success'),
-        description: t('podcasts.podcastTaskStarted'),
-      })
+      try {
+        await generatePodcast.mutateAsync(payload)
+      } catch {
+        // The generation hook reports the outcome. Leave the draft intact.
+        return
+      }
 
       onOpenChange(false)
       resetState()
-    } catch (error) {
-      // The mutation already presented the localized uncertainty warning.
-      if (isCommandSubmissionUnknown(error)) return
+    } catch {
       toast({
         title: t('podcasts.generationFailed'),
         description: t('common.refreshPage'),

@@ -1912,7 +1912,7 @@
         "frontend/src/lib/utils/command-submission.ts"
       ],
       "reason": "Real generation hook/shared uncertainty latch survives unmount and gates explicit successor; APIs/content-selector fake, but cross-mount command ownership real.",
-      "sha256": "06a53ddceabf4f6f92db2d6f36dbaeaa8ee5c4dd0d3ee98e3165820855480dbd"
+      "sha256": "4d1439d666c1dd2085a812a6c4c91b343e99529d3ce93cc1b2bd46317e2af223"
     },
     {
       "path": "frontend/src/components/podcasts/ProfileActions.component.test.tsx",
