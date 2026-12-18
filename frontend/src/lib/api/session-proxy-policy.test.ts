@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sessionProxyRouteExamples as examples } from '../../test/fixtures/session-proxy-route-examples'
-import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, proxyFailureResponse, type RoutePolicy } from './session-proxy-policy'
+import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, proxyFailureResponse, observeProxyResourceError, type RoutePolicy } from './session-proxy-policy'
 
 const WEB_ORIGIN = 'https://workbench.example'
 const deviceEnv = () => {
@@ -234,5 +234,16 @@ describe('shared browser proxy failure responses', () => {
     expect(response.headers.get('cache-control')).toBe('no-store')
     expect(response.headers.get('x-content-type-options')).toBe('nosniff')
     expect(await response.json()).toEqual({ error: { code, message } })
+  })
+})
+
+describe('shared browser proxy session observation', () => {
+  it.each([200, 401])('preserves response bytes and observes only the applicable status (%s)', async status => {
+    const body = '{ "error": { "code": "ACCESS_EXPIRED" } }'
+    const response = new Response(body, { status, headers: { 'content-type': 'application/json; charset=utf-8' } })
+    const observed: string[] = []
+    const output = await observeProxyResourceError(response, 8192, code => observed.push(code))
+    expect(await new Response(output).text()).toBe(body)
+    expect(observed).toEqual(status === 401 ? ['ACCESS_EXPIRED'] : [])
   })
 })

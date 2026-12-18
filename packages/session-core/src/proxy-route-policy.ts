@@ -202,3 +202,41 @@ export function proxyFailureResponse(code: string, status?: number, retryAfter?:
   if (retryAfter !== undefined) headers.set('Retry-After', String(Math.max(1, Math.min(60, retryAfter))))
   return Response.json({ error: { code, message: code === 'CROSS_SITE_REQUEST' ? 'Cross-site request rejected.' : 'Request could not be completed.' } }, { status: actualStatus, headers })
 }
+
+/** Peek only bounded JSON 401 errors; reconstruct every original byte, including
+ * oversized/non-auth errors, without cloning or buffering resource streams. */
+export async function observeProxyResourceError(
+  response: Response, maxBytes: number, onObserved: (code: 'AUTH_REQUIRED' | 'ACCESS_EXPIRED') => void,
+): Promise<ReadableStream<Uint8Array> | null> {
+  if (response.status !== 401 || response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json' || !response.body) return response.body
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  let ended = false
+  try {
+    while (size <= maxBytes) {
+      const next = await reader.read()
+      if (next.done) { ended = true; break }
+      chunks.push(next.value); size += next.value.byteLength
+    }
+    if (ended && size <= maxBytes) {
+      const bytes = new Uint8Array(size)
+      let offset = 0
+      for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength }
+      try {
+        const value = JSON.parse(new TextDecoder().decode(bytes))
+        const code: unknown = value?.error?.code
+        if (code === 'AUTH_REQUIRED' || code === 'ACCESS_EXPIRED') onObserved(code)
+      } catch { /* Non-auth errors retain their original status and bytes. */ }
+    }
+  } catch (error) { reader.releaseLock(); throw error }
+  return new ReadableStream<Uint8Array>({
+    start(controller) { for (const chunk of chunks) controller.enqueue(chunk); if (ended) { reader.releaseLock(); controller.close() } },
+    async pull(controller) {
+      if (ended) return
+      try { const next = await reader.read(); if (next.done) { ended = true; reader.releaseLock(); controller.close() } else controller.enqueue(next.value) }
+      catch (error) { ended = true; reader.releaseLock(); controller.error(error) }
+    },
+    async cancel(reason) { if (!ended) { ended = true; try { await reader.cancel(reason) } finally { reader.releaseLock() } } },
+  })
+}

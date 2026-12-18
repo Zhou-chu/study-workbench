@@ -1,5 +1,5 @@
 import { matchBrowserApiRoute, type RoutePolicy } from '../../../../packages/session-core/src/proxy-route-policy'
-export { isAllowedWebRead, proxyResponseHeaders, proxyRetryAfter, PROXY_BASE_HEADERS, proxyFailureResponse, proxyStatusForCode, type RouteHeaderClass, type RouteKind, type RoutePolicy } from '../../../../packages/session-core/src/proxy-route-policy'
+export { isAllowedWebRead, proxyResponseHeaders, proxyRetryAfter, PROXY_BASE_HEADERS, proxyFailureResponse, proxyStatusForCode, observeProxyResourceError, type RouteHeaderClass, type RouteKind, type RoutePolicy } from '../../../../packages/session-core/src/proxy-route-policy'
 import { WEB_SESSION_PROTOCOL, type WebSessionMode } from '@/lib/types/config'
 
 export interface WebSessionConfig {

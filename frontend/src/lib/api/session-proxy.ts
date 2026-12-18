@@ -6,7 +6,7 @@ import {
   type AccessSnapshot, type AuthOutcome, type BffSessionOptions, type NativeCalls,
   type RecordRef,
 } from './bff-session-store'
-import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, PROXY_BASE_HEADERS as BASE_HEADERS, proxyFailureResponse as failure, proxyStatusForCode, type RoutePolicy, type WebSessionConfig } from './session-proxy-policy'
+import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRetryAfter, PROXY_BASE_HEADERS as BASE_HEADERS, proxyFailureResponse as failure, proxyStatusForCode, observeProxyResourceError, type RoutePolicy, type WebSessionConfig } from './session-proxy-policy'
 
 const AUTH_BYTES = 8192
 const LIST_BYTES = 262_144
@@ -164,41 +164,6 @@ async function upstreamError(response: Response): Promise<ProxyFailure> {
 function sessionList(body: Record<string, unknown>): Record<string, unknown> {
   if (!isSessionListReceipt(body)) throw new ProxyFailure('AUTH_UNAVAILABLE')
   return body
-}
-
-/** Peek only bounded JSON 401 errors; reconstruct every original byte, including
- * oversized/non-auth errors, without cloning or buffering resource streams. */
-async function observeResourceError(response: Response, snapshot: AccessSnapshot, store: BffSessionStore): Promise<ReadableStream<Uint8Array> | null> {
-  if (response.status !== 401 || !jsonType(response.headers) || !response.body) return response.body
-  const reader = response.body.getReader()
-  const chunks: Uint8Array[] = []
-  let size = 0
-  let ended = false
-  try {
-    while (size <= AUTH_BYTES) {
-      const next = await reader.read()
-      if (next.done) { ended = true; break }
-      chunks.push(next.value); size += next.value.byteLength
-    }
-    if (ended && size <= AUTH_BYTES) {
-      const bytes = new Uint8Array(size)
-      let offset = 0
-      for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength }
-      try {
-        const value = JSON.parse(new TextDecoder().decode(bytes))
-        if (['AUTH_REQUIRED', 'ACCESS_EXPIRED'].includes(value?.error?.code)) store.observeAuthFailure(snapshot, value.error.code)
-      } catch { /* Non-auth errors retain their original status and bytes. */ }
-    }
-  } catch (error) { reader.releaseLock(); throw error }
-  return new ReadableStream<Uint8Array>({
-    start(controller) { for (const chunk of chunks) controller.enqueue(chunk); if (ended) { reader.releaseLock(); controller.close() } },
-    async pull(controller) {
-      if (ended) return
-      try { const next = await reader.read(); if (next.done) { ended = true; reader.releaseLock(); controller.close() } else controller.enqueue(next.value) }
-      catch (error) { ended = true; reader.releaseLock(); controller.error(error) }
-    },
-    async cancel(reason) { if (!ended) { ended = true; try { await reader.cancel(reason) } finally { reader.releaseLock() } } },
-  })
 }
 
 export type ProxyOptions = {
@@ -364,7 +329,7 @@ export function createSessionProxy(config: WebSessionConfig, options: ProxyOptio
     if (!SAFE.has(req.method) && req.body) { init.body = req.body; init.duplex = 'half' }
     const upstream = await fetcher(`${config.internalOrigin}${path}`, init)
     if (isRedirect(upstream)) { cancelBody(upstream.body); throw new ProxyFailure('UPSTREAM_UNAVAILABLE', 502) }
-    const body = access ? await observeResourceError(upstream, access, store) : upstream.body
+    const body = access ? await observeProxyResourceError(upstream, AUTH_BYTES, code => store.observeAuthFailure(access, code)) : upstream.body
     return new Response(req.method === 'HEAD' || [204, 205, 304].includes(upstream.status) ? null : body,
       { status: upstream.status, headers: proxyResponseHeaders(upstream, route) })
   }
