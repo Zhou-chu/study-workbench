@@ -4555,6 +4555,16 @@
       "sha256": "6dead5bbfe374ce266ecd418d97dce40368dfca2407b33b85b5da3d31af26b70"
     },
     {
+      "path": "tests/test_insight_route_actions_unit.py",
+      "layer": "unit",
+      "targets": [
+        "api/routers/insights.py",
+        "open_notebook/utils/boundary_logging.py"
+      ],
+      "reason": "Direct insight handlers over injected domain records and storage failures; validates public DTOs and metadata-only logging without HTTP or persistence.",
+      "sha256": "037b33d6e605d4cf5a44212485b3462726c9ac0b4a90f78c3e1f2fdb1748acea"
+    },
+    {
       "path": "tests/test_insight_timestamp_migration_contract.py",
       "layer": "static-contract",
       "targets": [

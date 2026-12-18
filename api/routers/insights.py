@@ -1,5 +1,4 @@
 from fastapi import APIRouter, HTTPException
-from loguru import logger
 
 from api.models import NoteResponse, SaveAsNoteRequest, SourceInsightResponse
 from open_notebook.domain.notebook import SourceInsight
@@ -8,17 +7,23 @@ from open_notebook.exceptions import (
     NotFoundError,
     OpenNotebookError,
 )
+from open_notebook.utils.boundary_logging import log_boundary_failure
 
 router = APIRouter()
+
+
+async def _require_insight(insight_id: str) -> SourceInsight:
+    insight = await SourceInsight.get(insight_id)
+    if not insight:
+        raise HTTPException(status_code=404, detail="Insight not found")
+    return insight
 
 
 @router.get("/insights/{insight_id}", response_model=SourceInsightResponse)
 async def get_insight(insight_id: str):
     """Get a specific insight by ID."""
     try:
-        insight = await SourceInsight.get(insight_id)
-        if not insight:
-            raise HTTPException(status_code=404, detail="Insight not found")
+        insight = await _require_insight(insight_id)
 
         # Get source ID from the insight relationship
         source = await insight.get_source()
@@ -36,17 +41,15 @@ async def get_insight(insight_id: str):
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error fetching insight {insight_id}: {str(e)}")
-        raise HTTPException(status_code=500, detail="Error fetching insight")
+        log_boundary_failure("insight_get", e)
+        raise HTTPException(status_code=500, detail="Error fetching insight") from None
 
 
 @router.delete("/insights/{insight_id}")
 async def delete_insight(insight_id: str):
     """Delete a specific insight."""
     try:
-        insight = await SourceInsight.get(insight_id)
-        if not insight:
-            raise HTTPException(status_code=404, detail="Insight not found")
+        insight = await _require_insight(insight_id)
 
         await insight.delete()
 
@@ -56,17 +59,15 @@ async def delete_insight(insight_id: str):
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error deleting insight {insight_id}: {str(e)}")
-        raise HTTPException(status_code=500, detail="Error deleting insight")
+        log_boundary_failure("insight_delete", e)
+        raise HTTPException(status_code=500, detail="Error deleting insight") from None
 
 
 @router.post("/insights/{insight_id}/save-as-note", response_model=NoteResponse)
 async def save_insight_as_note(insight_id: str, request: SaveAsNoteRequest):
     """Convert an insight to a note."""
     try:
-        insight = await SourceInsight.get(insight_id)
-        if not insight:
-            raise HTTPException(status_code=404, detail="Insight not found")
+        insight = await _require_insight(insight_id)
 
         # Use the existing save_as_note method from the domain model
         note = await insight.save_as_note(request.notebook_id)
@@ -89,5 +90,7 @@ async def save_insight_as_note(insight_id: str, request: SaveAsNoteRequest):
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error saving insight {insight_id} as note: {str(e)}")
-        raise HTTPException(status_code=500, detail="Error saving insight as note")
+        log_boundary_failure("insight_save_as_note", e)
+        raise HTTPException(
+            status_code=500, detail="Error saving insight as note"
+        ) from None

@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep raw storage exception details out of logs when viewing, deleting or saving an insight as a note.
+
 - Do not display malformed model metadata as chat or Ask answers; discard it during partial answer synthesis.
 
 - Disable saving a podcast profile edit when the profile to edit is missing; cancellation remains available.
