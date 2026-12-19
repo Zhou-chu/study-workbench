@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Keep source identifiers and raw storage errors out of logs when saving source metadata fails.
+- Keep source identifiers and raw storage errors out of logs when saving source metadata or recording a source view fails. A failed view stamp does not prevent opening the source.
 
 - Show a clear embedding submission error without internal diagnostics; leave unconfirmed submissions marked uncertain.
 

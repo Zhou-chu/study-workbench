@@ -5561,7 +5561,7 @@
         "api/routers/sources.py"
       ],
       "reason": "Direct router function/projection calls; Source.get, progress, repo_query, reconcile and dispatch boundaries are stubbed. No ASGI client or real database/provider.",
-      "sha256": "4955a9a111590f1c826a99750cbe573706355257fd4cc35ce74d3ea0d91b9dc8"
+      "sha256": "ae040ab9fc667571a435c28326f85d99e8839429dae1bbf3315ffd8846ad225e"
     },
     {
       "path": "tests/test_source_input_policy_unit.py",
@@ -5618,7 +5618,7 @@
         "api/routers/sources.py"
       ],
       "reason": "Real source-open and download metadata decisions with domain storage/status/queue and filesystem checks replaced. FileResponse is constructed only. Offline import initializes isolated configuration and commands; not zero import effects or real HTTP/file streaming.",
-      "sha256": "3d417e8ce8db08adf8cee784f39c1798861e77822f9f8fdda5482924108d4b7b"
+      "sha256": "d46a4ee0e298c49ae0931253689843e649d55070ae4c8eb5e7895491fa7209c5"
     },
     {
       "path": "tests/test_source_path_containment.py",

@@ -154,7 +154,7 @@ async def _stamp_source_view(source_id: str) -> None:
             {"source_id": ensure_record_id(source_id)},
         )
     except Exception as e:
-        logger.warning(f"Failed to stamp last_viewed_at for source {source_id}: {e}")
+        log_boundary_failure("source_view_stamp", e, level="WARNING")
 
 
 def generate_unique_filename(original_filename: str, upload_folder: str) -> str:

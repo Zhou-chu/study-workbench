@@ -448,3 +448,4 @@ async def test_metadata_update_failure_logs_only_exception_type(monkeypatch, sta
     assert SECRET not in output
     assert "source:synthetic" not in output
     assert "exception_type=RuntimeError" in output
+    assert "operation=source_update" in output

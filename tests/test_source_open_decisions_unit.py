@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from fastapi import HTTPException
 from fastapi.responses import FileResponse
+from loguru import logger
 from surrealdb import RecordID
 
 from api.routers import sources as mod
@@ -301,3 +302,48 @@ async def test_original_lookup_failure_uses_endpoint_error(b, action, detail):
         else:
             await mod.download_source_file("source:one")
     assert caught.value.status_code == 500 and caught.value.detail == detail
+
+
+async def test_stamp_failure_keeps_source_open_and_logs_only_metadata(b):
+    raw = "synthetic storage connection detail"
+    original_query = b.query.side_effect
+
+    async def failing_stamp(sql, params):
+        if sql.startswith("UPDATE"):
+            raise RuntimeError(raw)
+        return await original_query(sql, params)
+
+    b.query.side_effect = failing_stamp
+    records = []
+    sink = logger.add(lambda message: records.append(str(message)), level="WARNING")
+    try:
+        result = await mod.get_source("source:one")
+    finally:
+        logger.remove(sink)
+    assert result.full_text == "保留内容"
+    assert result.notebooks == ["notebook:a", "notebook:b"]
+    output = "".join(records)
+    assert raw not in output
+    assert "source:one" not in output
+    assert "operation=source_view_stamp" in output
+    assert "exception_type=RuntimeError" in output
+
+
+async def test_legacy_status_does_not_query_processing_queue(b):
+    result = await mod.get_source_status("source:one")
+    assert result.status is None
+    assert result.command_id is None
+    assert result.processing_info is None
+    b.reconcile.assert_not_awaited()
+    b.status.assert_not_awaited()
+
+
+async def test_status_unresolved_attempt_ignores_previous_command(b):
+    b.source.command = "command:old"
+    b.source.processing_attempt = {"token": "attempt:next"}
+    result = await mod.get_source_status("source:one")
+    assert result.status == "unknown"
+    assert result.command_id is None
+    assert result.processing_info == {"submission_unknown": True}
+    b.reconcile.assert_awaited_once_with(b.source)
+    b.status.assert_not_awaited()

@@ -13,6 +13,8 @@ _OPERATIONS = frozenset(
         "llm_error_classification",
         "model_list",
         "source_get",
+        "source_update",
+        "source_view_stamp",
         "source_list",
         "podcast_job_status",
         "podcast_episode_list",
