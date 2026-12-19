@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from api.web_discovery_service import WebDiscoveryService, _digest
-from open_notebook.exceptions import InvalidInputError
+from open_notebook.exceptions import ExternalServiceError, InvalidInputError
 
 
 class MemoryStore:
@@ -242,6 +242,8 @@ async def test_cancellation_leaves_durable_job_and_does_not_claim_failure(harnes
     assert caught.value is error
     job = h.store.rows["job", h.jid]
     assert job["state"] == "queued" and job["error"] is None
+    with pytest.raises(ExternalServiceError, match="WEB_IMPORT_OUTCOME_UNKNOWN"):
+        await finish(h)
     assert h.service.submit.await_count == 1 and not h.store.locked
 
 
@@ -304,3 +306,31 @@ async def test_repeated_finish_reuses_saved_version_and_worker_ack(harness):
     h.service.evidence.resolve_file.assert_awaited_once_with(h.vid)
     assert h.service.submit.await_count == 1
     assert len([e for e in h.events if e[:2] == ("put", "job") and e[2]]) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("committed", [False, True])
+async def test_confirmed_dispatch_survives_receipt_write_failure(harness, committed):
+    h = harness
+    real_put = h.store.put
+
+    async def put(kind, identity, value, **kwargs):
+        if kind == "job" and value.get("worker_job_id"):
+            if committed:
+                await real_put(kind, identity, value, **kwargs)
+            raise RuntimeError("synthetic job receipt write failure")
+        await real_put(kind, identity, value, **kwargs)
+
+    h.store.put = put
+    result = await finish(h)
+    job = h.store.rows["job", h.jid]
+    assert result.state == "queued" and result.warning is None
+    assert job["state"] == "queued" and not job.get("error")
+    # Simulate reopening before either import report was written.
+    if committed:
+        assert (await finish(h)).state == "queued"
+    else:
+        with pytest.raises(ExternalServiceError, match="WEB_IMPORT_OUTCOME_UNKNOWN"):
+            await finish(h)
+    h.service.submit.assert_awaited_once()
+    h.service.evidence.ingest.assert_awaited_once()

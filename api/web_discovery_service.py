@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
+from loguru import logger
+
 from api.web_discovery_contracts import (
     WebIdempotencyConflict,
     WebImportRequest,
@@ -447,48 +449,67 @@ class WebDiscoveryService:
             job_id=job_id,
             url=checkpoint["url"],
         )
-        if not job.get("worker_job_id"):
-            try:
-                async with self.store.project_lock(notebook_id):
-                    current = await self.store.get("job", job_id) or job
-                    if current.get("state") in {"running", "succeeded"}:
-                        return response
-                    if current.get("state") == "cancelled_local":
-                        response.state = "saved"
-                        response.warning = "WEB_EXTRACTION_NOT_QUEUED"
-                        return response
-                    job = current | {"state": "queued", "error": None}
-                    await self.store.put("job", job_id, job)
-                worker_id = await self.submit(
-                    "extract_evidence",
-                    {
-                        "source_version_id": version["source_version_id"],
-                        "job_id": job_id,
-                    },
-                )
-                async with self.store.project_lock(notebook_id):
-                    current = await self.store.get("job", job_id) or job
+        async with self.store.project_lock(notebook_id):
+            job = await self.store.get("job", job_id) or job
+            if job.get("worker_job_id") or job.get("state") in {"running", "succeeded"}:
+                return response
+            if job.get("state") == "cancelled_local":
+                response.state = "saved"
+                response.warning = "WEB_EXTRACTION_NOT_QUEUED"
+                return response
+            if job.get("submission_state") == "unknown":
+                raise ExternalServiceError("WEB_IMPORT_OUTCOME_UNKNOWN")
+            # Persist the attempt before dispatch so restart cannot enqueue again
+            # if neither the queue receipt nor the import report is committed.
+            job = job | {
+                "state": "queued",
+                "error": None,
+                "submission_state": "unknown",
+            }
+            await self.store.put("job", job_id, job)
+        try:
+            worker_id = await self.submit(
+                "extract_evidence",
+                {
+                    "source_version_id": version["source_version_id"],
+                    "job_id": job_id,
+                },
+            )
+        except Exception:
+            async with self.store.project_lock(notebook_id):
+                current = await self.store.get("job", job_id) or job
+                if current.get("worker_job_id") or current.get("state") in {
+                    "running",
+                    "succeeded",
+                }:
+                    return response
+                response.state = "saved"
+                response.warning = "WEB_EXTRACTION_NOT_QUEUED"
+                if current.get("state") != "cancelled_local":
                     await self.store.put(
-                        "job", job_id, current | {"worker_job_id": worker_id}
-                    )
-            except Exception:
-                async with self.store.project_lock(notebook_id):
-                    current = await self.store.get("job", job_id) or job
-                    if current.get("state") in {"running", "succeeded"}:
-                        return response
-                    response.state = "saved"
-                    response.warning = "WEB_EXTRACTION_NOT_QUEUED"
-                    if current.get("state") != "cancelled_local":
-                        await self.store.put(
-                            "job",
-                            job_id,
-                            current
-                            | {
-                                "state": "failed",
-                                "error": {
-                                    "code": response.warning,
-                                    "message": response.warning,
-                                },
+                        "job",
+                        job_id,
+                        current
+                        | {
+                            "state": "failed",
+                            "submission_state": "not_submitted",
+                            "error": {
+                                "code": response.warning,
+                                "message": response.warning,
                             },
-                        )
+                        },
+                    )
+            return response
+        try:
+            async with self.store.project_lock(notebook_id):
+                current = await self.store.get("job", job_id) or job
+                await self.store.put(
+                    "job",
+                    job_id,
+                    current
+                    | {"worker_job_id": worker_id, "submission_state": "confirmed"},
+                )
+        except Exception:
+            # Queue acceptance is not undone by a local receipt failure.
+            logger.warning("web_extraction_receipt_not_persisted")
         return response

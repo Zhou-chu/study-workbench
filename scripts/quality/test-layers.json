@@ -6752,7 +6752,7 @@
         "api/evidence_service.py"
       ],
       "reason": "Real checkpoint path writes/dedupe and parser extraction of owned disposable files with synthetic provider and queue; no real external service.",
-      "sha256": "6b294ceb037df6a5e02f0c3996764bd17b9d1ab2ef575cc29a21d750bc55c339"
+      "sha256": "fe0cd722b7638d98904e64eac898e5785b28d788c7fba38a33beb4bcdce68721"
     },
     {
       "path": "tests/test_web_finish_unit.py",
@@ -6761,7 +6761,7 @@
         "api/web_discovery_service.py"
       ],
       "reason": "Real finish/cache policies with copy-on-read memory store, source/evidence/submission boundaries replaced; no filesystem checkpoints, provider or worker.",
-      "sha256": "37ad18735e41c495514680084864dafd0c40737f02d1c5f9039ba8f33c2951d9"
+      "sha256": "c3c9d9f605e6626f4a0b6bba04ac2ff8fa278fdfbb786eb997df2b0556eac63a"
     },
     {
       "path": "tests/test_web_import_decisions_unit.py",

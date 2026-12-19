@@ -371,3 +371,37 @@ async def test_real_evidence_pipeline_retains_web_provenance_and_model_free_extr
     duplicate = await service.import_source("notebook:a", request())
     assert duplicate.source_version_id == result.source_version_id
     assert service.provider.scrape.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_recovers_confirmed_import_after_worker_and_import_receipt_write_loss(
+    service,
+):
+    real_put = service.store.put
+    job_id = None
+
+    async def put(kind, identity, value, **kwargs):
+        nonlocal job_id
+        if kind == "job" and value.get("worker_job_id"):
+            job_id = identity
+            raise RuntimeError("synthetic worker receipt persistence failure")
+        if kind == "import_report" and value.get("state") == "completed":
+            raise RuntimeError("synthetic import report persistence failure")
+        return await real_put(kind, identity, value, **kwargs)
+
+    service.store.put = put
+    with pytest.raises(ExternalServiceError, match="WEB_IMPORT_OUTCOME_UNKNOWN"):
+        await service.import_source("notebook:a", request())
+    service.store.put = real_put
+    with pytest.raises(ExternalServiceError, match="WEB_IMPORT_OUTCOME_UNKNOWN"):
+        await service.import_source("notebook:a", request())
+
+    assert job_id is not None
+    job = await service.store.get("job", job_id)
+    assert job["state"] == "queued"
+    await real_put("job", job_id, job | {"state": "running"})
+    result = await service.import_source("notebook:a", request())
+    assert result.state == "queued" and result.job_id == job_id
+    service.provider.scrape.assert_awaited_once()
+    service.evidence.ingest.assert_awaited_once()
+    service.submit.assert_awaited_once()

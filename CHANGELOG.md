@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Preserve confirmed extraction dispatch when a web import cannot save its worker receipt, and prevent duplicate dispatch when resuming without a durable receipt.
+
 - Keep submitted values and unexpected validator exception text out of source form logs while keeping the existing field-specific error messages.
 
 - Keep the last extracted source text when a replay confirms that a newer PDF could not be parsed. The newer version remains marked failed.
