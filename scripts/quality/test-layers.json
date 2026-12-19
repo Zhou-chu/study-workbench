@@ -4451,6 +4451,15 @@
       "sha256": "361021b3e342eaecba3cb31998a2b9affaa94a48ed273b6f25805c3290df1ee7"
     },
     {
+      "path": "tests/test_evidence_upload_policy_unit.py",
+      "layer": "unit",
+      "targets": [
+        "api/routers/evidence.py"
+      ],
+      "reason": "Direct upload route decisions with explicit in-memory replacements for bytes, repository, parser and queue; no HTTP, filesystem or external process.",
+      "sha256": "71ef1f3be27b58992768987ee8a557a3228e3e0f5c64cd0d021d53d98963d799"
+    },
+    {
       "path": "tests/test_explicit_credential_routing.py",
       "layer": "unit",
       "targets": [
