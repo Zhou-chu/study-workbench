@@ -5571,7 +5571,7 @@
         "api/models.py"
       ],
       "reason": "Direct form parsing and content-state policy with real DTO validation; URL, resolved filesystem observation and header detector replaced. No ASGI, real DNS or disk containment proof.",
-      "sha256": "c11971311704d4c12cc286c4fe5484b6d0760b7733291971146813c091bae643"
+      "sha256": "214461c0a6d3ffcb3c7d3548956c235429ae61e5556a512cbd999cc828e1eb6c"
     },
     {
       "path": "tests/test_source_insight_decisions_unit.py",

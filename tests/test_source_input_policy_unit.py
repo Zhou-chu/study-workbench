@@ -86,16 +86,43 @@ def test_legacy_notebook_is_normalized_without_losing_original_field():
     assert row.notebooks == ["notebook:legacy"]
 
 
+@pytest.fixture
+def source_form_diagnostics():
+    messages = []
+    sink = m.logger.add(lambda event: messages.append(event.record["message"]))
+    try:
+        yield messages
+    finally:
+        m.logger.remove(sink)
+
+
 @pytest.mark.parametrize("field", ["notebooks", "transformations"])
-def test_invalid_json_field_returns_specific_422(field):
+def test_invalid_json_field_returns_specific_422(field, source_form_diagnostics):
+    private_value = "[private synthetic draft"
     with pytest.raises(HTTPException) as caught:
         if field == "notebooks":
-            form(notebooks="[malformed")
+            form(notebooks=private_value)
         else:
             assert field == "transformations"
-            form(transformations="[malformed")
+            form(transformations=private_value)
     assert caught.value.status_code == 422
     assert caught.value.detail == "Invalid JSON in " + field + " field"
+    assert source_form_diagnostics
+    assert all(private_value not in event for event in source_form_diagnostics)
+    assert any(field in event for event in source_form_diagnostics)
+
+
+def test_unexpected_form_failure_does_not_log_exception_contents(
+    monkeypatch, source_form_diagnostics
+):
+    private_value = "private synthetic validator message"
+    failure = RuntimeError(private_value)
+    monkeypatch.setattr(m, "SourceCreate", Mock(side_effect=failure))
+    with pytest.raises(RuntimeError) as caught:
+        form()
+    assert caught.value is failure
+    assert source_form_diagnostics
+    assert all(private_value not in event for event in source_form_diagnostics)
 
 
 @pytest.mark.parametrize(

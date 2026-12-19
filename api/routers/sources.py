@@ -256,7 +256,7 @@ def parse_source_form_data(
         try:
             notebooks_list = json.loads(notebooks)
         except json.JSONDecodeError:
-            logger.error(f"Invalid JSON in notebooks field: {notebooks}")
+            logger.warning("source_form_invalid_json field=notebooks")
             raise HTTPException(
                 status_code=422, detail="Invalid JSON in notebooks field"
             )
@@ -266,7 +266,7 @@ def parse_source_form_data(
         try:
             transformations_list = json.loads(transformations)
         except json.JSONDecodeError:
-            logger.error(f"Invalid JSON in transformations field: {transformations}")
+            logger.warning("source_form_invalid_json field=transformations")
             raise HTTPException(
                 status_code=422, detail="Invalid JSON in transformations field"
             )
@@ -288,10 +288,10 @@ def parse_source_form_data(
         )
     except ValidationError as e:
         errors = "; ".join(err.get("msg", "invalid value") for err in e.errors())
-        logger.error(f"Invalid source form data: {errors}")
+        logger.warning("source_form_validation_rejected")
         raise HTTPException(status_code=422, detail=f"Invalid source data: {errors}")
-    except Exception as e:
-        logger.error(f"Failed to create SourceCreate instance: {e}")
+    except Exception:
+        logger.error("source_form_validation_failed")
         raise
 
     return source_data, file
