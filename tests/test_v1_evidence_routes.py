@@ -272,6 +272,49 @@ async def test_worker_queue_failure_preserves_downloadable_original_and_failed_j
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("worker_state", ["queued", "running", "succeeded"])
+@pytest.mark.parametrize("receipt_committed", [False, True])
+async def test_confirmed_queue_submission_survives_receipt_write_error(
+    routes, monkeypatch, worker_state, receipt_committed
+):
+    original_put = routes.store.put
+
+    async def accepted(command, args):
+        routes.queue.append((command, args.copy()))
+        job_id = args["job_id"]
+        job = await routes.store.get("job", job_id)
+        job["state"] = worker_state
+        if worker_state == "succeeded":
+            job["result"] = {"extraction_id": "extraction:published"}
+        await original_put("job", job_id, job)
+        return "command:accepted"
+
+    async def interrupted_put(kind, identity, value, create_only=False):
+        if kind == "job" and value.get("worker_job_id"):
+            if receipt_committed:
+                await original_put(kind, identity, value, create_only=create_only)
+            raise RuntimeError("private receipt write error")
+        return await original_put(kind, identity, value, create_only=create_only)
+
+    monkeypatch.setattr(routes.module, "submit_job", accepted)
+    monkeypatch.setattr(routes.store, "put", interrupted_put)
+    response = await upload(routes, source_id=None)
+    assert response.status_code == 200
+    assert "private" not in response.text
+    value = response.json()
+    job = await routes.store.get("job", value["job_id"])
+    assert job["state"] == worker_state
+    assert "error" not in job
+    assert job.get("worker_job_id") == (
+        "command:accepted" if receipt_committed else None
+    )
+    if worker_state == "succeeded":
+        assert job["result"] == {"extraction_id": "extraction:published"}
+    assert (await upload(routes, source_id=None)).json() == value
+    assert len(routes.queue) == 1
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("source_id", [None, "source:a"])
 @pytest.mark.parametrize("committed", [False, True])
 async def test_unknown_upload_commit_retains_source_and_bytes_without_queuing(

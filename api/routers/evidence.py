@@ -7,6 +7,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, File, Form, Query, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse, StreamingResponse
+from loguru import logger
 from pydantic import BaseModel, Field, model_validator
 
 from api.evidence_indexing import EvidenceIndexingService, IndexRequest, PreviewRequest
@@ -204,12 +205,6 @@ async def upload(
                 "extract_evidence",
                 {"source_version_id": version["source_version_id"], "job_id": job_id},
             )
-            async with store.project_lock(notebook_id):
-                current = await store.get("job", job_id)
-                if current is None:
-                    raise NotFoundError("Extraction job not found")
-                current["worker_job_id"] = worker_id
-                await store.put("job", job_id, current)
         except Exception:
             job.update(
                 state="failed",
@@ -219,6 +214,18 @@ async def upload(
                 },
             )
             await store.put("job", job_id, job)
+        else:
+            try:
+                async with store.project_lock(notebook_id):
+                    current = await store.get("job", job_id)
+                    if current is None:
+                        raise NotFoundError("Extraction job not found")
+                    current["worker_job_id"] = worker_id
+                    await store.put("job", job_id, current)
+            except Exception:
+                # The command is already queued. The worker uses the durable
+                # local job ID; a missing command receipt cannot undo its state.
+                logger.warning("evidence_upload_worker_receipt_not_recorded")
         return {
             "source_id": source.id,
             "source_version_id": version["source_version_id"],
