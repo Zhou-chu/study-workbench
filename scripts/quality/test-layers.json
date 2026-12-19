@@ -4421,7 +4421,7 @@
         "api/routers/evidence.py"
       ],
       "reason": "Real exact reader selector, cross-identity and citation-result projection with EvidenceService and EvidenceReadContext boundary doubles. FileResponse only constructed, not sent. No real citation engine, filesystem integrity or browser acceptance.",
-      "sha256": "ecba0f9331dc1f8f47ec58b50032834186aa01fe75d59b7c72d89f1419f77b0a"
+      "sha256": "f471776678e5fa2890a64d9738623e6cf03907991a184eb45e51a177c963c028"
     },
     {
       "path": "tests/test_evidence_repository_receipts_unit.py",

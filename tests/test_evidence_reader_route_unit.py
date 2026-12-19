@@ -66,7 +66,15 @@ async def test_reader_uses_exact_selector_and_projects_citation_verdict(
     result = await routes.version(VERSION, evidence_id, extraction_id)
     selected = None if selector == "current" else "ex_old"
     assert result == {
-        "version": {"source_version_id": VERSION, "source_title": "资料"},
+        "version": {
+            "source_version_id": VERSION,
+            "source_title": "资料",
+            **(
+                {}
+                if selected is None
+                else {"page_count": None, "warnings": [], "evidence_count": 0}
+            ),
+        },
         "extraction": reader.current if selected is None else reader.historic,
         "evidence": [
             {**reader.row, "reference_validity": "verified", "reference_reason": None}
@@ -234,3 +242,33 @@ async def test_download_rejects_unsupported_mime_before_resolving_bytes(reader, 
 async def test_versions_returns_saved_identity_list(reader):
     assert await routes.versions("source:fixture") == [{"source_version_id": VERSION}]
     reader.service.versions.assert_awaited_once_with("source:fixture")
+
+
+@pytest.mark.parametrize("historic_fields", [True, False])
+async def test_historical_reader_metadata_describes_selected_extraction(
+    reader, historic_fields
+):
+    current_metadata = {
+        "page_count": 15,
+        "warnings": ["current extraction"],
+        "evidence_count": 3,
+    }
+    reader.service.version.return_value.update(
+        current_extraction_id="ex_current", **current_metadata
+    )
+    if historic_fields:
+        reader.historic.update(
+            page_count=2, warnings=["historical extraction"], evidence_ids=["ev_old"]
+        )
+    if not historic_fields:
+        reader.service.list_evidence.return_value = []
+    result = await routes.version(VERSION, "ev_old")
+    reader.service.evidence.assert_awaited_once_with("ev_old", _reads=reader.reads)
+    expected = (
+        {"page_count": 2, "warnings": ["historical extraction"], "evidence_count": 1}
+        if historic_fields
+        else {"page_count": None, "warnings": [], "evidence_count": 0}
+    )
+    assert {key: result["version"][key] for key in expected} == expected
+    assert result["version"]["current_extraction_id"] == "ex_current"
+    assert result["extraction"]["extraction_id"] == "ex_old"

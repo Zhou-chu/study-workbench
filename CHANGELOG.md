@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Show the page count, warnings and citation count for the selected historical extraction rather than the latest extraction.
+
 - Keep source identifiers and raw storage errors out of logs when saving source metadata or recording a source view fails. A failed view stamp does not prevent opening the source.
 
 - Show a clear embedding submission error without internal diagnostics; leave unconfirmed submissions marked uncertain.
