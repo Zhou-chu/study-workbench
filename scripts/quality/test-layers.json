@@ -4322,6 +4322,16 @@
       "sha256": "4af448f1c0895206c570fc29aa5f7ce1db439a4127c5aa42040b7567185f1a68"
     },
     {
+      "path": "tests/test_evidence_read_write_routes_unit.py",
+      "layer": "unit",
+      "targets": [
+        "api/routers/evidence.py",
+        "open_notebook/config.py"
+      ],
+      "reason": "Direct evidence search, original response metadata and note write decisions; service and persistence seams are replaced, and no HTTP, files or models run.",
+      "sha256": "e51f3cab029b81eb5b1e71615d05d0b0bbdf01899f4528e539237782c73c552e"
+    },
+    {
       "path": "tests/test_evidence_repository_scope_unit.py",
       "layer": "unit",
       "targets": [
