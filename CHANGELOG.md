@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep storage exception details out of notebook list, detail and recent-history errors and logs.
+
 - Keep confirmed source creation and retry receipts when polling newly queued command status fails.
 
 - Preserve actual extraction progress, completed results and cancellations when an original upload loses its queue response.

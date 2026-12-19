@@ -19,6 +19,7 @@ from open_notebook.exceptions import (
     NotFoundError,
     OpenNotebookError,
 )
+from open_notebook.utils.boundary_logging import log_boundary_failure
 
 router = APIRouter()
 
@@ -127,10 +128,10 @@ async def get_notebooks(
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error fetching notebooks: {str(e)}")
+        log_boundary_failure("notebook_list_read", e)
         raise HTTPException(
-            status_code=500, detail=f"Error fetching notebooks: {str(e)}"
-        )
+            status_code=500, detail="Error fetching notebooks"
+        ) from None
 
 
 @router.post("/notebooks", response_model=NotebookResponse)
@@ -204,12 +205,10 @@ async def get_recently_viewed(
     except OpenNotebookError:
         raise
     except Exception as e:
-        # Log full context server-side; return a generic message so internal
-        # details are not leaked to clients.
-        logger.exception(f"Error fetching recently viewed items: {e}")
+        log_boundary_failure("notebook_recent_read", e)
         raise HTTPException(
             status_code=500, detail="Error fetching recently viewed items"
-        )
+        ) from None
 
 
 @router.get(
@@ -277,10 +276,8 @@ async def get_notebook(notebook_id: str):
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error fetching notebook {notebook_id}: {str(e)}")
-        raise HTTPException(
-            status_code=500, detail=f"Error fetching notebook: {str(e)}"
-        )
+        log_boundary_failure("notebook_detail_read", e)
+        raise HTTPException(status_code=500, detail="Error fetching notebook") from None
 
 
 @router.put("/notebooks/{notebook_id}", response_model=NotebookResponse)

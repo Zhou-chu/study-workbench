@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import HTTPException
+from loguru import logger
 
 from api.models import NotebookCreate, NotebookUpdate
 from api.routers import notebooks as target
@@ -185,17 +186,33 @@ async def test_navigation_query_failure_preserves_http_or_returns_server_failure
         else RuntimeError("Synthetic private failure")
     )
     query.side_effect = error
-    with pytest.raises(HTTPException) as caught:
-        if operation == "list":
-            await target.get_notebooks(archived=None, order_by="name asc")
-        elif operation == "detail":
-            await target.get_notebook("notebook:one")
-        else:
-            await target.get_recently_viewed(limit=3)
+    messages: list[str] = []
+    sink = logger.add(
+        messages.append, format="{message}", backtrace=False, diagnose=False
+    )
+    try:
+        with pytest.raises(HTTPException) as caught:
+            if operation == "list":
+                await target.get_notebooks(archived=None, order_by="name asc")
+            elif operation == "detail":
+                await target.get_notebook("notebook:one")
+            else:
+                await target.get_recently_viewed(limit=3)
+    finally:
+        logger.remove(sink)
     if kind == "http":
         assert caught.value is error
     else:
         assert caught.value.status_code == 500
-        if operation == "recent":
-            assert "Synthetic private failure" not in caught.value.detail
+        assert (
+            caught.value.detail
+            == {
+                "list": "Error fetching notebooks",
+                "detail": "Error fetching notebook",
+                "recent": "Error fetching recently viewed items",
+            }[operation]
+        )
+        assert f"operation=notebook_{operation}_read" in "".join(messages)
+        assert "Synthetic private failure" not in "".join(messages)
+        assert "notebook:one" not in "".join(messages)
     query.assert_awaited_once()
