@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Show a retry message rather than internal diagnostics for unexpected search and Ask setup failures.
+
 - Show a single result when submitting a podcast and preserve the draft after a rejected attempt.
 
 - Do not queue podcast generation with a notebook ID in place of missing or unreadable notebook text.

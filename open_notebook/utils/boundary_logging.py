@@ -62,6 +62,8 @@ _OPERATIONS = frozenset(
         "model_count",
         "model_by_provider",
         "model_auto_assign",
+        "search_query",
+        "ask_request",
         "ask_stream",
         "source_chat_stream",
         "default_model_load",

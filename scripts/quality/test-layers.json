@@ -8063,10 +8063,11 @@
       "path": "tests/test_search_router_unit.py",
       "layer": "unit",
       "targets": [
-        "api/routers/search.py"
+        "api/routers/search.py",
+        "open_notebook/utils/boundary_logging.py"
       ],
-      "reason": "Direct ask route and SSE policy with fake scope, model registry and graph; no ASGI transport, database or model provider.",
-      "sha256": "4360a049bde15687599305d76d65276e837cfd10470770a8ea42814a536aeb74"
+      "reason": "Direct search and Ask route/SSE/error policy with fake scope, model registry and graph; no ASGI transport, database or model provider.",
+      "sha256": "586f4d2e4a3e79f49f7524e778ef4fadb81c9b4c6b9baafa85bad16830a44998"
     }
   ]
 }

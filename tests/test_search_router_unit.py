@@ -3,8 +3,9 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from loguru import logger
 
-from api.models import AskRequest
+from api.models import AskRequest, SearchRequest
 from api.routers import search
 
 pytestmark = pytest.mark.asyncio
@@ -168,3 +169,91 @@ async def test_simple_ask_with_no_final_answer_reports_failure(
         await search.ask_knowledge_base_simple(ask_request)
     assert exc.value.status_code == 500
     assert exc.value.detail == "No answer generated"
+
+
+@pytest.mark.parametrize("search_type", ["text", "vector"])
+async def test_search_keeps_scope_and_requested_result_types(
+    search_type, dependencies, monkeypatch
+):
+    _, _, embedding = dependencies
+    text_search = AsyncMock(return_value=[{"id": "source:one"}])
+    vector_search = AsyncMock(return_value=[{"id": "source:one"}])
+    monkeypatch.setattr(search, "text_search", text_search)
+    monkeypatch.setattr(search, "vector_search", vector_search)
+    value = await search.search_knowledge_base(
+        SearchRequest(
+            query="outline",
+            type=search_type,
+            notebook_ids=["notebook:class"],
+            limit=8,
+            search_sources=True,
+            search_notes=False,
+            minimum_score=0.42,
+        )
+    )
+    expected = dict(
+        keyword="outline",
+        results=8,
+        source=True,
+        note=False,
+        notebook_ids=["notebook:class"],
+    )
+    if search_type == "text":
+        text_search.assert_awaited_once_with(**expected)
+        vector_search.assert_not_awaited()
+        embedding.assert_not_awaited()
+    else:
+        vector_search.assert_awaited_once_with(**expected, minimum_score=0.42)
+        text_search.assert_not_awaited()
+        embedding.assert_awaited_once()
+    assert value.model_dump() == {
+        "results": [{"id": "source:one"}],
+        "total_count": 1,
+        "search_type": search_type,
+    }
+
+
+@pytest.mark.parametrize("error_type", [search.DatabaseOperationError, RuntimeError])
+async def test_lookup_failure_logs_a_category_and_returns_a_readable_error(
+    error_type, dependencies, monkeypatch
+):
+    internal = "internal search diagnostic"
+    monkeypatch.setattr(
+        search, "text_search", AsyncMock(side_effect=error_type(internal))
+    )
+    messages: list[str] = []
+    sink = logger.add(lambda entry: messages.append(str(entry)))
+    try:
+        with pytest.raises(search.HTTPException) as exc:
+            await search.search_knowledge_base(SearchRequest(query="outline"))
+    finally:
+        logger.remove(sink)
+    assert exc.value.status_code == 500
+    assert exc.value.detail == "Search failed. Please try again."
+    assert any(
+        "operation=search_query" in line and error_type.__name__ in line
+        for line in messages
+    )
+    assert not any(internal in line for line in messages)
+
+
+@pytest.mark.parametrize("handler", ["ask_knowledge_base", "ask_knowledge_base_simple"])
+async def test_ask_setup_failure_has_the_same_public_message_for_both_routes(
+    handler, ask_request, dependencies
+):
+    _, get, _ = dependencies
+    internal = "internal model lookup detail"
+    get.side_effect = RuntimeError(internal)
+    messages: list[str] = []
+    sink = logger.add(lambda entry: messages.append(str(entry)))
+    try:
+        with pytest.raises(search.HTTPException) as exc:
+            await getattr(search, handler)(ask_request)
+    finally:
+        logger.remove(sink)
+    assert exc.value.status_code == 500
+    assert exc.value.detail == "Ask operation failed. Please try again."
+    assert any(
+        "operation=ask_request" in line and "RuntimeError" in line for line in messages
+    )
+    assert not any(internal in line for line in messages)

@@ -3,7 +3,6 @@ from typing import AsyncGenerator, List
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
-from loguru import logger
 
 from api.models import AskRequest, AskResponse, SearchRequest, SearchResponse
 from open_notebook.ai.models import Model, model_manager
@@ -64,15 +63,19 @@ async def search_knowledge_base(search_request: SearchRequest):
     except InvalidInputError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except DatabaseOperationError as e:
-        logger.error(f"Database error during search: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
+        log_boundary_failure("search_query", e)
+        raise HTTPException(
+            status_code=500, detail="Search failed. Please try again."
+        ) from None
     except HTTPException:
         raise
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Unexpected error during search: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
+        log_boundary_failure("search_query", e)
+        raise HTTPException(
+            status_code=500, detail="Search failed. Please try again."
+        ) from None
 
 
 async def stream_ask_response(
@@ -208,8 +211,10 @@ async def ask_knowledge_base(ask_request: AskRequest):
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error in ask endpoint: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Ask operation failed: {str(e)}")
+        log_boundary_failure("ask_request", e)
+        raise HTTPException(
+            status_code=500, detail="Ask operation failed. Please try again."
+        ) from None
 
 
 @router.post("/search/ask/simple", response_model=AskResponse)
@@ -251,5 +256,7 @@ async def ask_knowledge_base_simple(ask_request: AskRequest):
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error in ask simple endpoint: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Ask operation failed: {str(e)}")
+        log_boundary_failure("ask_request", e)
+        raise HTTPException(
+            status_code=500, detail="Ask operation failed. Please try again."
+        ) from None
