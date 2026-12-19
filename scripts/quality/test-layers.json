@@ -8078,6 +8078,16 @@
       ],
       "reason": "Direct embedding route decisions and receipts with fake model, source, note and command edges; no ASGI transport, worker, database or model provider.",
       "sha256": "debf12f787f94e5d1a4461988e4de63ac61a3d9e08f9f58f423f62ef0f0d12c5"
+    },
+    {
+      "path": "tests/test_settings_router_unit.py",
+      "layer": "unit",
+      "targets": [
+        "api/routers/settings.py",
+        "open_notebook/utils/boundary_logging.py"
+      ],
+      "reason": "Direct settings projection, partial update, validation and error category with an isolated settings stand-in; no database, network or ASGI transport.",
+      "sha256": "45d1217c817b0c9e12665f24af889714725998f4ff0fc967a5fc36f55a1270bc"
     }
   ]
 }

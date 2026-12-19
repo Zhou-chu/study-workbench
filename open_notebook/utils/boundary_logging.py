@@ -67,6 +67,8 @@ _OPERATIONS = frozenset(
         "ask_stream",
         "embedding_queue",
         "embedding_submit",
+        "settings_read",
+        "settings_update",
         "source_chat_stream",
         "default_model_load",
         "discard_unanswered_message",
