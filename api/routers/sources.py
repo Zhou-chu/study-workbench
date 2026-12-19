@@ -1010,7 +1010,7 @@ async def update_source(source_id: str, source_update: SourceUpdate):
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error updating source {source_id}: {str(e)}")
+        log_boundary_failure("source_update", e)
         raise HTTPException(status_code=500, detail="Error updating source")
 
 

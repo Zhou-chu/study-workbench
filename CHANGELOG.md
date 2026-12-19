@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep source identifiers and raw storage errors out of logs when saving source metadata fails.
+
 - Show a clear embedding submission error without internal diagnostics; leave unconfirmed submissions marked uncertain.
 
 - Show a retry message rather than internal diagnostics for unexpected search and Ask setup failures.

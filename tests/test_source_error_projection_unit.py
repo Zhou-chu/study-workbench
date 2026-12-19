@@ -402,3 +402,49 @@ async def test_source_list_database_failure_does_not_log_connection_detail(monke
     assert failure.value.detail == "Error fetching sources"
     assert "exception_type=RuntimeError" in "".join(records)
     assert SECRET not in "".join(records)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stage", ["lookup", "update", "embedding count"])
+async def test_metadata_update_failure_logs_only_exception_type(monkeypatch, stage):
+    from api.models import SourceUpdate
+
+    record = sources.Source(id="source:synthetic")
+    failure = RuntimeError(SECRET)
+    monkeypatch.setattr(
+        sources.Source,
+        "get",
+        AsyncMock(
+            return_value=record, side_effect=failure if stage == "lookup" else None
+        ),
+    )
+    monkeypatch.setattr(
+        sources,
+        "repo_update",
+        AsyncMock(
+            return_value=[{"id": "source:synthetic", "title": "Renamed"}],
+            side_effect=failure if stage == "update" else None,
+        ),
+    )
+    monkeypatch.setattr(
+        sources.Source,
+        "get_embedded_chunks",
+        AsyncMock(
+            return_value=0, side_effect=failure if stage == "embedding count" else None
+        ),
+    )
+    records = []
+    sink = logger.add(lambda message: records.append(str(message)), level="DEBUG")
+    try:
+        with pytest.raises(HTTPException) as error:
+            await sources.update_source(
+                "source:synthetic", SourceUpdate(title="Renamed")
+            )
+    finally:
+        logger.remove(sink)
+    assert error.value.status_code == 500
+    assert error.value.detail == "Error updating source"
+    output = "".join(records)
+    assert SECRET not in output
+    assert "source:synthetic" not in output
+    assert "exception_type=RuntimeError" in output

@@ -5561,7 +5561,7 @@
         "api/routers/sources.py"
       ],
       "reason": "Direct router function/projection calls; Source.get, progress, repo_query, reconcile and dispatch boundaries are stubbed. No ASGI client or real database/provider.",
-      "sha256": "a34007cbc8ace427f2e748c8bdeeeedd75ee49d9afd52a99c0ebb56b675179a9"
+      "sha256": "4955a9a111590f1c826a99750cbe573706355257fd4cc35ce74d3ea0d91b9dc8"
     },
     {
       "path": "tests/test_source_input_policy_unit.py",
