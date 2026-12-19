@@ -13,3 +13,7 @@ receipt tracks the canonical local package and rejects stale installed copies.
 V1 consumes the normal workspace package; its source manifest tracks the same
 canonical implementation. Measure the shared source under the existing domain
 coverage partition without changing any threshold.
+
+Read-only reconciliation also shares parent matching and collision detection
+in this package. The adapters still decide how to validate their projection,
+interpret dispatch receipts, and prove the returned answer and citations.

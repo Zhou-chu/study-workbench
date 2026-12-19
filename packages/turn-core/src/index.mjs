@@ -133,6 +133,45 @@ export function readReceipt(value) {
   return { jobId: value.job_id, turnId: value.turn_id }
 }
 
+/** Identify exactly one live chat parent. Does not parse API-specific payloads. */
+export function findTurnParent(jobs, { notebookId, sessionId, idempotencyKey, receipt, invalidProjection }) {
+  const unknown = reason => ({ kind: 'unknown', reason })
+  const parents = []
+  for (const job of jobs) {
+    if (!record(job) || invalidProjection?.(job)) return unknown('malformed')
+    const snapshot = record(job.request_snapshot) ? job.request_snapshot : null
+    const knownId = !!receipt && (job.job_id === receipt.jobId || job.turn_id === receipt.turnId)
+    if (job.operation === 'ask') {
+      if (receipt && job.job_id === receipt.jobId) return unknown('mismatch')
+      continue
+    }
+    const candidate = knownId || job.idempotency_key === idempotencyKey || snapshot?.idempotency_key === idempotencyKey ||
+      (job.operation === 'chat' && !text(job.idempotency_key) && !text(snapshot?.idempotency_key))
+    if (!candidate) continue
+    if ((has(job, 'restored_history') && typeof job.restored_history !== 'boolean') || (has(job, 'replay_allowed') && typeof job.replay_allowed !== 'boolean')) return unknown('malformed')
+    if (job.restored_history === true || job.replay_allowed === false) continue
+    if (job.operation !== 'chat') return unknown('malformed')
+    parents.push(job)
+  }
+  if (!parents.length) return unknown('not-found')
+  if (parents.length !== 1) return unknown('ambiguous')
+  const parent = parents[0]
+  if (!text(parent.job_id) || !text(parent.turn_id) || !text(parent.notebook_id) || !text(parent.chat_session_id) || !text(parent.idempotency_key)) return unknown('malformed')
+  const binding = { jobId: parent.job_id, turnId: parent.turn_id }
+  if (parent.notebook_id !== notebookId || parent.chat_session_id !== sessionId || parent.idempotency_key !== idempotencyKey || (receipt && !equalReceipt(receipt, binding))) return unknown('mismatch')
+  // The first match discovers IDs even without a POST receipt. A different-key
+  // row colliding with those IDs is not provably unrelated and cannot be filtered
+  // away merely because it did not participate in the initial key lookup.
+  for (const row of jobs) {
+    if (row === parent || !record(row) || (row.job_id !== binding.jobId && row.turn_id !== binding.turnId)) continue
+    if ((has(row, 'restored_history') && typeof row.restored_history !== 'boolean') || (has(row, 'replay_allowed') && typeof row.replay_allowed !== 'boolean')) return unknown('malformed')
+    if (row.restored_history === true || row.replay_allowed === false) continue
+    if (row.operation === 'ask' && row.job_id !== binding.jobId) continue
+    return unknown('ambiguous')
+  }
+  return { kind: 'matched', parent, binding }
+}
+
 /** Compare JSON content; object key order is irrelevant, array order is not. */
 export function sameJson(a, b) {
   if (a === b && (a === null || ['string', 'boolean'].includes(typeof a) || (typeof a === 'number' && Number.isFinite(a)))) return true

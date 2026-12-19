@@ -99,6 +99,14 @@ export declare function has(row: Row, field: string): boolean;
 export declare function ids(value: unknown): value is string[];
 export declare function equalReceipt(a: Receipt, b: Receipt): boolean;
 export declare function readReceipt(value: unknown): Receipt | null;
+export declare function findTurnParent(jobs: readonly unknown[], options: {
+    notebookId: string;
+    sessionId: string;
+    idempotencyKey: string;
+    receipt?: Receipt | undefined;
+    invalidProjection?: (row: Row) => boolean;
+}): { kind: 'unknown'; reason: 'not-found' | 'ambiguous' | 'malformed' | 'mismatch' }
+    | { kind: 'matched'; parent: Row; binding: Receipt };
 export declare function sameJson(a: unknown, b: unknown): boolean;
 export declare function makeTurnRequestNormalizer(retrievalFields: readonly string[], validRetrievalOptions: (request: Row) => boolean): (value: unknown) => Row | null;
 export declare function succeeded(value: Row): boolean;
