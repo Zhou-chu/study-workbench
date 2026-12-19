@@ -24,7 +24,9 @@ it('migrates all registry languages and complete legacy keysets', () => {
     expect(Object.keys(resources).sort()).toEqual([...codes].sort());
     expect(languages).toHaveLength(14);
     const reference = Object.keys(leaves(resources['en-US'])).sort();
-    expect(reference).toHaveLength(1405);
+    // Retired the duplicate podcast-start toast in both frontends.
+    expect(reference).toHaveLength(1404);
+    expect(reference).not.toContain('translation.podcasts.podcastTaskStarted');
     expect(reference).toContain('translation.advanced.rebuild.canceled');
     for (const code of codes)
         expect(Object.keys(leaves(resources[code as keyof typeof resources])).sort(), code).toEqual(reference);
