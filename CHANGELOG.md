@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Preserve actual extraction progress, completed results and cancellations when an original upload loses its queue response.
+
 - Preserve confirmed extraction dispatch when a web import cannot save its worker receipt, and prevent duplicate dispatch when resuming without a durable receipt.
 
 - Keep submitted values and unexpected validator exception text out of source form logs while keeping the existing field-specific error messages.

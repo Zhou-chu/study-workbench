@@ -6229,7 +6229,7 @@
         "api/main.py"
       ],
       "reason": "Real ASGI application/handlers/routes/services, with original files and parser paths; only persistence/submission replaced. No complete standalone logical-unit case. Includes genuine source-revision and missing/corrupted-original recovery with real parsing and citation/reader HTTP contracts; not browser or strict unit acceptance.",
-      "sha256": "e8edb198037c34929d08f686ab3686ae24d37e79b1950d1548ec0c3222cc0830"
+      "sha256": "d59ea199f54febf35183113ee7d207fe45a8fcb212cc811615c8e9bf2ef93dd5"
     },
     {
       "path": "tests/test_v1_frontend_http.py",

@@ -861,3 +861,31 @@ async def test_retained_reader_and_recovery_do_not_silently_replace_original_byt
     assert download.status_code == 200 and download.content == original
     assert len(await routes.store.list("version")) == 1
     assert len(routes.queue) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "worker_state", ["running", "succeeded", "failed", "cancelled_local"]
+)
+async def test_lost_queue_ack_does_not_overwrite_worker_state(
+    routes, monkeypatch, worker_state
+):
+    expected: dict[str, object] = {}
+
+    async def accepted(command, args):
+        routes.queue.append((command, args.copy()))
+        job_id = args["job_id"]
+        current = await routes.store.get("job", job_id)
+        expected.update(current, state=worker_state, result={"marker": "worker-owned"})
+        await routes.store.put("job", job_id, expected)
+        raise RuntimeError("Synthetic response lost after queue acceptance")
+
+    monkeypatch.setattr(routes.module, "submit_job", accepted)
+    first = await upload(routes)
+    assert first.status_code == 200
+    value = first.json()
+    assert await routes.store.get("job", value["job_id"]) == expected
+    assert (await upload(routes)).json() == value
+    assert len(routes.queue) == 1
+    original = await routes.evidence.resolve_file(value["source_version_id"])
+    assert original.read_bytes() == b"Original evidence.\n"

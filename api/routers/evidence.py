@@ -206,14 +206,24 @@ async def upload(
                 {"source_version_id": version["source_version_id"], "job_id": job_id},
             )
         except Exception:
-            job.update(
-                state="failed",
-                error={
-                    "code": "WORKER_UNAVAILABLE",
-                    "message": "Original saved; extraction could not be queued",
-                },
-            )
-            await store.put("job", job_id, job)
+            # A lost queue response can follow worker progress. Only an
+            # untouched queued row may be marked unavailable here.
+            async with store.project_lock(notebook_id):
+                current = await store.get("job", job_id)
+                if (
+                    current is not None
+                    and current.get("state") == "queued"
+                    and not current.get("worker_job_id")
+                    and not current.get("cancel_requested")
+                ):
+                    current.update(
+                        state="failed",
+                        error={
+                            "code": "WORKER_UNAVAILABLE",
+                            "message": "Original saved; extraction could not be queued",
+                        },
+                    )
+                    await store.put("job", job_id, current)
         else:
             try:
                 async with store.project_lock(notebook_id):
