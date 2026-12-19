@@ -8058,6 +8058,15 @@
       ],
       "reason": "Direct ordinary PDF/text parser policy, result projection and dispatch/reaping semantics. PdfReader/path, result pipes and worker process are explicit stand-ins; no file, process, network or DB is started.",
       "sha256": "b0da0a403ae6c056d9ecadbe055a2dcfb614214f86b3328030f0fbc15920abec"
+    },
+    {
+      "path": "tests/test_search_router_unit.py",
+      "layer": "unit",
+      "targets": [
+        "api/routers/search.py"
+      ],
+      "reason": "Direct ask route and SSE policy with fake scope, model registry and graph; no ASGI transport, database or model provider.",
+      "sha256": "4360a049bde15687599305d76d65276e837cfd10470770a8ea42814a536aeb74"
     }
   ]
 }
