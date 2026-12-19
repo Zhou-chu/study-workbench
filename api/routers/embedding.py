@@ -1,5 +1,4 @@
 from fastapi import APIRouter, HTTPException
-from loguru import logger
 
 from api.command_service import CommandService
 from api.models import EmbedRequest, EmbedResponse
@@ -10,6 +9,7 @@ from open_notebook.exceptions import (
     NotFoundError,
     OpenNotebookError,
 )
+from open_notebook.utils.boundary_logging import log_boundary_failure
 
 router = APIRouter()
 
@@ -37,7 +37,6 @@ async def embed_content(embed_request: EmbedRequest):
         # Branch based on processing mode
         if embed_request.async_processing:
             # ASYNC PATH: Submit command for background processing
-            logger.info(f"Using async processing for {item_type} {item_id}")
 
             try:
                 # Import commands to ensure they're registered
@@ -57,8 +56,6 @@ async def embed_content(embed_request: EmbedRequest):
                     command_input,
                 )
 
-                logger.info(f"Submitted async {command_name} command: {command_id}")
-
                 return EmbedResponse(
                     success=True,
                     message="Embedding queued for background processing",
@@ -72,15 +69,14 @@ async def embed_content(embed_request: EmbedRequest):
                 exc.resource_type = item_type
                 raise
             except Exception as e:
-                logger.error(f"Failed to submit async embedding command: {e}")
+                log_boundary_failure("embedding_queue", e)
                 raise HTTPException(
-                    status_code=500, detail=f"Failed to queue embedding: {str(e)}"
-                )
+                    status_code=500, detail="Could not queue embedding."
+                ) from None
 
         else:
             # DOMAIN MODEL PATH: Submit job via domain model convenience methods
             # These methods internally call submit_command() - still fire-and-forget
-            logger.info(f"Using domain model path for {item_type} {item_id}")
 
             command_id = None
 
@@ -125,9 +121,7 @@ async def embed_content(embed_request: EmbedRequest):
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(
-            f"Error embedding {embed_request.item_type} {embed_request.item_id}: {str(e)}"
-        )
+        log_boundary_failure("embedding_submit", e)
         raise HTTPException(
-            status_code=500, detail=f"Error embedding content: {str(e)}"
-        )
+            status_code=500, detail="Could not submit embedding."
+        ) from None
