@@ -1127,12 +1127,18 @@ async def retry_source_processing(source_id: str):
             # Get current embedded chunks count
             embedded_chunks = await source.get_embedded_chunks()
 
-            # Return updated source response
+            # Binding is already confirmed. A failed follow-up read must not
+            # turn the retry receipt into an unknown submission.
+            try:
+                status = await source.get_status()
+            except Exception as exc:
+                log_boundary_failure("source_retry_status_read", exc, level="WARNING")
+                status = "unknown"
             return _source_to_response(
                 source,
                 embedded_chunks=embedded_chunks,
                 command_id=command_id,
-                status=await source.get_status(),
+                status=status,
                 processing_info={"retry": True, "queued": True},
             )
 

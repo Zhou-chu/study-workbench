@@ -343,3 +343,17 @@ async def test_source_detail_retains_content_if_processing_status_cannot_be_read
     assert result.processing_info is None
     setup.progress.assert_not_awaited()
     setup.submit.assert_not_awaited()
+
+
+async def test_bound_retry_receipt_survives_unavailable_followup_status(
+    setup: Boundaries,
+) -> None:
+    setup.status.side_effect = ["failed", RuntimeError("temporary status read failure")]
+    result = await sources.retry_source_processing("source:sample")
+    assert result.command_id == "command:next"
+    assert result.status == "unknown"
+    assert result.processing_info == {"retry": True, "queued": True}
+    assert result.embedded_chunks == 3
+    setup.claim.assert_awaited_once()
+    setup.submit.assert_awaited_once()
+    setup.bind.assert_awaited_once_with("source:sample", "retry-token", "command:next")

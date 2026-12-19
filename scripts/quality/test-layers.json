@@ -5617,7 +5617,7 @@
         "api/routers/sources.py"
       ],
       "reason": "Direct retry/status/metadata decision functions with real models; source persistence, attempt protocol, queue, status/progress methods and file-support boundary replaced. Covers original input retention and ambiguity/cancellation responses, not actual processing, retry ownership or filesystem acceptance.",
-      "sha256": "772aefc2e6958addaa7ad208c4a05b630f269c5e51548e69359207a65fb30441"
+      "sha256": "3234fbfd30895fedca5b2bd9616edb54365a26280a3eef9edfd83e6ec10b8207"
     },
     {
       "path": "tests/test_source_metadata_update.py",
