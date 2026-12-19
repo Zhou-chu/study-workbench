@@ -5569,7 +5569,7 @@
         "api/routers/sources.py"
       ],
       "reason": "Direct async/sync source creation helper decisions with real Source/Asset/command DTO/response models; save/association/submit/bind/read/status/chunks and thread execution replaced. Tests source intent, not durability. Command-module bootstrap registration is not claimed side-effect-free; no actual processing call.",
-      "sha256": "95b707a5abad5ac9a23d2dcb1cbb8ca57a7d6b7774650bd3577722257a0048d4"
+      "sha256": "58423d0917738728bff72706fed8969dc8bcc20b5dc0cb69e5d0aca970bd3c28"
     },
     {
       "path": "tests/test_source_deleted_before_processing.py",

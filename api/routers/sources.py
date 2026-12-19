@@ -538,6 +538,15 @@ async def _build_content_state(
     return content_state
 
 
+async def _read_bound_command_status(source: Source, boundary: str) -> Optional[str]:
+    """A failed follow-up read cannot invalidate a confirmed command binding."""
+    try:
+        return await source.get_status()
+    except Exception as exc:
+        log_boundary_failure(boundary, exc, level="WARNING")
+        return "unknown"
+
+
 async def _create_source_async_path(
     source_data: SourceCreate,
     content_state: dict[str, Any],
@@ -613,7 +622,9 @@ async def _create_source_async_path(
             source,
             embedded_chunks=await source.get_embedded_chunks(),
             command_id=command_id,
-            status=await source.get_status(),
+            status=await _read_bound_command_status(
+                source, "source_create_status_read"
+            ),
             processing_info={"async": True, "queued": True},
         )
 
@@ -1127,13 +1138,9 @@ async def retry_source_processing(source_id: str):
             # Get current embedded chunks count
             embedded_chunks = await source.get_embedded_chunks()
 
-            # Binding is already confirmed. A failed follow-up read must not
-            # turn the retry receipt into an unknown submission.
-            try:
-                status = await source.get_status()
-            except Exception as exc:
-                log_boundary_failure("source_retry_status_read", exc, level="WARNING")
-                status = "unknown"
+            status = await _read_bound_command_status(
+                source, "source_retry_status_read"
+            )
             return _source_to_response(
                 source,
                 embedded_chunks=embedded_chunks,

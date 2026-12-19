@@ -135,9 +135,7 @@ async def test_async_upload_uses_legacy_path_when_no_uploaded_path(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "boundary", ["association", "submit", "bind", "chunks", "status"]
-)
+@pytest.mark.parametrize("boundary", ["association", "submit", "bind", "chunks"])
 async def test_async_post_save_failure_preserves_known_owner_and_ack(
     setup: SimpleNamespace, boundary: str
 ) -> None:
@@ -150,7 +148,7 @@ async def test_async_post_save_failure_preserves_known_owner_and_ack(
         )
     assert caught.value.source_id == "source:one"
     assert caught.value.command_id == (
-        "command:one" if boundary in {"bind", "chunks", "status"} else None
+        "command:one" if boundary in {"bind", "chunks"} else None
     )
     assert caught.value.__cause__ is error
     assert len(s.saved) == 1
@@ -161,7 +159,27 @@ async def test_async_post_save_failure_preserves_known_owner_and_ack(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("boundary", ["association", "submit", "bind"])
+async def test_async_create_keeps_confirmed_receipt_if_status_is_unreadable(
+    setup: SimpleNamespace,
+) -> None:
+    setup.status.side_effect = OSError("synthetic read failure")
+
+    receipt = await module._create_source_async_path(
+        request(), {"content": "saved text"}, [], None
+    )
+
+    assert receipt.id == "source:one"
+    assert receipt.command_id == "command:one"
+    assert receipt.status == "unknown"
+    assert receipt.embedded_chunks == 2
+    assert receipt.processing_info == {"async": True, "queued": True}
+    setup.submit.assert_awaited_once()
+    setup.bind.assert_awaited_once()
+    setup.status.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("boundary", ["association", "submit", "bind", "status"])
 async def test_async_cancellation_is_not_converted_to_ack_or_retried(
     setup: SimpleNamespace, boundary: str
 ) -> None:
