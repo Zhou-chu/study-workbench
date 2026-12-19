@@ -3,7 +3,6 @@ from typing import AsyncGenerator, List
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
-from loguru import logger
 
 from api.models import AskRequest, AskResponse, SearchRequest, SearchResponse
 from open_notebook.ai.models import Model, model_manager
@@ -18,6 +17,7 @@ from open_notebook.exceptions import (
     OpenNotebookError,
 )
 from open_notebook.graphs.ask import graph as ask_graph
+from open_notebook.utils.boundary_logging import log_boundary_failure
 
 router = APIRouter()
 
@@ -63,15 +63,19 @@ async def search_knowledge_base(search_request: SearchRequest):
     except InvalidInputError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except DatabaseOperationError as e:
-        logger.error(f"Database error during search: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
+        log_boundary_failure("search_query", e)
+        raise HTTPException(
+            status_code=500, detail="Search failed. Please try again."
+        ) from None
     except HTTPException:
         raise
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Unexpected error during search: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
+        log_boundary_failure("search_query", e)
+        raise HTTPException(
+            status_code=500, detail="Search failed. Please try again."
+        ) from None
 
 
 async def stream_ask_response(
@@ -132,46 +136,58 @@ async def stream_ask_response(
             user_message = str(e)
         else:
             _, user_message = classify_error(e)
-        logger.error(f"Error in ask streaming: {str(e)}")
+        log_boundary_failure("ask_stream", e)
         error_data = {"type": "error", "message": user_message}
         yield f"data: {json.dumps(error_data)}\n\n"
+
+
+async def _resolve_ask_context(
+    ask_request: AskRequest,
+) -> tuple[List[str], Model, Model, Model]:
+    # Cheapest check first: a malformed or unknown scope fails before any
+    # model lookup or embedding check can mask it.
+    notebook_ids = await resolve_notebook_scope(ask_request.scope_notebook_ids)
+
+    # Validate models exist
+    strategy_model = await Model.get(ask_request.strategy_model)
+    answer_model = await Model.get(ask_request.answer_model)
+    final_answer_model = await Model.get(ask_request.final_answer_model)
+
+    if not strategy_model:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Strategy model {ask_request.strategy_model} not found",
+        )
+    if not answer_model:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Answer model {ask_request.answer_model} not found",
+        )
+    if not final_answer_model:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Final answer model {ask_request.final_answer_model} not found",
+        )
+
+    # Check if embedding model is available
+    if not await model_manager.get_embedding_model():
+        raise HTTPException(
+            status_code=400,
+            detail="Ask feature requires an embedding model. Please configure one in the Models section.",
+        )
+    return notebook_ids, strategy_model, answer_model, final_answer_model
 
 
 @router.post("/search/ask")
 async def ask_knowledge_base(ask_request: AskRequest):
     """Ask the knowledge base a question using AI models."""
     try:
-        # Cheapest check first: a malformed or unknown scope fails before any
-        # model lookup or embedding check can mask it.
-        notebook_ids = await resolve_notebook_scope(ask_request.scope_notebook_ids)
-
-        # Validate models exist
-        strategy_model = await Model.get(ask_request.strategy_model)
-        answer_model = await Model.get(ask_request.answer_model)
-        final_answer_model = await Model.get(ask_request.final_answer_model)
-
-        if not strategy_model:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Strategy model {ask_request.strategy_model} not found",
-            )
-        if not answer_model:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Answer model {ask_request.answer_model} not found",
-            )
-        if not final_answer_model:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Final answer model {ask_request.final_answer_model} not found",
-            )
-
-        # Check if embedding model is available
-        if not await model_manager.get_embedding_model():
-            raise HTTPException(
-                status_code=400,
-                detail="Ask feature requires an embedding model. Please configure one in the Models section.",
-            )
+        (
+            notebook_ids,
+            strategy_model,
+            answer_model,
+            final_answer_model,
+        ) = await _resolve_ask_context(ask_request)
 
         # For streaming response
         return StreamingResponse(
@@ -195,45 +211,22 @@ async def ask_knowledge_base(ask_request: AskRequest):
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error in ask endpoint: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Ask operation failed: {str(e)}")
+        log_boundary_failure("ask_request", e)
+        raise HTTPException(
+            status_code=500, detail="Ask operation failed. Please try again."
+        ) from None
 
 
 @router.post("/search/ask/simple", response_model=AskResponse)
 async def ask_knowledge_base_simple(ask_request: AskRequest):
     """Ask the knowledge base a question and return a simple response (non-streaming)."""
     try:
-        # Cheapest check first: a malformed or unknown scope fails before any
-        # model lookup or embedding check can mask it.
-        notebook_ids = await resolve_notebook_scope(ask_request.scope_notebook_ids)
-
-        # Validate models exist
-        strategy_model = await Model.get(ask_request.strategy_model)
-        answer_model = await Model.get(ask_request.answer_model)
-        final_answer_model = await Model.get(ask_request.final_answer_model)
-
-        if not strategy_model:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Strategy model {ask_request.strategy_model} not found",
-            )
-        if not answer_model:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Answer model {ask_request.answer_model} not found",
-            )
-        if not final_answer_model:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Final answer model {ask_request.final_answer_model} not found",
-            )
-
-        # Check if embedding model is available
-        if not await model_manager.get_embedding_model():
-            raise HTTPException(
-                status_code=400,
-                detail="Ask feature requires an embedding model. Please configure one in the Models section.",
-            )
+        (
+            notebook_ids,
+            strategy_model,
+            answer_model,
+            final_answer_model,
+        ) = await _resolve_ask_context(ask_request)
 
         # Run the ask graph and get final result
         final_answer = None
@@ -263,5 +256,7 @@ async def ask_knowledge_base_simple(ask_request: AskRequest):
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error in ask simple endpoint: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Ask operation failed: {str(e)}")
+        log_boundary_failure("ask_request", e)
+        raise HTTPException(
+            status_code=500, detail="Ask operation failed. Please try again."
+        ) from None

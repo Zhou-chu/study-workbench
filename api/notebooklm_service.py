@@ -12,6 +12,10 @@ from uuid import NAMESPACE_URL, uuid5
 
 from api.personal_store import get_store
 from open_notebook.exceptions import NotFoundError
+from open_notebook.integrations.notebooklm.artifact_integrity import (
+    matches_artifact_file,
+    matches_saved_artifact,
+)
 from open_notebook.integrations.notebooklm.contracts import (
     AudioRequest,
     BridgeError,
@@ -73,10 +77,22 @@ class NotebookLMService:
         data_root=None,
     ):
         self.store = store or get_store()
-        self.bridge = bridge or SDKNotebookLMBridge()
+        self._bridge = bridge
         self.evidence = evidence
         self.enqueue = enqueue
         self.data_root = data_root
+
+    @property
+    def bridge(self):
+        # Personal job reads/cancellation also serve local-only operations. Do
+        # not construct the optional SDK until a legacy operation needs it.
+        if self._bridge is None:
+            self._bridge = SDKNotebookLMBridge()
+        return self._bridge
+
+    @bridge.setter
+    def bridge(self, value):
+        self._bridge = value
 
     async def job(self, job_id):
         job = await self.store.get("job", job_id)
@@ -98,6 +114,30 @@ class NotebookLMService:
         job.clear()
         job.update(latest)
         return job
+
+    async def resume_confirmed_poll(self, job):
+        """Rearm only the still-current read phase after account reauthentication."""
+        notebook_id, job_id = job.get("notebook_id"), job.get("job_id")
+        if not notebook_id or not job_id:
+            return
+        async with self.store.project_lock(notebook_id):
+            latest = await self.store.get("job", job_id)
+            if not latest or latest.get("notebook_id") != notebook_id:
+                return
+            if (
+                latest.get("provider") != "notebooklm"
+                or latest.get("state") != "needs_reauth"
+                or latest.get("submission_state") != "confirmed"
+                or latest.get("remote_task_id") != job.get("remote_task_id")
+                or latest.get("cancel_requested")
+                or latest.get("replay_allowed") is False
+            ):
+                return
+            verified_at = now()
+            latest.update(
+                state="waiting_remote", next_poll_at=verified_at, updated_at=verified_at
+            )
+            await self.store.put("job", job_id, latest)
 
     async def create_job(self, notebook_id, operation, request, idempotency_key):
         if not isinstance(idempotency_key, str) or not 1 <= len(idempotency_key) <= 200:
@@ -735,6 +775,13 @@ class NotebookLMService:
         artifact_id = "artifact_" + str(uuid5(NAMESPACE_URL, job["job_id"]))
         existing = await self.store.get("artifact", artifact_id)
         if existing:
+            # A prior worker may have saved metadata before the job completed.
+            # Don't turn a missing or altered local file into a successful replay.
+            if not await asyncio.to_thread(matches_saved_artifact, root, existing):
+                raise BridgeError(
+                    "ARTIFACT_INTEGRITY",
+                    "The saved audio file is missing or did not pass integrity verification.",
+                )
             await self._save(
                 job,
                 state="succeeded",
@@ -758,11 +805,9 @@ class NotebookLMService:
                 "UNSAFE_DOWNLOAD", "The adapter returned an unsafe asset path."
             )
         # Verify actual disk bytes before recording an available local asset.
-        actual_size = path.stat().st_size
-        actual_sha = await asyncio.to_thread(
-            lambda: hashlib.sha256(path.read_bytes()).hexdigest()
-        )
-        if actual_size != asset.byte_size or actual_sha != asset.sha256:
+        if not await asyncio.to_thread(
+            matches_artifact_file, path, asset.byte_size, asset.sha256
+        ):
             raise BridgeError(
                 "ARTIFACT_INTEGRITY", "Downloaded audio failed integrity verification."
             )

@@ -12,15 +12,8 @@ import {
   useLanguages,
 } from '@/lib/hooks/use-podcasts'
 import { useTranslation } from '@/lib/hooks/use-translation'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { ProfileFormDialog } from './ProfileFormDialog'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -127,6 +120,7 @@ export function EpisodeProfileFormDialog({
   }, [open, reset, getDefaults])
 
   const onSubmit = async (values: EpisodeProfileFormValues) => {
+    if (mode === 'edit' && !initialData) return
     const payload = {
       ...values,
       description: values.description ?? '',
@@ -147,254 +141,227 @@ export function EpisodeProfileFormDialog({
   }
 
   const isSubmitting = createProfile.isPending || updateProfile.isPending
-  const disableSubmit = isSubmitting || speakerProfiles.length === 0
-  const isEdit = mode === 'edit'
-
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>
-            {isEdit ? t('podcasts.editEpisodeProfile') : t('podcasts.createEpisodeProfile')}
-          </DialogTitle>
-          <DialogDescription>
-            {t('podcasts.episodeProfileFormDesc')}
-          </DialogDescription>
-        </DialogHeader>
+    <ProfileFormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      mode={mode}
+      title={t(mode === 'edit' ? 'podcasts.editEpisodeProfile' : 'podcasts.createEpisodeProfile')}
+      description={t('podcasts.episodeProfileFormDesc')}
+      isSubmitting={isSubmitting}
+      canSubmit={(mode === 'create' || Boolean(initialData)) && speakerProfiles.length > 0}
+      onSubmit={handleSubmit(onSubmit)}
+      notice={speakerProfiles.length === 0 ? (
+        <Alert className="bg-warn-tint text-warn border-warn/30">
+          <AlertTitle>{t('podcasts.noSpeakerProfilesAvailable')}</AlertTitle>
+          <AlertDescription>{t('podcasts.noSpeakerProfilesDesc')}</AlertDescription>
+        </Alert>
+      ) : null}
+    >
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="name">{t('podcasts.profileName')} *</Label>
+          <Input id="name" placeholder={t('podcasts.profileNamePlaceholder')} {...register('name')} />
+          {errors.name ? (
+            <p className="text-xs text-destructive">{errors.name.message}</p>
+          ) : null}
+        </div>
 
-        {speakerProfiles.length === 0 ? (
-          <Alert className="bg-warn-tint text-warn border-warn/30">
-            <AlertTitle>{t('podcasts.noSpeakerProfilesAvailable')}</AlertTitle>
-            <AlertDescription>
-              {t('podcasts.noSpeakerProfilesDesc')}
-            </AlertDescription>
-          </Alert>
+        <div className="space-y-2">
+          <Label htmlFor="num_segments">{t('podcasts.segments')} *</Label>
+          <Input
+            id="num_segments"
+            type="number"
+            min={3}
+            max={20}
+            {...register('num_segments', { valueAsNumber: true })}
+            autoComplete="off"
+          />
+          {errors.num_segments ? (
+            <p className="text-xs text-destructive">{errors.num_segments.message}</p>
+          ) : null}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="max_tokens">{t('podcasts.maxTokens')}</Label>
+          <Input
+            id="max_tokens"
+            type="number"
+            min={1}
+            step={1}
+            placeholder={t('podcasts.maxTokensPlaceholder')}
+            {...register('max_tokens', {
+              // Empty and transient/invalid number-input states (which yield
+              // NaN) both mean "unset" for this optional override; map them to
+              // null so an empty field never trips the positive-integer rule.
+              setValueAs: (value) => {
+                if (value === '' || value === null || value === undefined) {
+                  return null
+                }
+                const parsed = Number(value)
+                return Number.isNaN(parsed) ? null : parsed
+              },
+            })}
+            autoComplete="off"
+          />
+          <p className="text-xs text-muted-foreground">{t('podcasts.maxTokensHelp')}</p>
+          {errors.max_tokens ? (
+            <p className="text-xs text-destructive">{errors.max_tokens.message}</p>
+          ) : null}
+        </div>
+
+        <div className="md:col-span-2 space-y-2">
+          <Label htmlFor="description">{t('common.description')}</Label>
+          <Textarea
+            id="description"
+            rows={3}
+            placeholder={t('podcasts.descriptionPlaceholder')}
+            {...register('description')}
+            autoComplete="off"
+          />
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <div>
+          <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+            {t('podcasts.speakerConfig')}
+          </h3>
+          <Separator className="mt-2" />
+        </div>
+        <Controller
+          control={control}
+          name="speaker_config"
+          render={({ field }) => (
+            <div className="space-y-2">
+              <Label htmlFor="speaker_config">{t('podcasts.speakerProfile')} *</Label>
+              <Select value={field.value} onValueChange={field.onChange}>
+                <SelectTrigger id="speaker_config">
+                  <SelectValue placeholder={t('podcasts.selectSpeakerProfile')} />
+                </SelectTrigger>
+                <SelectContent title={t('podcasts.speakerProfile')}>
+                  {speakerProfiles.map((profile) => (
+                    <SelectItem key={profile.id} value={profile.id}>
+                      {profile.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {errors.speaker_config ? (
+                <p className="text-xs text-destructive">
+                  {errors.speaker_config.message}
+                </p>
+              ) : null}
+            </div>
+          )}
+        />
+      </div>
+
+      <div className="space-y-4">
+        <div>
+          <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+            {t('podcasts.outlineGeneration')}
+          </h3>
+          <Separator className="mt-2" />
+        </div>
+        <Controller
+          control={control}
+          name="outline_llm"
+          render={({ field }) => (
+            <div>
+              <ModelSelector
+                label={`${t('podcasts.outlineModel')} *`}
+                modelType="language"
+                value={field.value}
+                onChange={field.onChange}
+                placeholder={t('podcasts.selectOutlineModel')}
+              />
+              {errors.outline_llm ? (
+                <p className="text-xs text-destructive mt-1">
+                  {errors.outline_llm.message}
+                </p>
+              ) : null}
+            </div>
+          )}
+        />
+      </div>
+
+      <div className="space-y-4">
+        <div>
+          <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+            {t('podcasts.transcriptGeneration')}
+          </h3>
+          <Separator className="mt-2" />
+        </div>
+        <Controller
+          control={control}
+          name="transcript_llm"
+          render={({ field }) => (
+            <div>
+              <ModelSelector
+                label={`${t('podcasts.transcriptModel')} *`}
+                modelType="language"
+                value={field.value}
+                onChange={field.onChange}
+                placeholder={t('podcasts.selectTranscriptModel')}
+              />
+              {errors.transcript_llm ? (
+                <p className="text-xs text-destructive mt-1">
+                  {errors.transcript_llm.message}
+                </p>
+              ) : null}
+            </div>
+          )}
+        />
+      </div>
+
+      <div className="space-y-4">
+        <div>
+          <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+            {t('podcasts.podcastLanguage')}
+          </h3>
+          <Separator className="mt-2" />
+        </div>
+        <Controller
+          control={control}
+          name="language"
+          render={({ field }) => (
+            <div className="space-y-2">
+              <Label htmlFor="language">{t('podcasts.language')}</Label>
+              <Select
+                value={field.value ?? ''}
+                onValueChange={(v) => field.onChange(v || null)}
+              >
+                <SelectTrigger id="language">
+                  <SelectValue placeholder={t('podcasts.languagePlaceholder')} />
+                </SelectTrigger>
+                <SelectContent title={t('podcasts.language')}>
+                  {languages.map((lang) => (
+                    <SelectItem key={lang.code} value={lang.code}>
+                      {lang.name} ({lang.code})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="default_briefing">{t('podcasts.defaultBriefingTitle')} *</Label>
+        <Textarea
+          id="default_briefing"
+          rows={6}
+          placeholder={t('podcasts.defaultBriefingPlaceholder')}
+          {...register('default_briefing')}
+        />
+        {errors.default_briefing ? (
+          <p className="text-xs text-destructive">
+            {errors.default_briefing.message}
+          </p>
         ) : null}
-
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 pt-2">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="name">{t('podcasts.profileName')} *</Label>
-              <Input id="name" placeholder={t('podcasts.profileNamePlaceholder')} {...register('name')} />
-              {errors.name ? (
-                <p className="text-xs text-destructive">{errors.name.message}</p>
-              ) : null}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="num_segments">{t('podcasts.segments')} *</Label>
-              <Input
-                id="num_segments"
-                type="number"
-                min={3}
-                max={20}
-                {...register('num_segments', { valueAsNumber: true })}
-                autoComplete="off"
-              />
-              {errors.num_segments ? (
-                <p className="text-xs text-destructive">{errors.num_segments.message}</p>
-              ) : null}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="max_tokens">{t('podcasts.maxTokens')}</Label>
-              <Input
-                id="max_tokens"
-                type="number"
-                min={1}
-                step={1}
-                placeholder={t('podcasts.maxTokensPlaceholder')}
-                {...register('max_tokens', {
-                  // Empty and transient/invalid number-input states (which yield
-                  // NaN) both mean "unset" for this optional override; map them to
-                  // null so an empty field never trips the positive-integer rule.
-                  setValueAs: (value) => {
-                    if (value === '' || value === null || value === undefined) {
-                      return null
-                    }
-                    const parsed = Number(value)
-                    return Number.isNaN(parsed) ? null : parsed
-                  },
-                })}
-                autoComplete="off"
-              />
-              <p className="text-xs text-muted-foreground">{t('podcasts.maxTokensHelp')}</p>
-              {errors.max_tokens ? (
-                <p className="text-xs text-destructive">{errors.max_tokens.message}</p>
-              ) : null}
-            </div>
-
-            <div className="md:col-span-2 space-y-2">
-              <Label htmlFor="description">{t('common.description')}</Label>
-              <Textarea
-                id="description"
-                rows={3}
-                placeholder={t('podcasts.descriptionPlaceholder')}
-                {...register('description')}
-                autoComplete="off"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <div>
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                {t('podcasts.speakerConfig')}
-              </h3>
-              <Separator className="mt-2" />
-            </div>
-            <Controller
-              control={control}
-              name="speaker_config"
-              render={({ field }) => (
-                <div className="space-y-2">
-                  <Label htmlFor="speaker_config">{t('podcasts.speakerProfile')} *</Label>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger id="speaker_config">
-                      <SelectValue placeholder={t('podcasts.selectSpeakerProfile')} />
-                    </SelectTrigger>
-                    <SelectContent title={t('podcasts.speakerProfile')}>
-                      {speakerProfiles.map((profile) => (
-                        <SelectItem key={profile.id} value={profile.id}>
-                          {profile.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {errors.speaker_config ? (
-                    <p className="text-xs text-destructive">
-                      {errors.speaker_config.message}
-                    </p>
-                  ) : null}
-                </div>
-              )}
-            />
-          </div>
-
-          <div className="space-y-4">
-            <div>
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                {t('podcasts.outlineGeneration')}
-              </h3>
-              <Separator className="mt-2" />
-            </div>
-            <Controller
-              control={control}
-              name="outline_llm"
-              render={({ field }) => (
-                <div>
-                  <ModelSelector
-                    label={`${t('podcasts.outlineModel')} *`}
-                    modelType="language"
-                    value={field.value}
-                    onChange={field.onChange}
-                    placeholder={t('podcasts.selectOutlineModel')}
-                  />
-                  {errors.outline_llm ? (
-                    <p className="text-xs text-destructive mt-1">
-                      {errors.outline_llm.message}
-                    </p>
-                  ) : null}
-                </div>
-              )}
-            />
-          </div>
-
-          <div className="space-y-4">
-            <div>
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                {t('podcasts.transcriptGeneration')}
-              </h3>
-              <Separator className="mt-2" />
-            </div>
-            <Controller
-              control={control}
-              name="transcript_llm"
-              render={({ field }) => (
-                <div>
-                  <ModelSelector
-                    label={`${t('podcasts.transcriptModel')} *`}
-                    modelType="language"
-                    value={field.value}
-                    onChange={field.onChange}
-                    placeholder={t('podcasts.selectTranscriptModel')}
-                  />
-                  {errors.transcript_llm ? (
-                    <p className="text-xs text-destructive mt-1">
-                      {errors.transcript_llm.message}
-                    </p>
-                  ) : null}
-                </div>
-              )}
-            />
-          </div>
-
-          <div className="space-y-4">
-            <div>
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                {t('podcasts.podcastLanguage')}
-              </h3>
-              <Separator className="mt-2" />
-            </div>
-            <Controller
-              control={control}
-              name="language"
-              render={({ field }) => (
-                <div className="space-y-2">
-                  <Label htmlFor="language">{t('podcasts.language')}</Label>
-                  <Select
-                    value={field.value ?? ''}
-                    onValueChange={(v) => field.onChange(v || null)}
-                  >
-                    <SelectTrigger id="language">
-                      <SelectValue placeholder={t('podcasts.languagePlaceholder')} />
-                    </SelectTrigger>
-                    <SelectContent title={t('podcasts.language')}>
-                      {languages.map((lang) => (
-                        <SelectItem key={lang.code} value={lang.code}>
-                          {lang.name} ({lang.code})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="default_briefing">{t('podcasts.defaultBriefingTitle')} *</Label>
-            <Textarea
-              id="default_briefing"
-              rows={6}
-              placeholder={t('podcasts.defaultBriefingPlaceholder')}
-              {...register('default_briefing')}
-            />
-            {errors.default_briefing ? (
-              <p className="text-xs text-destructive">
-                {errors.default_briefing.message}
-              </p>
-            ) : null}
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={disableSubmit}>
-              {isSubmitting
-                ? t('common.saving')
-                : isEdit
-                  ? t('common.saveChanges')
-                  : t('podcasts.createProfile')}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </ProfileFormDialog>
   )
 }

@@ -11,7 +11,9 @@ to ensure consistent behavior and proper handling of large content.
 """
 
 import asyncio
+import math
 import os
+from numbers import Real
 from typing import List, Optional
 
 import numpy as np
@@ -47,6 +49,15 @@ EMBEDDING_MAX_RETRIES = 3
 EMBEDDING_RETRY_DELAY = 2  # seconds
 
 
+def _normalize_embedding_rows(vectors: np.ndarray) -> np.ndarray:
+    # Squaring raw components can overflow or underflow for finite vectors.
+    # Scale each row before taking its norm; leave directionless zero rows zero.
+    scales = np.max(np.abs(vectors), axis=1, keepdims=True)
+    scaled = vectors / np.where(scales > 0, scales, 1.0)
+    norms = np.linalg.norm(scaled, axis=1, keepdims=True)
+    return scaled / np.where(norms > 0, norms, 1.0)
+
+
 async def mean_pool_embeddings(embeddings: List[List[float]]) -> List[float]:
     """
     Combine multiple embeddings into a single embedding using mean pooling.
@@ -66,41 +77,46 @@ async def mean_pool_embeddings(embeddings: List[List[float]]) -> List[float]:
         Single embedding vector (mean pooled and normalized)
 
     Raises:
-        ValueError: If embeddings list is empty or embeddings have different dimensions
+        ValueError: If the batch is empty or vectors have invalid dimensions or values.
     """
     if not embeddings:
         raise ValueError("Cannot mean pool empty list of embeddings")
+    width = len(embeddings[0])
+    if not width or any(len(vector) != width for vector in embeddings):
+        raise ValueError("Embedding vectors must share a non-empty dimension")
+    vectors = np.asarray(embeddings, dtype=np.float64)
+    if vectors.ndim != 2 or not np.isfinite(vectors).all():
+        raise ValueError("Embedding vectors must contain finite numeric components")
+    normalized = _normalize_embedding_rows(vectors)
+    mean = np.mean(normalized, axis=0, keepdims=True)
+    return _normalize_embedding_rows(mean)[0].tolist()
 
-    if len(embeddings) == 1:
-        # Single embedding - just normalize and return
-        arr = np.array(embeddings[0], dtype=np.float64)
-        norm = np.linalg.norm(arr)
-        if norm > 0:
-            arr = arr / norm
-        return arr.tolist()
 
-    # Convert to numpy array
-    arr = np.array(embeddings, dtype=np.float64)
+def _finite_component(value: object) -> bool:
+    if isinstance(value, bool) or not isinstance(value, Real):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
 
-    # Verify all embeddings have same dimension
-    if arr.ndim != 2:
-        raise ValueError(f"Expected 2D array, got shape {arr.shape}")
 
-    # Normalize each embedding to unit length
-    norms = np.linalg.norm(arr, axis=1, keepdims=True)
-    # Avoid division by zero
-    norms = np.where(norms > 0, norms, 1.0)
-    normalized = arr / norms
-
-    # Compute mean
-    mean = np.mean(normalized, axis=0)
-
-    # Normalize the result
-    mean_norm = np.linalg.norm(mean)
-    if mean_norm > 0:
-        mean = mean / mean_norm
-
-    return mean.tolist()
+def _valid_embedding_batch(
+    vectors: object, expected_count: int, previous_width: int | None
+) -> bool:
+    if not isinstance(vectors, (list, tuple)) or len(vectors) != expected_count:
+        return False
+    width = previous_width
+    for vector in vectors:
+        if not isinstance(vector, (list, tuple)) or not vector:
+            return False
+        if width is None:
+            width = len(vector)
+        if len(vector) != width or not all(
+            _finite_component(value) for value in vector
+        ):
+            return False
+    return True
 
 
 async def generate_embeddings(
@@ -174,8 +190,6 @@ async def generate_embeddings(
         for attempt in range(1, EMBEDDING_MAX_RETRIES + 1):
             try:
                 batch_embeddings = await embedding_model.aembed(batch)
-                all_embeddings.extend(batch_embeddings)
-                break
             except Exception as e:
                 cmd_context = f" (command: {command_id})" if command_id else ""
                 if attempt < EMBEDDING_MAX_RETRIES:
@@ -196,6 +210,19 @@ async def generate_embeddings(
                         f"(batch {batch_idx + 1}/{total_batches}, "
                         f"{len(batch)} texts): {e}"
                     ) from e
+
+            else:
+                previous_width = len(all_embeddings[0]) if all_embeddings else None
+                # Never combine a partial or dimension-shifted provider success
+                # with another batch; downstream pairs these vectors with texts.
+                if not _valid_embedding_batch(
+                    batch_embeddings, len(batch), previous_width
+                ):
+                    raise RuntimeError(
+                        f"Embedding provider returned an invalid batch ({batch_idx + 1}/{total_batches})"
+                    )
+                all_embeddings.extend(list(vector) for vector in batch_embeddings)
+                break
 
     logger.debug(
         f"Generated {len(all_embeddings)} embeddings in {total_batches} batch(es)"

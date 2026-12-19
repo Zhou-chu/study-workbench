@@ -3,10 +3,14 @@ from typing import Any, Dict, Optional
 from fastapi import HTTPException
 from loguru import logger
 from pydantic import BaseModel
-from surreal_commands import get_command_status, submit_command
+from surreal_commands import get_command_status
 
 from open_notebook.domain.notebook import Notebook
+from open_notebook.exceptions import CommandSubmissionUnknownError, NotFoundError
 from open_notebook.podcasts.models import EpisodeProfile, PodcastEpisode, SpeakerProfile
+from open_notebook.utils.boundary_logging import log_boundary_failure
+from open_notebook.utils.command_status import serialize_command_status
+from open_notebook.utils.command_submission import submit_command
 
 
 class PodcastGenerationRequest(BaseModel):
@@ -28,6 +32,40 @@ class PodcastGenerationResponse(BaseModel):
     message: str
     episode_profile: str
     episode_name: str
+
+
+async def _resolve_generation_content(
+    content: Optional[str], notebook_id: Optional[str]
+) -> str:
+    if content and content.strip():
+        return content
+    if not notebook_id:
+        raise HTTPException(
+            status_code=422,
+            detail="Provide podcast content or select a notebook with sources or notes.",
+        )
+    try:
+        notebook = await Notebook.get(notebook_id)
+    except NotFoundError:
+        raise HTTPException(status_code=404, detail="Notebook not found") from None
+    except Exception as failure:
+        log_boundary_failure("podcast_notebook_context", failure)
+        raise HTTPException(
+            status_code=503, detail="Could not read notebook content"
+        ) from None
+    try:
+        notebook_content = await notebook.get_context()
+    except Exception as failure:
+        log_boundary_failure("podcast_notebook_context", failure)
+        raise HTTPException(
+            status_code=503, detail="Could not read notebook content"
+        ) from None
+    if not notebook_content.strip():
+        raise HTTPException(
+            status_code=422,
+            detail="This notebook has no text to use for the podcast.",
+        )
+    return notebook_content
 
 
 class PodcastService:
@@ -55,26 +93,7 @@ class PodcastService:
             if not speaker_profile:
                 raise ValueError(f"Speaker profile '{speaker_profile_name}' not found")
 
-            # Get content from notebook if not provided directly
-            if not content and notebook_id:
-                try:
-                    notebook = await Notebook.get(notebook_id)
-                    # Get notebook context (this may need to be adjusted based on actual Notebook implementation)
-                    content = (
-                        await notebook.get_context()
-                        if hasattr(notebook, "get_context")
-                        else str(notebook)
-                    )
-                except Exception as e:
-                    logger.warning(
-                        f"Failed to get notebook content, using notebook_id as content: {e}"
-                    )
-                    content = f"Notebook ID: {notebook_id}"
-
-            if not content:
-                raise ValueError(
-                    "Content is required - provide either content or notebook_id"
-                )
+            content = await _resolve_generation_content(content, notebook_id)
 
             # Prepare command arguments (speaker profile as record ID)
             command_args = {
@@ -94,7 +113,9 @@ class PodcastService:
                 raise ValueError("Podcast commands not available")
 
             # Submit command to surreal-commands
-            job_id = submit_command("open_notebook", "generate_podcast", command_args)
+            job_id = await submit_command(
+                "open_notebook", "generate_podcast", command_args
+            )
 
             # Convert RecordID to string if needed
             if not job_id:
@@ -105,6 +126,8 @@ class PodcastService:
             )
             return job_id_str
 
+        except (CommandSubmissionUnknownError, HTTPException):
+            raise
         except Exception as e:
             logger.error(f"Failed to submit podcast generation job: {e}")
             raise HTTPException(
@@ -117,21 +140,7 @@ class PodcastService:
         """Get status of a podcast generation job"""
         try:
             status = await get_command_status(job_id)
-            return {
-                "job_id": job_id,
-                "status": status.status if status else "unknown",
-                "result": status.result if status else None,
-                "error_message": getattr(status, "error_message", None)
-                if status
-                else None,
-                "created": str(status.created)
-                if status and hasattr(status, "created") and status.created
-                else None,
-                "updated": str(status.updated)
-                if status and hasattr(status, "updated") and status.updated
-                else None,
-                "progress": getattr(status, "progress", None) if status else None,
-            }
+            return serialize_command_status(job_id, status)
         except Exception as e:
             logger.error(f"Failed to get podcast job status: {e}")
             raise HTTPException(status_code=500, detail="Failed to get job status")

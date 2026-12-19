@@ -16,7 +16,6 @@ the frontend — do not change it here.
 
 from __future__ import annotations
 
-import re
 from typing import Any, Dict, Optional, Tuple
 
 from loguru import logger
@@ -29,7 +28,7 @@ from open_notebook.domain.notebook import (
 )
 from open_notebook.exceptions import DatabaseOperationError, NotFoundError
 
-from .token_utils import token_count
+from .token_utils import conservative_token_count, token_count
 
 SOURCE_TRUNCATION_NOTICE = (
     "\n\n[Source content truncated to fit the context token budget.]"
@@ -89,7 +88,7 @@ def _rendered_source_context_tokens(
     if encoding is _TOKENIZER_UNSET:
         return token_count(rendered)
     if encoding is None:
-        return int(len(rendered.split()) * 1.3)
+        return conservative_token_count(rendered)
     return len(encoding.encode(rendered, disallowed_special=()))
 
 
@@ -118,7 +117,7 @@ def _truncate_source_to_token_budget(
         source_context: Long source context containing ``full_text``.
         max_tokens: Maximum tokens available for rendered source context.
         insights: Already selected insights that share the rendered budget.
-        encoding: Reusable tokenizer, ``None`` for the word-count fallback, or
+        encoding: Reusable tokenizer, ``None`` for the UTF-8 byte-count fallback, or
             the internal sentinel when the helper should resolve it itself.
         source_tokens: Precomputed tokens for ``full_text``.
         source_is_over_budget: Skip recounting the full rendered source when
@@ -166,6 +165,7 @@ def _truncate_source_to_token_budget(
         upper_bound: int,
         prefix_for_count,
         validation_window: int,
+        first_count: int = 1,
     ) -> Optional[Dict[str, Any]]:
         """Find a large fitting prefix with bounded candidate re-encoding."""
         evaluated: Dict[int, tuple[Dict[str, Any], bool]] = {}
@@ -186,7 +186,7 @@ def _truncate_source_to_token_budget(
                 )
             return evaluated[prefix_count]
 
-        low = 1
+        low = first_count
         high = upper_bound
         best_count = 0
         best: Optional[Dict[str, Any]] = None
@@ -202,7 +202,7 @@ def _truncate_source_to_token_budget(
 
         # BPE counts can be locally non-monotonic. Check a bounded window past
         # the binary-search result without stopping at an over-budget candidate.
-        validation_start = best_count + 1 if best_count else 1
+        validation_start = best_count + 1 if best_count else first_count
         validation_end = min(
             upper_bound,
             best_count + validation_window,
@@ -238,18 +238,15 @@ def _truncate_source_to_token_budget(
         if best is not None:
             return best, True
     except (ImportError, OSError):
-        # Match token_count's offline fallback with deterministic word-boundary
-        # prefixes. Its split-based estimate is monotonic, so binary search does
-        # not need the tokenizer path's validation window.
-        word_ends = [match.end() for match in re.finditer(r"\S+", full_text)]
-
-        def word_prefix(word_count: int) -> str:
-            return full_text[: word_ends[word_count - 1]]
-
+        # Switch the complete formatted payload to the same conservative
+        # count, without retrying tokenizer initialization for every prefix.
+        encoding = None
+        first_nonspace = len(full_text) - len(full_text.lstrip()) + 1
         best = find_fitting_prefix(
-            min(len(word_ends), max_tokens),
-            word_prefix,
+            min(len(full_text), max_tokens),
+            lambda count: full_text[:count],
             0,
+            first_count=first_nonspace,
         )
         if best is not None:
             return best, True
