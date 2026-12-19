@@ -32,15 +32,6 @@ _PARSE_SLOTS: weakref.WeakKeyDictionary[
 ] = weakref.WeakKeyDictionary()
 
 
-def project_extraction_metadata(extraction: dict[str, Any] | None) -> dict[str, Any]:
-    """Describe the extraction returned beside the version, not a different revision."""
-    return {
-        "page_count": extraction.get("page_count") if extraction else None,
-        "warnings": extraction.get("warnings", []) if extraction else [],
-        "evidence_count": len(extraction.get("evidence_ids", [])) if extraction else 0,
-    }
-
-
 def _parse_slots():
     loop = asyncio.get_running_loop()
     if loop not in _PARSE_SLOTS:
@@ -441,7 +432,11 @@ class EvidenceService:
         return {
             **version,
             "extraction": extraction,
-            **project_extraction_metadata(extraction),
+            "page_count": extraction.get("page_count") if extraction else None,
+            "warnings": extraction.get("warnings", []) if extraction else [],
+            "evidence_count": len(extraction.get("evidence_ids", []))
+            if extraction
+            else 0,
         }
 
     async def resolve_file(self, version_id):

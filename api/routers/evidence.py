@@ -13,7 +13,7 @@ from api.evidence_indexing import EvidenceIndexingService, IndexRequest, Preview
 from api.evidence_maintenance import EvidenceMaintenanceService
 from api.evidence_reads import EvidenceReadContext
 from api.evidence_retrieval import EvidenceRetrievalService
-from api.evidence_service import EvidenceService, project_extraction_metadata
+from api.evidence_service import EvidenceService
 from api.personal_contracts import (
     RETRIEVAL_FIELDS,
     EvidenceSearchRequest,
@@ -240,6 +240,8 @@ async def version(
     service = EvidenceService()
     reads = EvidenceReadContext(service.store)
     value = await service.version(source_version_id, _reads=reads)
+    # Version fields summarize the current extraction; the separate extraction
+    # and evidence fields describe the exact selection, including historical ones.
     extraction = value.pop("extraction", None)
     if evidence_id:
         record = await service.evidence(evidence_id, _reads=reads)
@@ -252,7 +254,6 @@ async def version(
         extraction = await reads.get("extraction", extraction_id)
         if not extraction or extraction["source_version_id"] != source_version_id:
             raise InvalidInputError("EXTRACTION_VERSION_MISMATCH")
-        value.update(project_extraction_metadata(extraction))
     records = await service.list_evidence(
         source_version_id, extraction_id=extraction_id, _reads=reads
     )

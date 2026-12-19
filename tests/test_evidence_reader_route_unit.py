@@ -66,15 +66,7 @@ async def test_reader_uses_exact_selector_and_projects_citation_verdict(
     result = await routes.version(VERSION, evidence_id, extraction_id)
     selected = None if selector == "current" else "ex_old"
     assert result == {
-        "version": {
-            "source_version_id": VERSION,
-            "source_title": "资料",
-            **(
-                {}
-                if selected is None
-                else {"page_count": None, "warnings": [], "evidence_count": 0}
-            ),
-        },
+        "version": {"source_version_id": VERSION, "source_title": "资料"},
         "extraction": reader.current if selected is None else reader.historic,
         "evidence": [
             {**reader.row, "reference_validity": "verified", "reference_reason": None}
@@ -244,9 +236,10 @@ async def test_versions_returns_saved_identity_list(reader):
     reader.service.versions.assert_awaited_once_with("source:fixture")
 
 
+@pytest.mark.parametrize("selector", ["extraction", "evidence"])
 @pytest.mark.parametrize("historic_fields", [True, False])
-async def test_historical_reader_metadata_describes_selected_extraction(
-    reader, historic_fields
+async def test_reader_keeps_current_summary_and_explicit_historical_extraction(
+    reader, selector, historic_fields
 ):
     current_metadata = {
         "page_count": 15,
@@ -260,15 +253,17 @@ async def test_historical_reader_metadata_describes_selected_extraction(
         reader.historic.update(
             page_count=2, warnings=["historical extraction"], evidence_ids=["ev_old"]
         )
-    if not historic_fields:
+    else:
         reader.service.list_evidence.return_value = []
-    result = await routes.version(VERSION, "ev_old")
-    reader.service.evidence.assert_awaited_once_with("ev_old", _reads=reader.reads)
-    expected = (
-        {"page_count": 2, "warnings": ["historical extraction"], "evidence_count": 1}
-        if historic_fields
-        else {"page_count": None, "warnings": [], "evidence_count": 0}
+    chosen = (
+        {"evidence_id": "ev_old"}
+        if selector == "evidence"
+        else {"extraction_id": "ex_old"}
     )
-    assert {key: result["version"][key] for key in expected} == expected
+    result = await routes.version(VERSION, **chosen)
+    assert {key: result["version"][key] for key in current_metadata} == current_metadata
     assert result["version"]["current_extraction_id"] == "ex_current"
-    assert result["extraction"]["extraction_id"] == "ex_old"
+    assert result["extraction"] == reader.historic
+    assert [row["evidence_id"] for row in result["evidence"]] == (
+        ["ev_old"] if historic_fields else []
+    )
