@@ -79,13 +79,15 @@ async def extract_evidence_command(
             warnings=extraction["warnings"],
         )
         async with service.store.project_lock(version["notebook_id"]):
-            versions = await service.versions(version["source_id"])
-            if versions[-1]["source_version_id"] == input_data.source_version_id:
-                source = await Source.get(version["source_id"])
-                source.full_text = "\n\n".join(
-                    block["text"] for block in extraction["blocks"]
-                )
-                await source.save()  # Source.save does not embed or invoke an LLM.
+            # A replay can return a durable failed record instead of raising.
+            if result.success:
+                versions = await service.versions(version["source_id"])
+                if versions[-1]["source_version_id"] == input_data.source_version_id:
+                    source = await Source.get(version["source_id"])
+                    source.full_text = "\n\n".join(
+                        block["text"] for block in extraction["blocks"]
+                    )
+                    await source.save()  # Source.save does not embed or invoke an LLM.
             if job:
                 job = await service.store.get("job", input_data.job_id)
                 if job.get("cancel_requested") or job["state"] == "cancelled_local":

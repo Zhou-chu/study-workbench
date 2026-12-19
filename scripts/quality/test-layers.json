@@ -6159,7 +6159,7 @@
         "commands/evidence_commands.py"
       ],
       "reason": "Real ingest/extract/command/maintenance with MemoryStore, actual filesystem and spawned parser. MemoryStore replaces DB only. Full-file independent review at f10d0f4; SHA256 verified after merge.",
-      "sha256": "f22c6facf63232d682fcd9c5c726efca46300c535cec7855d1f6c79a6ccfc3e7"
+      "sha256": "f18b7a1555316c883ffe9b3bfbf79e484789528b3be0821cae61cd6f798143bc"
     },
     {
       "path": "tests/test_v1_evidence_failure_boundary.py",

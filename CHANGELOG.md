@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep the last extracted source text when a replay confirms that a newer PDF could not be parsed. The newer version remains marked failed.
+
 - Preserve queued or completed evidence extraction when saving the worker receipt fails after a successful upload.
 
 - Keep source identifiers and raw storage errors out of logs when saving source metadata or recording a source view fails. A failed view stamp does not prevent opening the source.
