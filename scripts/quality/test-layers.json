@@ -4451,6 +4451,15 @@
       "sha256": "361021b3e342eaecba3cb31998a2b9affaa94a48ed273b6f25805c3290df1ee7"
     },
     {
+      "path": "tests/test_evidence_turn_route_unit.py",
+      "layer": "unit",
+      "targets": [
+        "api/routers/evidence.py"
+      ],
+      "reason": "Direct Ask admission and async event iteration with database, queue, model and clock boundaries replaced; no HTTP transport or external process.",
+      "sha256": "99216ecee3cc6938c3282075a7e7968be6b4517917bb796dd27b45ffc434b5a3"
+    },
+    {
       "path": "tests/test_evidence_upload_policy_unit.py",
       "layer": "unit",
       "targets": [
