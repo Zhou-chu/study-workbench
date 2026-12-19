@@ -179,10 +179,12 @@ async def _resolve_ask_context(
 async def ask_knowledge_base(ask_request: AskRequest):
     """Ask the knowledge base a question using AI models."""
     try:
-        notebook_ids, strategy_model, answer_model, final_answer_model = (
-            await _resolve_ask_context(ask_request)
-        )
-
+        (
+            notebook_ids,
+            strategy_model,
+            answer_model,
+            final_answer_model,
+        ) = await _resolve_ask_context(ask_request)
 
         # For streaming response
         return StreamingResponse(
@@ -214,10 +216,12 @@ async def ask_knowledge_base(ask_request: AskRequest):
 async def ask_knowledge_base_simple(ask_request: AskRequest):
     """Ask the knowledge base a question and return a simple response (non-streaming)."""
     try:
-        notebook_ids, strategy_model, answer_model, final_answer_model = (
-            await _resolve_ask_context(ask_request)
-        )
-
+        (
+            notebook_ids,
+            strategy_model,
+            answer_model,
+            final_answer_model,
+        ) = await _resolve_ask_context(ask_request)
 
         # Run the ask graph and get final result
         final_answer = None
