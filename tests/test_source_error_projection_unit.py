@@ -456,8 +456,9 @@ async def test_metadata_update_failure_logs_only_exception_type(monkeypatch, sta
 async def test_source_reads_do_not_treat_an_unmatched_command_as_current(
     monkeypatch, command
 ):
+    source_id = "source:synthetic"
     source = sources.Source(
-        id="source:synthetic",
+        id=source_id,
         full_text="Saved lecture notes",
         command=command,
         processing_attempt={
@@ -485,7 +486,7 @@ async def test_source_reads_do_not_treat_an_unmatched_command_as_current(
                 ["notebook:notes"],
                 [
                     {
-                        "id": source.id,
+                        "id": source_id,
                         "created": "1",
                         "updated": "2",
                         "processing_attempt": source.processing_attempt,
@@ -498,8 +499,8 @@ async def test_source_reads_do_not_treat_an_unmatched_command_as_current(
         ),
     )
 
-    detail = await sources.get_source(source.id)
-    status = await sources.get_source_status(source.id)
+    detail = await sources.get_source(source_id)
+    status = await sources.get_source_status(source_id)
     [listed] = await sources.get_sources(None, 20, 0, "title", "asc")
 
     for result in (detail, status, listed):
