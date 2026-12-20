@@ -475,7 +475,7 @@ class WebDiscoveryService:
                     "job_id": job_id,
                 },
             )
-        except Exception:
+        except Exception as exc:
             async with self.store.project_lock(notebook_id):
                 current = await self.store.get("job", job_id) or job
                 if current.get("worker_job_id") or current.get("state") in {
@@ -486,6 +486,14 @@ class WebDiscoveryService:
                 response.state = "saved"
                 response.warning = "WEB_EXTRACTION_NOT_QUEUED"
                 if current.get("state") != "cancelled_local":
+                    if (
+                        isinstance(exc, (TimeoutError, NetworkError))
+                        or getattr(exc, "submission_state", None) == "unknown"
+                    ):
+                        # Do not clear the persisted attempt after a lost reply.
+                        raise ExternalServiceError(
+                            "WEB_IMPORT_OUTCOME_UNKNOWN"
+                        ) from None
                     await self.store.put(
                         "job",
                         job_id,

@@ -7332,7 +7332,7 @@
         "api/web_discovery_service.py"
       ],
       "reason": "Direct ensure-source creation with repository query, relation, and source/notebook lookups doubled. No checkpoint, provider, parser or filesystem.",
-      "sha256": "164b4e03d804370e1ccb2c162ae359b6626e578bec9a3c806820133ee43be020"
+      "sha256": "9a0724dd8806531e0b1441ba0f798b3f3c1fedf4bbb0e7eff12b1c046773d988"
     },
     {
       "path": "tests/test_vertex_credentials_file_oracle_unit.py",

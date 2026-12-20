@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep a saved web source when extraction queue acknowledgement times out; retrying the import does not submit a duplicate extraction.
+
 - Keep storage exception details out of notebook list, detail and recent-history errors and logs.
 
 - Keep confirmed source creation and retry receipts when polling newly queued command status fails.
