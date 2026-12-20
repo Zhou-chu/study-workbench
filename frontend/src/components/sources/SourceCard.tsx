@@ -84,6 +84,14 @@ const getStatusConfig = (t: TFunction) => ({
     label: t('sources.statusCompleted'),
     description: t('sources.statusCompletedDesc')
   },
+  unknown: {
+    icon: AlertTriangle,
+    color: 'text-muted-foreground',
+    bgColor: 'bg-muted',
+    borderColor: 'border-border',
+    label: t('workbench.sourceProcessingUnknown'),
+    description: t('workbench.sourceProcessingUnknown')
+  },
   failed: {
     icon: AlertTriangle,
     color: 'text-destructive',
@@ -94,10 +102,10 @@ const getStatusConfig = (t: TFunction) => ({
   }
 } as const)
 
-type SourceStatus = 'new' | 'queued' | 'running' | 'completed' | 'failed'
+type SourceStatus = 'new' | 'queued' | 'running' | 'completed' | 'failed' | 'unknown'
 
 function isSourceStatus(status: unknown): status is SourceStatus {
-  return typeof status === 'string' && ['new', 'queued', 'running', 'completed', 'failed'].includes(status)
+  return typeof status === 'string' && ['new', 'queued', 'running', 'completed', 'failed', 'unknown'].includes(status)
 }
 
 function getSourceType(source: SourceListResponse): 'link' | 'upload' | 'text' {
@@ -145,7 +153,7 @@ function SourceCardImpl({
     (!!sourceWithStatus.command_id && !sourceWithStatus.status) ||
     wasProcessing // Keep polling if we were processing to catch the completion
 
-  const { data: statusData, isLoading: statusLoading } = useSourceStatus(
+  const { data: statusData, isLoading: statusLoading, isFetching, isError, refetch } = useSourceStatus(
     source.id,
     shouldFetchStatus
   )
@@ -216,6 +224,8 @@ function SourceCardImpl({
   }
 
   const isProcessing: boolean = currentStatus === 'new' || currentStatus === 'running' || currentStatus === 'queued'
+  const submissionUnresolved = currentStatus === 'unknown' &&
+    (statusData ?? sourceWithStatus).processing_info?.submission_unknown === true
   const isFailed: boolean = currentStatus === 'failed'
   const isCompleted: boolean = currentStatus === 'completed'
 
@@ -401,6 +411,26 @@ function SourceCardImpl({
             </Button>
           </div>
         ) : null}
+
+        {currentStatus === 'unknown' && (
+          <div className="space-y-2 border-t pt-2">
+            {submissionUnresolved && (
+              <p className="text-xs text-muted-foreground">{t('workbench.sourceSubmissionUnresolved')}</p>
+            )}
+            {isError && <p role="status" className="text-xs text-muted-foreground">{t('common.error')}</p>}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={isFetching}
+              onClick={(e) => {
+                e.stopPropagation()
+                void refetch({ cancelRefetch: false })
+              }}
+            >
+              {t('workbench.checkSourceStatus')}
+            </Button>
+          </div>
+        )}
 
         {/* Processing progress indicator */}
         {isProcessing && typeof statusData?.processing_info?.progress === 'number' && (

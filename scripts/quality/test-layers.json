@@ -2051,6 +2051,16 @@
       "sha256": "27d71cf5be9fe1c706ee7cbda9b0844bd0e404f07dd484e5befb6bd6c3beda3d"
     },
     {
+      "path": "frontend/src/components/sources/SourceCard.test.tsx",
+      "layer": "component-integration",
+      "targets": [
+        "frontend/src/components/sources/SourceCard.tsx",
+        "frontend/src/lib/hooks/use-sources.ts"
+      ],
+      "reason": "Rendered card and real TanStack Query provider exercise read-only status reconciliation through mocked transport.",
+      "sha256": "90af276f74bf3fe7d30929e1db4f41c957dd39cb1fbc3b5e2854c3c89a06a8ce"
+    },
+    {
       "path": "frontend/src/components/sources/SourceDetailContent.test.tsx",
       "layer": "component-integration",
       "targets": [
