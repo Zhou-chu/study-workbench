@@ -5627,7 +5627,7 @@
         "api/routers/sources.py"
       ],
       "reason": "Direct insight generation/read/delete decision functions with real request/response models and replaced Source/Transformation persistence and enqueue boundaries; no ASGI, provider, actual deletion or database.",
-      "sha256": "5d2a4837ab0476a3034223877143aae686aecc5a1bae50e20ec182681a71c88d"
+      "sha256": "4372bc2e74146a44c7727bb4a7abe0b5fa06450a1b7a4d6d985651a57975bfa2"
     },
     {
       "path": "tests/test_source_lifecycle_decisions_unit.py",

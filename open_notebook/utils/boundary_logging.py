@@ -49,6 +49,7 @@ _OPERATIONS = frozenset(
         "source_retry",
         "source_delete",
         "source_insights",
+        "source_insight_submit",
         "insight_get",
         "insight_delete",
         "insight_save_as_note",

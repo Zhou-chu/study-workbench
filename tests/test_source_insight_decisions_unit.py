@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import HTTPException
+from loguru import logger
 
 from api.models import CreateSourceInsightRequest
 from api.routers import sources as module
@@ -135,19 +136,33 @@ async def test_cancelled_generation_preserves_exception_and_no_further_work(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("boundary", ["transformation", "submit"])
-async def test_unexpected_late_generation_failure_is_not_a_pending_receipt(
+@pytest.mark.parametrize("boundary", ["get", "transformation", "submit"])
+async def test_unexpected_generation_failure_is_safe_and_never_returns_receipt(
     setup: SimpleNamespace, boundary: str
 ) -> None:
     s = setup
-    getattr(s, boundary).side_effect = OSError("synthetic private diagnostics")
-    with pytest.raises(HTTPException) as caught:
-        await module.create_source_insight("source:one", s.request)
+    source_id = "source:synthetic-private"
+    private_detail = "synthetic internal diagnostics"
+    getattr(s, boundary).side_effect = OSError(private_detail)
+    records: list[str] = []
+    sink = logger.add(lambda message: records.append(str(message)), level="ERROR")
+    try:
+        with pytest.raises(HTTPException) as caught:
+            await module.create_source_insight(source_id, s.request)
+    finally:
+        logger.remove(sink)
     assert (caught.value.status_code, caught.value.detail) == (
         500,
         "Error starting insight generation",
     )
-    if boundary == "transformation":
+    output = "".join(records)
+    assert "operation=source_insight_submit" in output
+    assert "exception_type=OSError" in output
+    assert private_detail not in output
+    assert source_id not in output
+    if boundary == "get":
+        s.transformation.assert_not_awaited()
+    if boundary != "submit":
         s.submit.assert_not_awaited()
     else:
         s.submit.assert_awaited_once()

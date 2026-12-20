@@ -1292,5 +1292,5 @@ async def create_source_insight(source_id: str, request: CreateSourceInsightRequ
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error starting insight generation for source {source_id}: {e}")
+        log_boundary_failure("source_insight_submit", e)
         raise HTTPException(status_code=500, detail="Error starting insight generation")

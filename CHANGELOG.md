@@ -469,6 +469,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Keep source IDs and raw exception details out of unexpected insight-generation failure logs.
+
 - Keep notebook chat-session and deletion-preview read failures metadata-only in logs; preserve typed database errors without logging source details or tracebacks.
 
 - Create coverage manifest temporary files exclusively so pre-existing symlinks or files cannot be overwritten; preserve atomic publication and fail closed on collisions.
