@@ -4809,7 +4809,7 @@
         "api/routers/notes.py"
       ],
       "reason": "Direct note-route decisions use real request/response and domain values with persistence, repository, title-model and embedding queue boundaries replaced. Cold dynamic config/prompt imports use synthetic modules. Checks visible note/revision results and typed failures, not actual HTTP, database commits or live model behavior; existing module-import initialization remains.",
-      "sha256": "7e702b1d2752f75cf154c0d1bd67350a9b5bc8260fa74fa75bc71dccadbd3ae4"
+      "sha256": "9a1208ba0f57c5546904897b7a954eda0fceb570398fdc8907bc4e2cc49eabb8"
     },
     {
       "path": "tests/test_note_save_embed_resilience.py",

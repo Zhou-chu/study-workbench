@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep internal diagnostics out of unexpected note list, read, create, edit and delete errors.
+
 - Keep unexpected notebook deletion errors generic without retrying a deletion whose outcome is unknown.
 
 - Avoid adding a duplicate notebook reference when an existing source is linked again.

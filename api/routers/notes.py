@@ -1,7 +1,6 @@
 from typing import List, Literal, Optional
 
 from fastapi import APIRouter, HTTPException, Query
-from loguru import logger
 
 from api.models import NoteCreate, NoteResponse, NoteUpdate
 from api.personal_contracts import NoteConflictResponse, NoteRequiredResponse
@@ -11,8 +10,21 @@ from open_notebook.exceptions import (
     NotFoundError,
     OpenNotebookError,
 )
+from open_notebook.utils.boundary_logging import log_boundary_failure
 
 router = APIRouter()
+
+
+def _note_response(note: Note) -> NoteResponse:
+    return NoteResponse(
+        id=note.id or "",
+        revision=note.revision,
+        title=note.title,
+        content=note.content,
+        note_type=note.note_type,
+        created=str(note.created),
+        updated=str(note.updated),
+    )
 
 
 @router.get("/notes", response_model=List[NoteResponse])
@@ -31,18 +43,7 @@ async def get_notes(
             # Get all notes
             notes = await Note.get_all(order_by="updated desc")
 
-        return [
-            NoteResponse(
-                id=note.id or "",
-                revision=note.revision,
-                title=note.title,
-                content=note.content,
-                note_type=note.note_type,
-                created=str(note.created),
-                updated=str(note.updated),
-            )
-            for note in notes
-        ]
+        return [_note_response(note) for note in notes]
     except HTTPException:
         raise
     except NotFoundError:
@@ -50,8 +51,8 @@ async def get_notes(
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error fetching notes: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Error fetching notes: {str(e)}")
+        log_boundary_failure("note_list_read", e)
+        raise HTTPException(status_code=500, detail="Error fetching notes") from None
 
 
 @router.post("/notes", response_model=NoteResponse)
@@ -90,15 +91,8 @@ async def create_note(note_data: NoteCreate):
         )
         command_id = await new_note.save(notebook_id=note_data.notebook_id)
 
-        return NoteResponse(
-            id=new_note.id or "",
-            revision=new_note.revision,
-            title=new_note.title,
-            content=new_note.content,
-            note_type=new_note.note_type,
-            created=str(new_note.created),
-            updated=str(new_note.updated),
-            command_id=str(command_id) if command_id else None,
+        return _note_response(new_note).model_copy(
+            update={"command_id": str(command_id) if command_id else None}
         )
     except HTTPException:
         raise
@@ -109,8 +103,8 @@ async def create_note(note_data: NoteCreate):
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error creating note: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Error creating note: {str(e)}")
+        log_boundary_failure("note_create_request", e)
+        raise HTTPException(status_code=500, detail="Error creating note") from None
 
 
 @router.get("/notes/{note_id}", response_model=NoteResponse)
@@ -119,15 +113,7 @@ async def get_note(note_id: str):
     try:
         note = await Note.get(note_id)
 
-        return NoteResponse(
-            id=note.id or "",
-            revision=note.revision,
-            title=note.title,
-            content=note.content,
-            note_type=note.note_type,
-            created=str(note.created),
-            updated=str(note.updated),
-        )
+        return _note_response(note)
     except HTTPException:
         raise
     except NotFoundError:
@@ -135,8 +121,8 @@ async def get_note(note_id: str):
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error fetching note {note_id}: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Error fetching note: {str(e)}")
+        log_boundary_failure("note_detail_read", e)
+        raise HTTPException(status_code=500, detail="Error fetching note") from None
 
 
 @router.put(
@@ -189,15 +175,8 @@ async def update_note(note_id: str, note_update: NoteUpdate):
         note = Note(**result.native)
         command_id = await note.submit_embedding()
 
-        return NoteResponse(
-            id=note.id or "",
-            revision=note.revision,
-            title=note.title,
-            content=note.content,
-            note_type=note.note_type,
-            created=str(note.created),
-            updated=str(note.updated),
-            command_id=str(command_id) if command_id else None,
+        return _note_response(note).model_copy(
+            update={"command_id": str(command_id) if command_id else None}
         )
     except HTTPException:
         raise
@@ -208,8 +187,8 @@ async def update_note(note_id: str, note_update: NoteUpdate):
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error updating note {note_id}: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Error updating note: {str(e)}")
+        log_boundary_failure("note_update_request", e)
+        raise HTTPException(status_code=500, detail="Error updating note") from None
 
 
 @router.delete("/notes/{note_id}")
@@ -228,5 +207,5 @@ async def delete_note(note_id: str):
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error deleting note {note_id}: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Error deleting note: {str(e)}")
+        log_boundary_failure("note_delete_request", e)
+        raise HTTPException(status_code=500, detail="Error deleting note") from None

@@ -326,3 +326,36 @@ async def test_delete_preserves_typed_persistence_failure(io: Boundaries) -> Non
         await notes.delete_note(NOTE_ID)
     assert caught.value is failure
     io.note_delete.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("entry", "detail"),
+    [
+        ("list", "Error fetching notes"),
+        ("create", "Error creating note"),
+        ("get", "Error fetching note"),
+        ("update", "Error updating note"),
+        ("delete", "Error deleting note"),
+    ],
+)
+async def test_unexpected_route_errors_keep_internal_diagnostics_off_the_response(
+    io: Boundaries, entry: str, detail: str
+) -> None:
+    failure = RuntimeError("internal diagnostic")
+    io.note_all.side_effect = failure
+    io.note_save.side_effect = failure
+    io.note_get.side_effect = failure
+    with pytest.raises(HTTPException) as caught:
+        if entry == "list":
+            await notes.get_notes(None)
+        elif entry == "create":
+            await notes.create_note(NoteCreate(content="text", note_type="human"))
+        elif entry == "get":
+            await notes.get_note(NOTE_ID)
+        elif entry == "update":
+            await notes.update_note(NOTE_ID, NoteUpdate())
+        else:
+            await notes.delete_note(NOTE_ID)
+    assert (caught.value.status_code, caught.value.detail) == (500, detail)
+    io.commit.assert_not_awaited()
+    io.embedding.assert_not_awaited()
