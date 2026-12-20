@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep unexpected notebook deletion errors generic without retrying a deletion whose outcome is unknown.
+
 - Avoid adding a duplicate notebook reference when an existing source is linked again.
 
 - Show a generic error when a notebook deletion preview cannot be loaded instead of exposing internal diagnostics.

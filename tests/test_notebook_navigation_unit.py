@@ -303,3 +303,47 @@ async def test_linking_a_missing_source_does_not_write_a_reference(
         await target.add_source_to_notebook("notebook:course", "source:missing")
     assert caught.value.status_code == 404
     query.assert_not_awaited()
+
+
+@pytest.mark.parametrize("delete_exclusive", [False, True])
+async def test_delete_notebook_passes_the_source_choice_and_returns_persisted_counts(
+    monkeypatch: pytest.MonkeyPatch, query: AsyncMock, delete_exclusive: bool
+) -> None:
+    notebook = Notebook(id="notebook:course", name="控制原理", description="")
+    monkeypatch.setattr(Notebook, "get", AsyncMock(return_value=notebook))
+    counts = {
+        "deleted_notes": 4,
+        "deleted_sources": 2 if delete_exclusive else 0,
+        "unlinked_sources": 3,
+        "deleted_chat_sessions": 1,
+    }
+    delete = AsyncMock(return_value=counts)
+    monkeypatch.setattr(Notebook, "delete", delete)
+
+    result = await target.delete_notebook(
+        "notebook:course", delete_exclusive_sources=delete_exclusive
+    )
+
+    delete.assert_awaited_once_with(delete_exclusive_sources=delete_exclusive)
+    assert result.model_dump() == {"message": "Notebook deleted successfully", **counts}
+    query.assert_not_awaited()
+
+
+async def test_delete_notebook_failure_does_not_expose_internal_details_or_retry(
+    monkeypatch: pytest.MonkeyPatch, query: AsyncMock
+) -> None:
+    notebook = Notebook(id="notebook:course", name="控制原理", description="")
+    monkeypatch.setattr(Notebook, "get", AsyncMock(return_value=notebook))
+    delete = AsyncMock(side_effect=RuntimeError("internal diagnostic"))
+    monkeypatch.setattr(Notebook, "delete", delete)
+    logging = Mock()
+    monkeypatch.setattr(target, "log_boundary_failure", logging)
+
+    with pytest.raises(HTTPException) as caught:
+        await target.delete_notebook("notebook:course", delete_exclusive_sources=False)
+
+    assert caught.value.status_code == 500
+    assert caught.value.detail == "Error deleting notebook"
+    assert logging.call_count == 1
+    delete.assert_awaited_once_with(delete_exclusive_sources=False)
+    query.assert_not_awaited()

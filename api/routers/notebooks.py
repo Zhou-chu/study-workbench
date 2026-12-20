@@ -463,7 +463,5 @@ async def delete_notebook(
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error deleting notebook {notebook_id}: {str(e)}")
-        raise HTTPException(
-            status_code=500, detail=f"Error deleting notebook: {str(e)}"
-        )
+        log_boundary_failure("notebook_delete_request", e)
+        raise HTTPException(status_code=500, detail="Error deleting notebook") from None
