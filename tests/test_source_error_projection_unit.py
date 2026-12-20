@@ -449,3 +449,65 @@ async def test_metadata_update_failure_logs_only_exception_type(monkeypatch, sta
     assert "source:synthetic" not in output
     assert "exception_type=RuntimeError" in output
     assert "operation=source_update" in output
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("command", [None, "command:previous"])
+async def test_source_reads_do_not_treat_an_unmatched_command_as_current(
+    monkeypatch, command
+):
+    source = sources.Source(
+        id="source:synthetic",
+        full_text="Saved lecture notes",
+        command=command,
+        processing_attempt={
+            "command": "command:current",
+            "owner": "worker",
+            "phase": "succeeded",
+        },
+    )
+    status_read = AsyncMock(return_value="completed")
+    progress_read = AsyncMock(return_value=None)
+    reconcile = AsyncMock()
+    monkeypatch.setattr(sources.Source, "get", AsyncMock(return_value=source))
+    monkeypatch.setattr(sources.Source, "get_status", status_read)
+    monkeypatch.setattr(sources.Source, "get_processing_progress", progress_read)
+    monkeypatch.setattr(
+        sources.Source, "get_embedded_chunks", AsyncMock(return_value=0)
+    )
+    monkeypatch.setattr(sources, "_stamp_source_view", AsyncMock())
+    monkeypatch.setattr(sources.source_attempts, "reconcile", reconcile)
+    monkeypatch.setattr(
+        sources,
+        "repo_query",
+        AsyncMock(
+            side_effect=[
+                ["notebook:notes"],
+                [
+                    {
+                        "id": source.id,
+                        "created": "1",
+                        "updated": "2",
+                        "processing_attempt": source.processing_attempt,
+                        "command": {"id": command, "status": "completed"}
+                        if command
+                        else None,
+                    }
+                ],
+            ]
+        ),
+    )
+
+    detail = await sources.get_source(source.id)
+    status = await sources.get_source_status(source.id)
+    [listed] = await sources.get_sources(None, 20, 0, "title", "asc")
+
+    for result in (detail, status, listed):
+        assert result.status == "unknown"
+        assert result.command_id is None
+        assert result.processing_info == {"submission_unknown": True}
+    assert detail.full_text == "Saved lecture notes"
+    assert detail.notebooks == ["notebook:notes"]
+    status_read.assert_not_awaited()
+    progress_read.assert_not_awaited()
+    reconcile.assert_not_awaited()

@@ -145,17 +145,26 @@ async def _read_source_processing(
     return status, info, False
 
 
+def _source_attempt_matches_command(attempt: dict[str, Any], command: object) -> bool:
+    bound = attempt.get("command")
+    return bool(bound and command and str(bound) == str(command))
+
+
 async def _reconcile_source_for_read(source: Source) -> tuple[Source, bool]:
     attempt = source.processing_attempt
-    if not attempt or attempt.get("command"):
+    if not attempt:
         return source, False
+    if attempt.get("command"):
+        return source, not _source_attempt_matches_command(attempt, source.command)
     try:
         resolved = await source_attempts.reconcile(source)
     except CommandSubmissionUnknownError as exc:
         # This optional queue read must not hide saved source content or confirm a retry.
         log_boundary_failure("source_reconcile_read", exc, level="WARNING")
         return source, True
-    return resolved, not bool((resolved.processing_attempt or {}).get("command"))
+    return resolved, not _source_attempt_matches_command(
+        resolved.processing_attempt or {}, resolved.command
+    )
 
 
 async def _stamp_source_view(source_id: str) -> None:
@@ -378,6 +387,7 @@ async def get_sources(
         for row in result:
             command = row.get("command")
             attempt = row.get("processing_attempt")
+            reference = command.get("id") if isinstance(command, dict) else command
             raw_status = command.get("status") if isinstance(command, dict) else None
             command_id = None
             status = None
@@ -388,11 +398,10 @@ async def get_sources(
             )
             if unreadable:
                 # A legacy row with unusable state must not break the entire list.
-                reference = command.get("id") if isinstance(command, dict) else command
                 command_id = str(reference) if reference else None
                 status = "unknown"
                 processing_info = {"status": status, "submission_unknown": True}
-            elif attempt and not attempt.get("command"):
+            elif attempt and not _source_attempt_matches_command(attempt, reference):
                 status = "unknown"
                 processing_info = {"submission_unknown": True}
 
