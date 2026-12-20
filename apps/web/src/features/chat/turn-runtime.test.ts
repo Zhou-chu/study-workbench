@@ -145,3 +145,21 @@ it('checks original admission again at the send boundary without rebinding its c
     expect(x.api.check).toHaveBeenCalledTimes(1);
     expect(x.runtime.getSnapshot('n').operation!.capture).toBe(original);
 });
+
+it('keeps a rejected send check-only and recovers only the original turn', async () => {
+    const x = setup();
+    vi.mocked(x.api.submit).mockRejectedValueOnce(new Error('connection closed before receipt'));
+    expect(x.start().ok).toBe(true);
+    const first = x.runtime.getSnapshot('n').operation!.capture;
+    await vi.waitFor(() => expect(x.runtime.getSnapshot('n').operation?.phase).toBe('unknown'));
+    expect(x.runtime.getSnapshot('n').operation?.busy).toBeNull();
+    expect(x.accepted).not.toHaveBeenCalled();
+    expect(x.api.events).not.toHaveBeenCalled();
+    x.runtime.retry('n', () => true);
+    expect(x.api.submit).toHaveBeenCalledTimes(1);
+    vi.mocked(x.api.check).mockResolvedValueOnce({ kind: 'complete', jobId: 'j', turnId: 't', turn: { turn_id: 't', answer: 'verified' } });
+    await x.runtime.check('n');
+    expect(vi.mocked(x.api.check).mock.calls[0]![0]).toBe(first);
+    expect(x.runtime.getSnapshot('n').operation).toBeNull();
+    expect(x.runtime.getSnapshot('n').turns).toEqual([{ turn_id: 't', answer: 'verified' }]);
+});

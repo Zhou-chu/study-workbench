@@ -103,7 +103,16 @@ export function createTurnRuntime(notifyDrafts: () => void = () => { }) {
         const op = registry.getSnapshot(n);
         if (!op || op.token !== token)
             return;
-        const outcome = current(n, e) && !e.admissionRetired && e.admission() ? await e.api.submit(op.capture.sessionId, op.capture.dto, op.capture.context) : { kind: 'not-dispatched' as const };
+        let outcome: Awaited<ReturnType<TurnApi['submit']>> = { kind: 'not-dispatched' };
+        if (current(n, e) && !e.admissionRetired && e.admission()) {
+            try {
+                outcome = await e.api.submit(op.capture.sessionId, op.capture.dto, op.capture.context);
+            }
+            catch {
+                // Once the adapter is invoked, a rejection does not prove the turn was never sent.
+                outcome = { kind: 'unknown', reason: 'transport' };
+            }
+        }
         if (registry.getSnapshot(n)?.token !== token)
             return;
         const valid = current(n, e);

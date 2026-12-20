@@ -570,7 +570,7 @@
         "packages/domain/src/turn-operations.ts"
       ],
       "reason": "Every case start to real registry admission/settlement/check/release/retirement, crossing separately owned runtime and registry mechanisms. Fake API isolates external service, not ownership collaboration. Independent full-file SPA review; SHA256 matched f10d0f4, eb2db51 and 0a446cb, rechecked after merge.",
-      "sha256": "358d8266e8297d2e59cfb9f33fd4aab7cc2ca2d2bd27bb8e3b4d5d4fe353b13c"
+      "sha256": "24b903d932e47a3ef26529b2b7c658fccd5aa280a280fb092cddbe28527c85f9"
     },
     {
       "path": "apps/web/src/features/library/LibraryDialog.focus.test.tsx",
