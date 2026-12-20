@@ -32,7 +32,7 @@ class Boundary:
     chunks: AsyncMock
     reconcile: AsyncMock
     query: AsyncMock
-    exists: Mock
+    isfile: Mock
     realpath: Mock
     events: list[str]
 
@@ -59,7 +59,7 @@ def b(monkeypatch: pytest.MonkeyPatch) -> Boundary:
         return [RecordID("notebook", "a"), "notebook:b"]
 
     db = AsyncMock(side_effect=query)
-    exists = Mock(return_value=True)
+    isfile = Mock(return_value=True)
     realpath = Mock(side_effect=lambda path: str(path))
     monkeypatch.setattr(mod, "UPLOADS_FOLDER", "/virtual/uploads")
     monkeypatch.setattr(
@@ -68,7 +68,7 @@ def b(monkeypatch: pytest.MonkeyPatch) -> Boundary:
         SimpleNamespace(
             path=SimpleNamespace(
                 realpath=realpath,
-                exists=exists,
+                isfile=isfile,
                 basename=lambda path: path.rsplit("/", 1)[-1],
             ),
             sep="/",
@@ -84,7 +84,7 @@ def b(monkeypatch: pytest.MonkeyPatch) -> Boundary:
     ):
         monkeypatch.setattr(owner, name, value)
     return Boundary(
-        source, get, status, progress, chunks, reconcile, db, exists, realpath, events
+        source, get, status, progress, chunks, reconcile, db, isfile, realpath, events
     )
 
 
@@ -112,7 +112,7 @@ async def test_open_projects_real_values_and_associations_after_view_stamp(b):
     b.status.assert_not_awaited()
     b.progress.assert_not_awaited()
     b.reconcile.assert_not_awaited()
-    b.exists.assert_not_called()
+    b.isfile.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -132,12 +132,12 @@ async def test_open_reports_original_availability_without_reading_bytes(
     assert (result.asset.model_dump() if result.asset else None) == (
         asset.model_dump() if asset else None
     )
-    assert b.exists.call_count == int(available is True)
+    assert b.isfile.call_count == int(available is True)
 
 
 async def test_open_missing_file_keeps_saved_text_and_empty_embedding_state(b):
     b.source.asset = Asset(file_path="/virtual/uploads/missing.txt")
-    b.exists.return_value = False
+    b.isfile.return_value = False
     b.chunks.return_value = 0
     result = await mod.get_source("source:one")
     assert result.file_available is False
@@ -266,7 +266,7 @@ async def test_original_route_returns_metadata_without_sending_file(b, action):
         assert result.media_type == "application/octet-stream"
         assert "lesson.txt" in result.headers["content-disposition"]
         assert result.stat_result is None
-    b.exists.assert_called_once_with("/virtual/uploads/lesson.txt")
+    b.isfile.assert_called_once_with("/virtual/uploads/lesson.txt")
     b.query.assert_not_awaited()
 
 
@@ -285,7 +285,7 @@ async def test_original_missing_decisions_preserve_precise_notfound(b, mode, det
         b.source.asset = Asset(url="https://example.com")
     else:
         b.source.asset = Asset(file_path="/virtual/uploads/missing.txt")
-        b.exists.return_value = False
+        b.isfile.return_value = False
     with pytest.raises(HTTPException) as caught:
         await mod.download_source_file("source:one")
     assert caught.value.status_code == 404 and caught.value.detail == detail
@@ -377,3 +377,21 @@ async def test_temporary_queue_reconciliation_failure_keeps_saved_source_readabl
     assert result.processing_info == {"submission_unknown": True}
     b.status.assert_not_awaited()
     b.progress.assert_not_awaited()
+
+
+@pytest.mark.parametrize("action", ["check", "download"])
+async def test_existing_directory_cannot_be_opened_as_an_original(b, action):
+    b.source.asset = Asset(file_path="/virtual/uploads/restored-folder")
+    b.isfile.return_value = False
+    result = await mod.get_source("source:one")
+    assert result.file_available is False
+    assert result.full_text == "保留内容"
+    with pytest.raises(HTTPException) as error:
+        if action == "check":
+            await mod.check_source_file("source:one")
+        else:
+            await mod.download_source_file("source:one")
+    assert (error.value.status_code, error.value.detail) == (
+        404,
+        "File not found on server",
+    )

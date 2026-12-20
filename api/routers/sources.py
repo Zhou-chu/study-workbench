@@ -821,6 +821,14 @@ async def create_source_json(source_data: SourceCreate):
     return await create_source(form_data)
 
 
+def _contained_original_path(file_path: str) -> Optional[str]:
+    safe_root = os.path.realpath(UPLOADS_FOLDER)
+    resolved_path = os.path.realpath(file_path)
+    if resolved_path != safe_root and not resolved_path.startswith(safe_root + os.sep):
+        return None
+    return resolved_path
+
+
 async def _resolve_source_file(source_id: str) -> tuple[str, str]:
     source = await Source.get(source_id)
     if not source:
@@ -830,34 +838,23 @@ async def _resolve_source_file(source_id: str) -> tuple[str, str]:
     if not file_path:
         raise HTTPException(status_code=404, detail="Source has no file to download")
 
-    safe_root = os.path.realpath(UPLOADS_FOLDER)
-    resolved_path = os.path.realpath(file_path)
-
-    if resolved_path != safe_root and not resolved_path.startswith(safe_root + os.sep):
-        logger.warning(
-            f"Blocked download outside uploads directory for source {source_id}: {resolved_path}"
-        )
+    resolved_path = _contained_original_path(file_path)
+    if resolved_path is None:
+        logger.warning("Blocked original download outside uploads directory")
         raise HTTPException(status_code=403, detail="Access to file denied")
 
-    if not os.path.exists(resolved_path):
+    if not os.path.isfile(resolved_path):
         raise HTTPException(status_code=404, detail="File not found on server")
 
-    filename = os.path.basename(resolved_path)
-    return resolved_path, filename
+    return resolved_path, os.path.basename(resolved_path)
 
 
 def _is_source_file_available(source: Source) -> Optional[bool]:
     if not source or not source.asset or not source.asset.file_path:
         return None
 
-    file_path = source.asset.file_path
-    safe_root = os.path.realpath(UPLOADS_FOLDER)
-    resolved_path = os.path.realpath(file_path)
-
-    if resolved_path != safe_root and not resolved_path.startswith(safe_root + os.sep):
-        return False
-
-    return os.path.exists(resolved_path)
+    resolved_path = _contained_original_path(source.asset.file_path)
+    return resolved_path is not None and os.path.isfile(resolved_path)
 
 
 @router.get("/sources/{source_id}", response_model=SourceResponse)
