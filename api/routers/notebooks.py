@@ -235,11 +235,10 @@ async def get_notebook_delete_preview(notebook_id: str):
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error getting delete preview for notebook {notebook_id}: {e}")
+        log_boundary_failure("notebook_delete_preview_read", e)
         raise HTTPException(
-            status_code=500,
-            detail=f"Error fetching notebook deletion preview: {str(e)}",
-        )
+            status_code=500, detail="Error fetching notebook deletion preview"
+        ) from None
 
 
 @router.get("/notebooks/{notebook_id}", response_model=NotebookResponse)

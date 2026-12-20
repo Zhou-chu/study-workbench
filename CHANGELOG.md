@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Show a generic error when a notebook deletion preview cannot be loaded instead of exposing internal diagnostics.
+
 - Keep a chat turn check-only if the send adapter rejects before returning a receipt, rather than leaving the turn stuck sending.
 
 - Keep saved source text readable when an original path points to a folder, and do not offer the folder as a downloadable file.

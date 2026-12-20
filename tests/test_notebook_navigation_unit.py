@@ -2,7 +2,7 @@
 
 import asyncio
 from datetime import datetime, timezone
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from fastapi import HTTPException
@@ -216,3 +216,46 @@ async def test_navigation_query_failure_preserves_http_or_returns_server_failure
         assert "Synthetic private failure" not in "".join(messages)
         assert "notebook:one" not in "".join(messages)
     query.assert_awaited_once()
+
+
+async def test_delete_preview_counts_shared_sources_without_mutation(
+    monkeypatch: pytest.MonkeyPatch, query: AsyncMock
+) -> None:
+    notebook = Notebook(id="notebook:course", name="控制原理", description="")
+    lookup = AsyncMock(return_value=notebook)
+    preview = AsyncMock(
+        return_value={
+            "note_count": 4,
+            "exclusive_source_count": 2,
+            "shared_source_count": 3,
+        }
+    )
+    monkeypatch.setattr(Notebook, "get", lookup)
+    monkeypatch.setattr(Notebook, "get_delete_preview", preview)
+    result = await target.get_notebook_delete_preview("notebook:course")
+    assert result.model_dump() == {
+        "notebook_id": "notebook:course",
+        "notebook_name": "控制原理",
+        "note_count": 4,
+        "exclusive_source_count": 2,
+        "shared_source_count": 3,
+    }
+    lookup.assert_awaited_once_with("notebook:course")
+    preview.assert_awaited_once()
+    query.assert_not_awaited()
+
+
+async def test_delete_preview_sanitizes_an_unexpected_storage_error(
+    monkeypatch: pytest.MonkeyPatch, query: AsyncMock
+) -> None:
+    monkeypatch.setattr(
+        Notebook, "get", AsyncMock(side_effect=RuntimeError("internal diagnostic"))
+    )
+    log_failure = Mock()
+    monkeypatch.setattr(target, "log_boundary_failure", log_failure)
+    with pytest.raises(HTTPException) as caught:
+        await target.get_notebook_delete_preview("notebook:course")
+    assert caught.value.status_code == 500
+    assert caught.value.detail == "Error fetching notebook deletion preview"
+    assert log_failure.call_count == 1
+    query.assert_not_awaited()
