@@ -24,8 +24,10 @@ it('migrates all registry languages and complete legacy keysets', () => {
     expect(Object.keys(resources).sort()).toEqual([...codes].sort());
     expect(languages).toHaveLength(14);
     const reference = Object.keys(leaves(resources['en-US'])).sort();
-    // Retired the duplicate podcast-start toast in both frontends.
-    expect(reference).toHaveLength(1404);
+    // Three read-only source-status labels extend the canonical legacy catalog.
+    expect(reference).toHaveLength(1407);
+    for (const key of ['sourceProcessingUnknown', 'sourceSubmissionUnresolved', 'checkSourceStatus'])
+        expect(reference).toContain('translation.workbench.' + key);
     expect(reference).not.toContain('translation.podcasts.podcastTaskStarted');
     expect(reference).toContain('translation.advanced.rebuild.canceled');
     for (const code of codes)

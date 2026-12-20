@@ -7,7 +7,7 @@ describe('canonical workbench messages', () => {
     const digest = (value: typeof workbenchEn) =>
       createHash('sha256').update(JSON.stringify(value)).digest('hex')
 
-    expect(digest(workbenchEn)).toBe('ef6a4052dc75f34a2f8eb1ad075af74c8d8df7e7a0b2f39c540179c0afb122c8')
-    expect(digest(workbenchZh)).toBe('70da22e51287b92dd843acaffc9a31f3619ea1ae2c40eb78caae4889ea72c22b')
+    expect(digest(workbenchEn)).toBe('5178121a3a955421c4f8c82c7ada389aec1918244656d6496b962aac2f84ec0e')
+    expect(digest(workbenchZh)).toBe('0134ceb0661c0e8e7ea55494bb880dad2e3a272e565ccc8320f23d5c4681a660')
   })
 })

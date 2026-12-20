@@ -1414,7 +1414,7 @@
         "frontend/src/lib/locales/index.ts"
       ],
       "reason": "Pure imported locale-value key/interpolation/completeness and exact translation mapping assertions; no runtime translation service or source-text scanning.",
-      "sha256": "bab9cb1609422071c97366a5668262b4e8d422112e704924195e83432ac7960c"
+      "sha256": "03176aa80568015a2637eba122658ce180c4e7986e1d5320282ab0b0897b3886"
     },
     {
       "path": "apps/web/src/theme/contrast.test.ts",
@@ -2830,7 +2830,7 @@
         "frontend/src/lib/locales/workbench.ts"
       ],
       "reason": "Pure in-memory digest of both ordered localized dictionaries; no file, UI, service or application setup.",
-      "sha256": "283bcd4a02bf00a2d6a58ae8d6cbedacabcdffed22050bb28594742621781cf6"
+      "sha256": "bc5e86d12c7974726fc447b2cf912b04e06f7ee3afcf24ed2a78c38974f46967"
     },
     {
       "path": "frontend/src/lib/providers.test.tsx",
