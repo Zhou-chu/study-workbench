@@ -11,9 +11,14 @@ from fastapi.responses import FileResponse
 from loguru import logger
 from surrealdb import RecordID
 
+from api.models import SourceResponse, SourceStatusResponse
 from api.routers import sources as mod
 from open_notebook.domain.notebook import Asset, Source
-from open_notebook.exceptions import DatabaseOperationError, NotFoundError
+from open_notebook.exceptions import (
+    CommandSubmissionUnknownError,
+    DatabaseOperationError,
+    NotFoundError,
+)
 
 pytestmark = pytest.mark.asyncio
 
@@ -347,3 +352,28 @@ async def test_status_unresolved_attempt_ignores_previous_command(b):
     assert result.processing_info == {"submission_unknown": True}
     b.reconcile.assert_awaited_once_with(b.source)
     b.status.assert_not_awaited()
+
+
+@pytest.mark.parametrize("status_only", [False, True])
+async def test_temporary_queue_reconciliation_failure_keeps_saved_source_readable(
+    b, status_only
+):
+    b.source.command = "command:old"
+    b.source.processing_attempt = {"token": "attempt:next"}
+    b.reconcile.side_effect = CommandSubmissionUnknownError(source_id="source:one")
+
+    result: SourceResponse | SourceStatusResponse
+    if status_only:
+        status_result = await mod.get_source_status("source:one")
+        assert status_result.message == "Submission unresolved; do not resubmit"
+        result = status_result
+    else:
+        detail = await mod.get_source("source:one")
+        assert detail.full_text == "保留内容"
+        assert detail.notebooks == ["notebook:a", "notebook:b"]
+        result = detail
+    assert result.status == "unknown"
+    assert result.command_id is None
+    assert result.processing_info == {"submission_unknown": True}
+    b.status.assert_not_awaited()
+    b.progress.assert_not_awaited()

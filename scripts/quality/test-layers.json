@@ -5655,7 +5655,7 @@
         "api/routers/sources.py"
       ],
       "reason": "Real source-open and download metadata decisions with domain storage/status/queue and filesystem checks replaced. FileResponse is constructed only. Offline import initializes isolated configuration and commands; not zero import effects or real HTTP/file streaming.",
-      "sha256": "d46a4ee0e298c49ae0931253689843e649d55070ae4c8eb5e7895491fa7209c5"
+      "sha256": "f3beb6aa9542c7b850d9b2ba61df226b7d770e295d6a7ab0523628c64c6a6dec"
     },
     {
       "path": "tests/test_source_path_containment.py",

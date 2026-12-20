@@ -145,6 +145,19 @@ async def _read_source_processing(
     return status, info, False
 
 
+async def _reconcile_source_for_read(source: Source) -> tuple[Source, bool]:
+    attempt = source.processing_attempt
+    if not attempt or attempt.get("command"):
+        return source, False
+    try:
+        resolved = await source_attempts.reconcile(source)
+    except CommandSubmissionUnknownError as exc:
+        # This optional queue read must not hide saved source content or confirm a retry.
+        log_boundary_failure("source_reconcile_read", exc, level="WARNING")
+        return source, True
+    return resolved, not bool((resolved.processing_attempt or {}).get("command"))
+
+
 async def _stamp_source_view(source_id: str) -> None:
     # Best-effort write-on-read: recording the view timestamp must never turn a
     # successful read into a 500. Log and move on if the stamp update fails.
@@ -852,11 +865,7 @@ async def get_source(source_id: str):
         # A stale top-level command is not the owner of an unbound new attempt.
         status = None
         processing_info = None
-        if source.processing_attempt and not source.processing_attempt.get("command"):
-            source = await source_attempts.reconcile(source)
-        unresolved = bool(
-            source.processing_attempt and not source.processing_attempt.get("command")
-        )
+        source, unresolved = await _reconcile_source_for_read(source)
         if unresolved:
             status = "unknown"
             processing_info = {"submission_unknown": True}
@@ -941,15 +950,14 @@ async def get_source_status(source_id: str):
         if not source:
             raise HTTPException(status_code=404, detail="Source not found")
 
-        if source.processing_attempt and not source.processing_attempt.get("command"):
-            source = await source_attempts.reconcile(source)
-            if not source.processing_attempt.get("command"):
-                return SourceStatusResponse(
-                    status="unknown",
-                    message="Submission unresolved; do not resubmit",
-                    processing_info={"submission_unknown": True},
-                    command_id=None,
-                )
+        source, unresolved = await _reconcile_source_for_read(source)
+        if unresolved:
+            return SourceStatusResponse(
+                status="unknown",
+                message="Submission unresolved; do not resubmit",
+                processing_info={"submission_unknown": True},
+                command_id=None,
+            )
 
         # Check if this is a legacy source (no command)
         if not source.command:
