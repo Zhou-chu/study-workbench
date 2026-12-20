@@ -388,7 +388,13 @@ def enlarge_text(page):
     after = page.locator(".model-setup-guide dt").first.evaluate(
         "e=>getComputedStyle(e).fontSize"
     )
-    assert float(after.removesuffix("px")) == float(before.removesuffix("px")) * 2
+    original_size = float(before.removesuffix("px"))
+    expected_size = original_size * 2
+    if (
+        not 0 < expected_size < float("inf")
+        or float(after.removesuffix("px")) != expected_size
+    ):
+        raise ValueError(f"200% text scaling not applied: {before} -> {after}")
     return {
         "method": "Every element's pre-enlargement computed font size doubled independently",
         "before": before,

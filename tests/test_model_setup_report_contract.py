@@ -230,3 +230,29 @@ def test_model_setup_keyboard_navigation_checks_survive_optimization(
         }
         namespace["expect"].assert_called_once_with(target)
         page.screenshot.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "before,after", [("14px", "28px"), ("14px", "14px"), ("0px", "0px")]
+)
+def test_text_scaling_gate_survives_optimization(
+    review: ModuleType, before: str, after: str
+) -> None:
+    function = next(
+        node
+        for node in ast.parse(SCRIPT.read_text()).body
+        if isinstance(node, ast.FunctionDef) and node.name == "enlarge_text"
+    )
+    namespace = dict(vars(review))
+    exec(
+        compile(ast.Module([function], []), str(SCRIPT), "exec", optimize=2), namespace
+    )
+    page = Mock()
+    page.locator.return_value.first.evaluate.side_effect = [before, after]
+
+    if after == "28px":
+        result = namespace["enlarge_text"](page)
+        assert (result["before"], result["after"]) == (before, after)
+    else:
+        with pytest.raises(ValueError, match="200% text scaling"):
+            namespace["enlarge_text"](page)
