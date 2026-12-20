@@ -161,6 +161,26 @@ export function proxyRetryAfter(response: Response): number | undefined {
   return value && /^\d{1,10}$/.test(value) ? Math.max(1, Math.min(60, Number(value))) : undefined
 }
 
+/** Forward the same route-scoped request headers in both server adapters. */
+export function proxyRequestHeaders(req: Request, route: RoutePolicy, access?: string, native = false): Headers {
+  const headers = new Headers({ 'Accept-Encoding': 'identity' })
+  for (const name of ['accept', 'content-type', 'origin', 'x-studyworkbench-csrf']) {
+    const value = req.headers.get(name)
+    if (value !== null) headers.set(name, value)
+  }
+  if (route.kind === 'download') for (const name of ['range', 'if-range', 'if-none-match', 'if-modified-since']) {
+    const value = req.headers.get(name)
+    if (value !== null) headers.set(name, value)
+  }
+  const length = req.headers.get('content-length')
+  if (length && /^\d+$/.test(length)) headers.set('content-length', length)
+  if (access) headers.set('Authorization', `Bearer ${access}`)
+  else if (native && req.headers.has('authorization')) headers.set('Authorization', req.headers.get('authorization')!)
+  if (route.kind === 'sse') headers.set('Accept', 'text/event-stream')
+  return headers
+}
+
+
 export function proxyResponseHeaders(upstream: Response, route: RoutePolicy): Headers {
   const headers = new Headers({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' })
   const allowed = ['content-type', 'content-disposition', 'content-range', 'accept-ranges', 'etag', 'last-modified', 'vary']

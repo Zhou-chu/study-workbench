@@ -135,6 +135,15 @@
       "sha256": "88b9b768895f079ac3b895537f3db45dda145d5dc38cd8b64eaf1603e53bfb3d"
     },
     {
+      "path": "apps/bff/test/proxy-forwarding.unit.test.ts",
+      "layer": "unit",
+      "targets": [
+        "packages/session-core/src/proxy-route-policy.ts"
+      ],
+      "reason": "Pure Request/Headers projection for download and SSE routes; no server, I/O, or backend process.",
+      "sha256": "7c2e72935af20eaa70ce3d0f16943b01dba4270c06cead1b8bbcdefb6f9d5ffd"
+    },
+    {
       "path": "apps/bff/test/proxy-parity.test.ts",
       "layer": "api-integration",
       "targets": [

@@ -6,7 +6,7 @@ import {
 } from './session-store.js'
 import { classifyIngressResponse } from './public-config.js'
 import { validateBffConfig, type WebSessionConfig } from './config.js'
-import { gateRequestTarget, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyUpstreamError, PROXY_BASE_HEADERS as BASE_HEADERS, proxyFailureResponse as failure, proxyStatusForCode, ProxyFailure, PROXY_AUTH_BYTES as AUTH_BYTES, isProxyJsonContentType as jsonType, cancelProxyBody as cancelBody, readNativeProxyJson as nativeJson, readProxyAuthBody as authBody, hasExactProxyFields as exactKeys, readProxyLoginInput as loginInput, hasProxyCredentialFields as containsCredentials, readProxyJson as readJson, observeProxyResourceError, proxyAuthOutcomeResponse as outcomeResponse, type RoutePolicy } from './policy.js'
+import { gateRequestTarget, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRequestHeaders, proxyUpstreamError, PROXY_BASE_HEADERS as BASE_HEADERS, proxyFailureResponse as failure, proxyStatusForCode, ProxyFailure, PROXY_AUTH_BYTES as AUTH_BYTES, isProxyJsonContentType as jsonType, cancelProxyBody as cancelBody, readNativeProxyJson as nativeJson, readProxyAuthBody as authBody, hasExactProxyFields as exactKeys, readProxyLoginInput as loginInput, hasProxyCredentialFields as containsCredentials, readProxyJson as readJson, observeProxyResourceError, proxyAuthOutcomeResponse as outcomeResponse, type RoutePolicy } from './policy.js'
 
 const LIST_BYTES = 262_144
 const COOKIE_NAMES = ['__Host-sw-session', 'sw-session']
@@ -57,23 +57,6 @@ function rawPath(req: Request): string {
   const match = /^https?:\/\/[^/]+(\/.*)$/.exec(req.url)
   if (!match) throw new ProxyFailure('AUTH_INVALID_REQUEST')
   return match[1]!
-}
-function requestHeaders(req: Request, route: RoutePolicy, access?: string, native = false): Headers {
-  const headers = new Headers({ 'Accept-Encoding': 'identity' })
-  for (const name of ['accept', 'content-type', 'origin', 'x-studyworkbench-csrf']) {
-    const value = req.headers.get(name)
-    if (value !== null) headers.set(name, value)
-  }
-  if (route.kind === 'download') for (const name of ['range', 'if-range', 'if-none-match', 'if-modified-since']) {
-    const value = req.headers.get(name)
-    if (value !== null) headers.set(name, value)
-  }
-  const length = req.headers.get('content-length')
-  if (length && /^\d+$/.test(length)) headers.set('content-length', length)
-  if (access) headers.set('Authorization', `Bearer ${access}`)
-  else if (native && req.headers.has('authorization')) headers.set('Authorization', req.headers.get('authorization')!)
-  if (route.kind === 'sse') headers.set('Accept', 'text/event-stream')
-  return headers
 }
 /** Only the existing variable-MIME artifact contract admits opaque HTML.
  * Attachment syntax is a compatibility boundary, never authentication evidence.
@@ -277,7 +260,7 @@ export function createSessionProxy(inputConfig: WebSessionConfig, options: Proxy
     } finally { store.completeRevocation(boundary, acknowledged) }
   }
   async function forward(req: Request, route: RoutePolicy, path: string, access?: AccessSnapshot, explicit = false): Promise<Response> {
-    const headers = requestHeaders(req, route, access?.accessToken, explicit)
+    const headers = proxyRequestHeaders(req, route, access?.accessToken, explicit)
     if (config.mode === 'legacy_password' && route.kind === 'sse' && req.method === 'POST') headers.set('Content-Type', 'application/json')
     const init: RequestInit & { duplex?: 'half' } = { method: req.method, headers, cache: 'no-store', redirect: 'manual', signal: req.signal }
     if (!SAFE.has(req.method) && req.body) { init.body = req.body; init.duplex = 'half' }
@@ -319,7 +302,7 @@ export function createSessionProxy(inputConfig: WebSessionConfig, options: Proxy
     if (req.method === 'DELETE') await authBody(req, true)
     const signal = AbortSignal.any([req.signal, AbortSignal.timeout(10_000)])
     await readiness(signal)
-    const headers = requestHeaders(req, route, undefined, true)
+    const headers = proxyRequestHeaders(req, route, undefined, true)
     // Auth JSON is validated/normalized above; its original byte length is no
     // longer authoritative. Let Fetch compute the regenerated length.
     headers.delete('content-length')
@@ -399,7 +382,7 @@ export function createSessionProxy(inputConfig: WebSessionConfig, options: Proxy
           if (route.kind === 'multipart') {
             // Explicit native transport still authenticates before uploading
             // bytes; API validates the actual mutation again afterward.
-            const headers = requestHeaders(req, { ...route, kind: 'auth', headerClass: 'auth' }, undefined, true)
+            const headers = proxyRequestHeaders(req, { ...route, kind: 'auth', headerClass: 'auth' }, undefined, true)
             headers.delete('content-length'); headers.delete('content-type')
             const probe = await fetcher(`${config.internalOrigin}/api/auth/sessions`, { method: 'GET', headers, signal, cache: 'no-store', redirect: 'manual' })
             if (isRedirect(probe)) { cancelBody(probe.body); throw new ProxyFailure('UPSTREAM_UNAVAILABLE', 502) }
