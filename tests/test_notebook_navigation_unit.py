@@ -259,3 +259,47 @@ async def test_delete_preview_sanitizes_an_unexpected_storage_error(
     assert caught.value.detail == "Error fetching notebook deletion preview"
     assert log_failure.call_count == 1
     query.assert_not_awaited()
+
+
+async def test_linking_an_existing_source_twice_creates_only_one_reference(
+    monkeypatch: pytest.MonkeyPatch, query: AsyncMock
+) -> None:
+    notebook_id, source_id = "notebook:course", "source:lecture"
+    monkeypatch.setattr(Notebook, "get", AsyncMock())
+    monkeypatch.setattr(target.Source, "get", AsyncMock())
+    references: list[tuple[str, str]] = []
+
+    async def relation_query(
+        statement: str, params: dict[str, object]
+    ) -> list[tuple[str, str]]:
+        source, notebook = str(params["source_id"]), str(params["notebook_id"])
+        assert (source, notebook) == (source_id, notebook_id)
+        if statement.startswith("SELECT"):
+            assert "in = $source_id" in statement
+            assert "out = $notebook_id" in statement
+            return [edge for edge in references if edge == (source, notebook)]
+        assert statement == "RELATE $source_id->reference->$notebook_id"
+        references.append((source, notebook))
+        return []
+
+    query.side_effect = relation_query
+    for _ in range(2):
+        assert await target.add_source_to_notebook(notebook_id, source_id) == {
+            "message": "Source linked to notebook successfully"
+        }
+
+    assert references == [(source_id, notebook_id)]
+    assert query.await_count == 3
+
+
+async def test_linking_a_missing_source_does_not_write_a_reference(
+    monkeypatch: pytest.MonkeyPatch, query: AsyncMock
+) -> None:
+    monkeypatch.setattr(Notebook, "get", AsyncMock())
+    monkeypatch.setattr(
+        target.Source, "get", AsyncMock(side_effect=NotFoundError("Source not found"))
+    )
+    with pytest.raises(HTTPException) as caught:
+        await target.add_source_to_notebook("notebook:course", "source:missing")
+    assert caught.value.status_code == 404
+    query.assert_not_awaited()
