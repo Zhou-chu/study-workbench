@@ -155,3 +155,22 @@ def test_capture_keeps_result_fields_and_failure_contract_without_files(
     assert isinstance(failures, list)
     assert len(failures) == (0 if issue is None else 1)
     assert json.loads(json.dumps(value)) == value
+
+
+def test_model_setup_scenarios_do_not_share_mutable_browser_fixtures(
+    review: ModuleType,
+) -> None:
+    saved = review.state_for("saved_unregistered")
+    defaults = review.state_for("old_default")
+    saved["credentials"][0]["modalities"].append("embedding")
+    defaults["models"][0]["name"] = "Changed in another browser scenario"
+    defaults["defaults"]["default_chat_model"] = None
+
+    pending = review.state_for("multiple_pending")
+    assert [row["modalities"] for row in pending["credentials"]] == [
+        ["language"],
+        ["language"],
+    ]
+    fresh = review.state_for("old_default")
+    assert fresh["models"][0]["name"] == "OpenAI 原有聊天模型"
+    assert fresh["defaults"]["default_chat_model"] == "model:openai"

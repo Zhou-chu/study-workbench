@@ -123,45 +123,58 @@ DEFAULTS = dict.fromkeys(
 )
 PROVIDERS = [
     {
-        "name": "openai",
-        "display_name": "OpenAI",
-        "modalities": ["language", "embedding"],
+        "name": name,
+        "display_name": label,
+        "modalities": modalities,
         "docs_url": None,
         "env_configured": False,
-    },
-    {
-        "name": "deepseek",
-        "display_name": "DeepSeek",
-        "modalities": ["language"],
-        "docs_url": None,
-        "env_configured": False,
-    },
+    }
+    for name, label, modalities in (
+        ("openai", "OpenAI", ["language", "embedding"]),
+        ("deepseek", "DeepSeek", ["language"]),
+    )
 ]
+FIXTURE_DATE = "2026-11-10"
+CREDENTIAL_OPTIONAL_FIELDS = (
+    "base_url",
+    "endpoint",
+    "endpoint_llm",
+    "endpoint_embedding",
+    "endpoint_stt",
+    "endpoint_tts",
+    "credentials_path",
+    "project",
+    "location",
+    "api_version",
+    "num_ctx",
+    "decryption_error",
+)
 
 
 def credential(id, name, provider, count):
-    return dict(
-        id=id,
-        name=name,
-        provider=provider,
-        modalities=["language"],
-        base_url=None,
-        endpoint=None,
-        endpoint_llm=None,
-        endpoint_embedding=None,
-        endpoint_stt=None,
-        endpoint_tts=None,
-        credentials_path=None,
-        project=None,
-        location=None,
-        api_version=None,
-        num_ctx=None,
-        has_api_key=True,
-        model_count=count,
-        decryption_error=None,
-        created="2026-11-10",
-        updated="2026-11-10",
-    )
+    return {
+        "id": id,
+        "name": name,
+        "provider": provider,
+        "modalities": ["language"],
+        **dict.fromkeys(CREDENTIAL_OPTIONAL_FIELDS),
+        "has_api_key": True,
+        "model_count": count,
+        "created": FIXTURE_DATE,
+        "updated": FIXTURE_DATE,
+    }
+
+
+def language_model(identifier, name, credential_record):
+    return {
+        "id": identifier,
+        "name": name,
+        "provider": credential_record["provider"],
+        "type": "language",
+        "credential": credential_record["id"],
+        "created": FIXTURE_DATE,
+        "updated": FIXTURE_DATE,
+    }
 
 
 NEW = credential(
@@ -171,74 +184,59 @@ OLD = credential(
     "credential:deepseek-old", "DeepSeek 旧配置 · 仍与已注册模型关联", "deepseek", 1
 )
 OPENAI = credential("credential:openai", "OpenAI 原有聊天配置", "openai", 1)
-CHAT = dict(
-    id="model:openai",
-    name="OpenAI 原有聊天模型",
-    provider="openai",
-    type="language",
-    credential=OPENAI["id"],
-    created="2026-11-10",
-    updated="2026-11-10",
+CHAT = language_model("model:openai", "OpenAI 原有聊天模型", OPENAI)
+DEEP = language_model("model:deepseek", "DeepSeek 文献阅读与控制系统反馈分析模型", OLD)
+
+
+def review_state(*, credentials=(), models=(), **defaults):
+    return {
+        "credentials": list(credentials),
+        "models": list(models),
+        "defaults": {**DEFAULTS, **defaults},
+    }
+
+
+EMPTY_STATE = review_state()
+REGISTERED_DEFAULT_STATE = review_state(
+    credentials=(OPENAI, OLD, NEW),
+    models=(CHAT, DEEP),
+    default_chat_model=CHAT["id"],
 )
-DEEP = dict(
-    id="model:deepseek",
-    name="DeepSeek 文献阅读与控制系统反馈分析模型",
-    provider="deepseek",
-    type="language",
-    credential=OLD["id"],
-    created="2026-11-10",
-    updated="2026-11-10",
-)
+SCENARIO_STATES = {
+    "empty": EMPTY_STATE,
+    "encryption_blocker": EMPTY_STATE,
+    "saved_unregistered": review_state(credentials=(NEW,)),
+    "multiple_pending": review_state(
+        credentials=(
+            NEW,
+            credential(
+                "credential:openai-new", "OpenAI 新配置 · 已保存待注册", "openai", 0
+            ),
+        )
+    ),
+    "dangling_model": review_state(
+        models=({**CHAT, "credential": "credential:missing"},),
+        default_chat_model=CHAT["id"],
+    ),
+    "embedding_only": review_state(
+        credentials=({**OPENAI, "modalities": ["language", "embedding"]},),
+        models=({**CHAT, "type": "embedding", "name": "OpenAI 资料检索模型"},),
+        default_embedding_model=CHAT["id"],
+    ),
+    "environment_model": review_state(
+        models=({**CHAT, "credential": None},),
+        default_chat_model=CHAT["id"],
+    ),
+    "registered_not_default": review_state(
+        credentials=({**NEW, "model_count": 1},),
+        models=({**DEEP, "credential": NEW["id"]},),
+    ),
+}
 
 
 def state_for(scenario):
-    if scenario in ("empty", "encryption_blocker"):
-        return {"credentials": [], "models": [], "defaults": copy.deepcopy(DEFAULTS)}
-    if scenario == "saved_unregistered":
-        return {"credentials": [NEW], "models": [], "defaults": copy.deepcopy(DEFAULTS)}
-    if scenario == "multiple_pending":
-        return {
-            "credentials": [
-                NEW,
-                {
-                    **NEW,
-                    "id": "credential:openai-new",
-                    "name": "OpenAI 新配置 · 已保存待注册",
-                    "provider": "openai",
-                },
-            ],
-            "models": [],
-            "defaults": copy.deepcopy(DEFAULTS),
-        }
-    if scenario == "dangling_model":
-        return {
-            "credentials": [],
-            "models": [{**CHAT, "credential": "credential:missing"}],
-            "defaults": {**DEFAULTS, "default_chat_model": CHAT["id"]},
-        }
-    if scenario == "embedding_only":
-        return {
-            "credentials": [{**OPENAI, "modalities": ["language", "embedding"]}],
-            "models": [{**CHAT, "type": "embedding", "name": "OpenAI 资料检索模型"}],
-            "defaults": {**DEFAULTS, "default_embedding_model": CHAT["id"]},
-        }
-    if scenario == "environment_model":
-        return {
-            "credentials": [],
-            "models": [{**CHAT, "credential": None}],
-            "defaults": {**DEFAULTS, "default_chat_model": CHAT["id"]},
-        }
-    if scenario == "registered_not_default":
-        return {
-            "credentials": [{**NEW, "model_count": 1}],
-            "models": [{**DEEP, "credential": NEW["id"]}],
-            "defaults": copy.deepcopy(DEFAULTS),
-        }
-    return {
-        "credentials": [OPENAI, OLD, NEW],
-        "models": [CHAT, DEEP],
-        "defaults": {**DEFAULTS, "default_chat_model": CHAT["id"]},
-    }
+    # Each browser run gets its own credentials, model rows and nested lists.
+    return copy.deepcopy(SCENARIO_STATES.get(scenario, REGISTERED_DEFAULT_STATE))
 
 
 def failure(tag, detail):

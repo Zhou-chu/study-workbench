@@ -4734,7 +4734,7 @@
         "apps/web/scripts/model-setup-journey-review.py"
       ],
       "reason": "Loads the actual QA module and evaluates its report literal and capture/failure functions with browser and process boundaries replaced. Verifies report lifecycle and JSON output; not browser acceptance or pure unit.",
-      "sha256": "8b3594ce7a2f04c33cb3d56304c38205d903718525a0358426f374ce255402b4"
+      "sha256": "287b4a09d9538b70c76cb6086b697552b774786f474aefce8d680c4f8f9b2710"
     },
     {
       "path": "tests/test_model_setup_review_archive_contract.py",
