@@ -239,6 +239,81 @@ def state_for(scenario):
     return copy.deepcopy(SCENARIO_STATES.get(scenario, REGISTERED_DEFAULT_STATE))
 
 
+REVIEW_CAPABILITIES = {
+    "contract_version": "client-capabilities-v1",
+    "supported_contracts": ["workspace-view-v1"],
+    "limits": {
+        "source_upload_max_bytes": 50000000,
+        "portable": {
+            "max_archive_bytes": 50000000,
+            "max_expanded_bytes": 100000000,
+            "max_entity_bytes": 50000000,
+            "max_manifest_bytes": 1000000,
+            "max_request_bytes": 60000000,
+            "multipart_overhead_bytes": 1000000,
+            "max_entries": 1000,
+            "max_compression_ratio": 100,
+        },
+    },
+}
+REVIEW_READ_RESPONSES = {
+    "/api/auth/status": {"auth_enabled": False},
+    "/api/personal/client-capabilities": REVIEW_CAPABILITIES,
+    "/api/credentials/env-status": {},
+    "/api/providers": PROVIDERS,
+}
+REVIEW_FIXTURE_FIELDS = {
+    "/api/credentials": "credentials",
+    "/api/models": "models",
+    "/api/models/defaults": "defaults",
+}
+REVIEW_WRITE_RESPONSES = {
+    ("unknown_write", "PUT", "/api/models/defaults"): (
+        "synthetic_uncertain_write",
+        503,
+        {"detail": "Synthetic unknown receipt"},
+    ),
+    ("rate_limit_receipt", "POST", "/api/models/model:deepseek/test"): (
+        "synthetic_api",
+        200,
+        {
+            "success": True,
+            "message": "Rate limited - but connection works",
+            "details": SYNTHETIC_INTERNAL_MODEL_DETAIL,
+        },
+    ),
+}
+
+
+def synthetic_model_api(
+    path: str, method: str, scenario: str, state: Mapping[str, object], confirmed: bool
+) -> tuple[str, int, object]:
+    if method != "GET":
+        if confirmed and (
+            response := REVIEW_WRITE_RESPONSES.get((scenario, method, path))
+        ):
+            return response
+        return "unexpected_api_blocked", 405, {"detail": "Unexpected synthetic action"}
+    if path == "/api/models" and scenario == "metadata_failure":
+        return "synthetic_api_503", 503, {"detail": "Synthetic metadata failure"}
+    if path == "/api/credentials/status":
+        return (
+            "synthetic_api",
+            200,
+            {
+                "configured": {},
+                "source": {},
+                "encryption_configured": scenario
+                not in ("encryption_blocker", "environment_model"),
+            },
+        )
+    if path in REVIEW_FIXTURE_FIELDS:
+        return "synthetic_api", 200, state[REVIEW_FIXTURE_FIELDS[path]]
+    if path in REVIEW_READ_RESPONSES:
+        return "synthetic_api", 200, REVIEW_READ_RESPONSES[path]
+    return "unexpected_api_blocked", 404, {"detail": "Unregistered synthetic route"}
+
+
 def failure(tag, detail):
     report["failures"].append({"case": tag, "detail": str(detail)})
 
@@ -690,10 +765,6 @@ def run_review(out, scratch):
                             "method": req.method,
                             "explicit_action": current.get("action"),
                         }
-                        if req.method != "GET" and not current.get("action"):
-                            failure(
-                                current["tag"], "Unexpected automatic non-GET request"
-                            )
                         report["network"].append(entry)
                         if (
                             u.scheme not in ("http", "https")
@@ -703,7 +774,10 @@ def run_review(out, scratch):
                             route.abort()
                             return
                         path = unquote(u.path)
-                        if path in ("/qa-font.ttf", "/qa-chinese.ttf"):
+                        if req.method == "GET" and path in (
+                            "/qa-font.ttf",
+                            "/qa-chinese.ttf",
+                        ):
                             entry["decision"] = "synthetic_local_font"
                             route.fulfill(
                                 path=str(
@@ -717,7 +791,27 @@ def run_review(out, scratch):
                                 content_type="font/ttf",
                             )
                             return
-                        value: Mapping[str, object] | Sequence[object]
+                        if path.startswith("/api/"):
+                            decision, status, payload = synthetic_model_api(
+                                path,
+                                req.method,
+                                current["scenario"],
+                                current["data"],
+                                bool(current.get("action")),
+                            )
+                            entry["decision"] = decision
+                            if decision == "unexpected_api_blocked":
+                                failure(
+                                    current["tag"],
+                                    f"Unexpected API: {req.method} {path}",
+                                )
+                            route.fulfill(status=status, json=payload)
+                            return
+                        if req.method != "GET":
+                            entry["decision"] = "unexpected_asset_write"
+                            failure(current["tag"], "Unexpected local asset write")
+                            route.abort()
+                            return
                         if path.endswith("/spa-artifact-manifest.json"):
                             value = IDENTITY
                         elif path == "/config":
@@ -728,79 +822,7 @@ def run_review(out, scratch):
                                 "client_contracts": ["workspace-view-v1"],
                                 "ui_transport_protocol": 1,
                             }
-                        elif path == "/api/auth/status":
-                            value = {"auth_enabled": False}
-                        elif path == "/api/personal/client-capabilities":
-                            value = {
-                                "contract_version": "client-capabilities-v1",
-                                "supported_contracts": ["workspace-view-v1"],
-                                "limits": {
-                                    "source_upload_max_bytes": 50000000,
-                                    "portable": {
-                                        "max_archive_bytes": 50000000,
-                                        "max_expanded_bytes": 100000000,
-                                        "max_entity_bytes": 50000000,
-                                        "max_manifest_bytes": 1000000,
-                                        "max_request_bytes": 60000000,
-                                        "multipart_overhead_bytes": 1000000,
-                                        "max_entries": 1000,
-                                        "max_compression_ratio": 100,
-                                    },
-                                },
-                            }
-                        elif path == "/api/credentials/status":
-                            value = {
-                                "configured": {},
-                                "source": {},
-                                "encryption_configured": current["scenario"]
-                                not in ("encryption_blocker", "environment_model"),
-                            }
-                        elif path == "/api/credentials/env-status":
-                            value = {}
-                        elif path == "/api/providers":
-                            value = PROVIDERS
-                        elif path == "/api/credentials":
-                            value = current["data"]["credentials"]
-                        elif path == "/api/models":
-                            if current["scenario"] == "metadata_failure":
-                                entry["decision"] = "synthetic_api_503"
-                                route.fulfill(
-                                    status=503,
-                                    json={"detail": "Synthetic metadata failure"},
-                                )
-                                return
-                            value = current["data"]["models"]
-                        elif path == "/api/models/defaults":
-                            if req.method == "PUT":
-                                assert current["scenario"] == "unknown_write"
-                                entry["decision"] = "synthetic_uncertain_write"
-                                route.fulfill(
-                                    status=503,
-                                    json={"detail": "Synthetic unknown receipt"},
-                                )
-                                return
-                            value = current["data"]["defaults"]
-                        elif (
-                            path == "/api/models/model:deepseek/test"
-                            and req.method == "POST"
-                        ):
-                            assert current["scenario"] == "rate_limit_receipt"
-                            value = {
-                                "success": True,
-                                "message": "Rate limited - but connection works",
-                                "details": SYNTHETIC_INTERNAL_MODEL_DETAIL,
-                            }
-                        elif path.startswith("/api/"):
-                            entry["decision"] = "unexpected_api_blocked"
-                            failure(current["tag"], "Unexpected API: " + path)
-                            route.fulfill(
-                                status=404,
-                                json={"detail": "Unregistered synthetic route"},
-                            )
-                            return
                         else:
-                            if req.method != "GET":
-                                raise AssertionError("Unexpected local asset write")
                             entry["decision"] = "local_vite_asset"
                             route.continue_()
                             return

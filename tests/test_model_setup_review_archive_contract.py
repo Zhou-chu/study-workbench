@@ -10,6 +10,9 @@ from unittest.mock import Mock
 from urllib.parse import unquote, urlparse
 
 import pytest
+from model_setup_review_workspace_fixtures import review as _review
+
+review = _review
 
 SCRIPT = Path(__file__).parents[1] / "apps/web/scripts/model-setup-journey-review.py"
 
@@ -204,6 +207,8 @@ def test_model_review_synthetic_routes_preserve_object_and_array_responses(
     action: str | None,
     expected_code: int,
     payload: dict | list,
+    review,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     tree = ast.parse(SCRIPT.read_text())
     intercept = next(
@@ -213,11 +218,14 @@ def test_model_review_synthetic_routes_preserve_object_and_array_responses(
     )
     failures = Mock()
     journal: list[dict] = []
+    monkeypatch.setitem(
+        review.REVIEW_READ_RESPONSES, "/api/providers", [{"id": "synthetic-provider"}]
+    )
     namespace = {
         "urlparse": urlparse,
         "unquote": unquote,
         "PORT": 18864,
-        "PROVIDERS": [{"id": "synthetic-provider"}],
+        "synthetic_model_api": review.synthetic_model_api,
         "current": {
             "scenario": scenario,
             "action": action,

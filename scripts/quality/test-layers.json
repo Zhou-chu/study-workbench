@@ -4734,7 +4734,7 @@
         "apps/web/scripts/model-setup-journey-review.py"
       ],
       "reason": "Loads the actual QA module and evaluates its report literal and capture/failure functions with browser and process boundaries replaced. Verifies report lifecycle and JSON output; not browser acceptance or pure unit.",
-      "sha256": "4f1b57c17c38a024a2b89aa530a5e1d9dbd750ff00206d18b0e1400c820da5c3"
+      "sha256": "24a18eb3dd73993963f3450792246b2267f8416c039fe2747151f2dc3aa2a659"
     },
     {
       "path": "tests/test_model_setup_review_archive_contract.py",
@@ -4744,7 +4744,7 @@
         "docs/v1/evidence/model-setup-2026-11-11/final-review-e59ab1e.py"
       ],
       "reason": "Reads/parses/compiles exact QA script AST, drives owned-archive helper and synthetic response contracts with Popen/tar/routes replaced. Red/green proves cleanup decisions and nonzero handling, not actual process lifecycle/browser execution. No live subprocess or network. Includes poll/kill/wait cleanup-failure red/green cases preserving original exception with an explicit unconfirmed-cleanup note.",
-      "sha256": "c092b9fce702ed8a8f2c66c4b2a23791dbb6352ca62bc964920bb6ec7c64b302"
+      "sha256": "8389051c7f149c0a243e2be08219bd34b9976373442acd76c3bf43fe92229249"
     },
     {
       "path": "tests/test_model_setup_review_workspace.py",

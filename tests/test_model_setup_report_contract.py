@@ -256,3 +256,60 @@ def test_text_scaling_gate_survives_optimization(
     else:
         with pytest.raises(ValueError, match="200% text scaling"):
             namespace["enlarge_text"](page)
+
+
+@pytest.mark.parametrize(
+    ("scenario", "method", "path", "confirmed", "decision", "status"),
+    [
+        ("metadata_failure", "GET", "/api/models", False, "synthetic_api_503", 503),
+        (
+            "unknown_write",
+            "PUT",
+            "/api/models/defaults",
+            True,
+            "synthetic_uncertain_write",
+            503,
+        ),
+        (
+            "rate_limit_receipt",
+            "POST",
+            "/api/models/model:deepseek/test",
+            True,
+            "synthetic_api",
+            200,
+        ),
+        (
+            "unknown_write",
+            "PUT",
+            "/api/models/defaults",
+            False,
+            "unexpected_api_blocked",
+            405,
+        ),
+        ("empty", "PUT", "/api/models/defaults", True, "unexpected_api_blocked", 405),
+        ("empty", "POST", "/api/models", True, "unexpected_api_blocked", 405),
+        ("empty", "GET", "/api/unregistered", False, "unexpected_api_blocked", 404),
+    ],
+)
+def test_synthetic_model_review_admits_only_the_current_confirmed_action(
+    review: ModuleType,
+    scenario: str,
+    method: str,
+    path: str,
+    confirmed: bool,
+    decision: str,
+    status: int,
+) -> None:
+    state = review.state_for(scenario)
+    result = review.synthetic_model_api(path, method, scenario, state, confirmed)
+    assert (result[0], result[1]) == (decision, status)
+    assert state == review.state_for(scenario)
+
+
+def test_synthetic_defaults_read_preserves_the_active_fixture(
+    review: ModuleType,
+) -> None:
+    state = review.state_for("old_default")
+    assert review.synthetic_model_api(
+        "/api/models/defaults", "GET", "old_default", state, False
+    ) == ("synthetic_api", 200, state["defaults"])
