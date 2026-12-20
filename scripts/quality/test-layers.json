@@ -140,8 +140,8 @@
       "targets": [
         "packages/session-core/src/proxy-route-policy.ts"
       ],
-      "reason": "Pure Request/Headers projection for download and SSE routes; no server, I/O, or backend process.",
-      "sha256": "7c2e72935af20eaa70ce3d0f16943b01dba4270c06cead1b8bbcdefb6f9d5ffd"
+      "reason": "Pure synthetic Request, Response and ReadableStream projections for downloads, SSE and session outcomes; no server, external I/O, or backend process.",
+      "sha256": "de26375835730d2843f170b96b1dffc0f3612983c36e4fe6731b9d749c3b504a"
     },
     {
       "path": "apps/bff/test/proxy-parity.test.ts",
