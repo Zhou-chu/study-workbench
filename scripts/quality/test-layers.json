@@ -4855,7 +4855,7 @@
         "api/routers/notebooks.py"
       ],
       "reason": "Real create/edit/navigation decisions with domain DTOs and persistence/query replacements. Verifies save acknowledgment, refreshed projection, failures and cancellation. Offline import configuration remains; no actual database, ASGI or source deletion.",
-      "sha256": "bc4dfe449bee47912c3ee0cfde4ba78f80338101a242a40b3bfd07c31ab9666f"
+      "sha256": "d276e37332fb6a628541b3d1178653e79e9ad00527c3798714dc589e0e3a3734"
     },
     {
       "path": "tests/test_notebooklm_asset_file_lifecycle.py",

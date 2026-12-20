@@ -347,3 +347,34 @@ async def test_delete_notebook_failure_does_not_expose_internal_details_or_retry
     assert logging.call_count == 1
     delete.assert_awaited_once_with(delete_exclusive_sources=False)
     query.assert_not_awaited()
+
+
+@pytest.mark.parametrize("operation", ["list", "detail", "update"])
+async def test_notebook_endpoints_project_identical_persisted_counts_and_defaults(
+    monkeypatch: pytest.MonkeyPatch, query: AsyncMock, operation: str
+) -> None:
+    notebook = Notebook(id="notebook:course", name="控制原理", description="")
+    monkeypatch.setattr(Notebook, "get", AsyncMock(return_value=notebook))
+    monkeypatch.setattr(Notebook, "save", AsyncMock())
+    row = {"id": "notebook:course", "name": "控制原理", "source_count": 7}
+    query.side_effect = [[row], []] if operation == "detail" else [[row]]
+
+    if operation == "list":
+        (result,) = await target.get_notebooks(archived=None, order_by="updated desc")
+    elif operation == "detail":
+        result = await target.get_notebook("notebook:course")
+    else:
+        result = await target.update_notebook(
+            "notebook:course", NotebookUpdate(name="控制原理")
+        )
+
+    assert result.model_dump() == {
+        "id": "notebook:course",
+        "name": "控制原理",
+        "description": "",
+        "archived": False,
+        "created": "",
+        "updated": "",
+        "source_count": 7,
+        "note_count": 0,
+    }

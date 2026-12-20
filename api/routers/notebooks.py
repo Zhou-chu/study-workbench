@@ -67,6 +67,19 @@ def _recently_viewed_source(row: dict) -> RecentlyViewedResponse:
     )
 
 
+def _notebook_response(nb: dict) -> NotebookResponse:
+    return NotebookResponse(
+        id=str(nb.get("id", "")),
+        name=nb.get("name", ""),
+        description=nb.get("description", ""),
+        archived=nb.get("archived", False),
+        created=str(nb.get("created", "")),
+        updated=str(nb.get("updated", "")),
+        source_count=nb.get("source_count", 0),
+        note_count=nb.get("note_count", 0),
+    )
+
+
 @router.get("/notebooks", response_model=List[NotebookResponse])
 async def get_notebooks(
     archived: Optional[bool] = Query(None, description="Filter by archived status"),
@@ -110,19 +123,7 @@ async def get_notebooks(
         if archived is not None:
             result = [nb for nb in result if nb.get("archived", False) == archived]
 
-        return [
-            NotebookResponse(
-                id=str(nb.get("id", "")),
-                name=nb.get("name", ""),
-                description=nb.get("description", ""),
-                archived=nb.get("archived", False),
-                created=str(nb.get("created", "")),
-                updated=str(nb.get("updated", "")),
-                source_count=nb.get("source_count", 0),
-                note_count=nb.get("note_count", 0),
-            )
-            for nb in result
-        ]
+        return [_notebook_response(nb) for nb in result]
     except HTTPException:
         raise
     except OpenNotebookError:
@@ -260,16 +261,7 @@ async def get_notebook(notebook_id: str):
         await _stamp_notebook_view(notebook_id)
 
         nb = result[0]
-        return NotebookResponse(
-            id=str(nb.get("id", "")),
-            name=nb.get("name", ""),
-            description=nb.get("description", ""),
-            archived=nb.get("archived", False),
-            created=str(nb.get("created", "")),
-            updated=str(nb.get("updated", "")),
-            source_count=nb.get("source_count", 0),
-            note_count=nb.get("note_count", 0),
-        )
+        return _notebook_response(nb)
     except HTTPException:
         raise
     except OpenNotebookError:
@@ -308,18 +300,9 @@ async def update_notebook(notebook_id: str, notebook_update: NotebookUpdate):
 
         if result:
             nb = result[0]
-            return NotebookResponse(
-                id=str(nb.get("id", "")),
-                name=nb.get("name", ""),
-                description=nb.get("description", ""),
-                archived=nb.get("archived", False),
-                created=str(nb.get("created", "")),
-                updated=str(nb.get("updated", "")),
-                source_count=nb.get("source_count", 0),
-                note_count=nb.get("note_count", 0),
-            )
+            return _notebook_response(nb)
 
-        # Fallback if query fails
+        # Keep the existing fallback when the post-save read returns no row.
         return NotebookResponse(
             id=notebook.id or "",
             name=notebook.name,
