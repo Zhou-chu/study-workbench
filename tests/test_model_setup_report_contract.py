@@ -174,3 +174,59 @@ def test_model_setup_scenarios_do_not_share_mutable_browser_fixtures(
     fresh = review.state_for("old_default")
     assert fresh["models"][0]["name"] == "OpenAI 原有聊天模型"
     assert fresh["defaults"]["default_chat_model"] == "model:openai"
+
+
+@pytest.mark.parametrize(
+    "violation", [None, "wrong_label", "wrong_link_count", "write"]
+)
+def test_model_setup_keyboard_navigation_checks_survive_optimization(
+    review: ModuleType, tmp_path: Path, violation: str | None
+) -> None:
+    tree = ast.parse(SCRIPT.read_text())
+    navigation = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "check_navigation"
+    )
+    page = Mock()
+    next_link = Mock()
+    next_link.inner_text.return_value = (
+        "错误操作" if violation == "wrong_label" else "查看待注册配置"
+    )
+    next_link.get_attribute.return_value = "#credentials"
+    target = Mock()
+    target.get_by_role.return_value.count.return_value = (
+        1 if violation == "wrong_link_count" else 2
+    )
+    page.locator.side_effect = [Mock(first=next_link), target]
+    data = {"network": [{"method": "GET"}]}
+    if violation == "write":
+        page.keyboard.press.side_effect = lambda _key: data["network"].append(
+            {"method": "PUT"}
+        )
+    namespace = {**vars(review), "report": data, "OUT": tmp_path, "expect": Mock()}
+    exec(
+        compile(ast.Module([navigation], []), str(SCRIPT), "exec", optimize=2),
+        namespace,
+    )
+
+    if violation is not None:
+        with pytest.raises(
+            ValueError,
+            match={
+                "wrong_label": "unexpected action",
+                "wrong_link_count": "two pending links",
+                "write": "unexpected write",
+            }[violation],
+        ):
+            namespace["check_navigation"](page, "case", "multiple_pending")
+        page.screenshot.assert_not_called()
+    else:
+        assert namespace["check_navigation"](page, "case", "multiple_pending") == {
+            "label": "查看待注册配置",
+            "href": "#credentials",
+            "target_focus": True,
+            "automatic_non_get": 0,
+        }
+        namespace["expect"].assert_called_once_with(target)
+        page.screenshot.assert_called_once()

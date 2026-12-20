@@ -332,43 +332,48 @@ def capture(page, tag, scenario, width, theme, text_scale=1):
     print(tag, "overflow=" + str(metrics["overflow"]), flush=True)
 
 
+NAVIGATION_TEXT = {
+    "empty": "添加聊天模型配置",
+    "multiple_pending": "查看待注册配置",
+    "registered_not_default": "选择聊天默认模型",
+    "environment_model": "选择聊天默认模型",
+    **dict.fromkeys(
+        ("metadata_failure", "unknown_write", "dangling_model", "encryption_blocker"),
+        "查看配置状态",
+    ),
+}
+
+
 def check_navigation(page, tag, scenario):
     next_link = page.locator(".model-setup-guide .dialog-actions a").first
     label = next_link.inner_text()
     href = next_link.get_attribute("href")
-    expected = (
-        "添加聊天模型配置"
-        if scenario == "empty"
-        else "查看待注册配置"
-        if scenario == "multiple_pending"
-        else "选择聊天默认模型"
-        if scenario in ("registered_not_default", "environment_model")
-        else "查看配置状态"
-        if scenario
-        in ("metadata_failure", "unknown_write", "dangling_model", "encryption_blocker")
-        else "注册模型：OpenAI · " + OPENAI["name"]
-        if scenario == "embedding_only"
-        else "注册模型：DeepSeek · " + NEW["name"]
+    register_name = (OPENAI if scenario == "embedding_only" else NEW)["name"]
+    register_provider = "OpenAI" if scenario == "embedding_only" else "DeepSeek"
+    expected = NAVIGATION_TEXT.get(
+        scenario, f"注册模型：{register_provider} · {register_name}"
     )
-    assert label == expected, (scenario, label, expected)
-    assert href.startswith("#")
+    # A configured Python optimization level must not bypass browser review checks.
+    if label != expected:
+        raise ValueError(
+            f"{scenario}: unexpected action label {label!r}; expected {expected!r}"
+        )
+    if not isinstance(href, str) or not href.startswith("#") or len(href) < 2:
+        raise ValueError(f"{scenario}: action must target an in-page section")
+
     target = page.locator('[id="' + href[1:] + '"]')
-    before = len([n for n in report["network"] if n["method"] != "GET"])
+    before = sum(n["method"] != "GET" for n in report["network"])
     next_link.focus()
     page.keyboard.press("Enter")
     expect(target).to_be_focused()
-    if scenario == "multiple_pending":
-        assert target.get_by_role("link").count() == 2
-    if expected.startswith("注册模型："):
+    if scenario == "multiple_pending" and target.get_by_role("link").count() != 2:
+        raise ValueError(f"{scenario}: expected two pending links")
+    if scenario not in NAVIGATION_TEXT:
         expect(
-            target.get_by_role(
-                "button",
-                name="发现模型 "
-                + (OPENAI["name"] if scenario == "embedding_only" else NEW["name"]),
-                exact=True,
-            )
+            target.get_by_role("button", name="发现模型 " + register_name, exact=True)
         ).to_be_visible()
-    assert len([n for n in report["network"] if n["method"] != "GET"]) == before
+    if sum(n["method"] != "GET" for n in report["network"]) != before:
+        raise ValueError(f"{scenario}: keyboard navigation sent an unexpected write")
     page.screenshot(path=str(OUT / (tag + "-primary-target.png")), full_page=False)
     return {"label": label, "href": href, "target_focus": True, "automatic_non_get": 0}
 
