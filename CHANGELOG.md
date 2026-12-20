@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Refresh the source card’s submission guidance when uncertainty changes without a status change.
+
 - Show an unknown processing state on source cards and let readers check it without resubmitting or reopening the source.
 
 - Keep saved source content readable when the latest processing submission cannot be confirmed; retry remains blocked while its outcome is unknown.

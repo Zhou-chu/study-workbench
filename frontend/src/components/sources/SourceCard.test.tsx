@@ -39,3 +39,27 @@ it('keeps an uncertain source readable and checks status without resubmitting', 
   expect(onRetry).not.toHaveBeenCalled()
   expect(onClick).toHaveBeenCalledTimes(1)
 })
+
+it('updates uncertainty guidance when the list returns new evidence for the same status', () => {
+  const client = new QueryClient()
+  const source = {
+    id: 'source:notes', title: 'Saved notes', asset: null, embedded: false,
+    embedded_chunks: 0, insights_count: 0, created: '', updated: '',
+    status: 'unknown',
+  }
+  const { rerender } = render(
+    <QueryClientProvider client={client}><SourceCard source={source} /></QueryClientProvider>,
+  )
+  expect(screen.getByText('workbench.sourceProcessingUnknown')).toBeVisible()
+  expect(screen.queryByText('workbench.sourceSubmissionUnresolved')).not.toBeInTheDocument()
+  rerender(
+    <QueryClientProvider client={client}>
+      <SourceCard source={{ ...source, processing_info: { submission_unknown: true } }} />
+    </QueryClientProvider>,
+  )
+  expect(screen.getByText('workbench.sourceSubmissionUnresolved')).toBeVisible()
+  rerender(
+    <QueryClientProvider client={client}><SourceCard source={source} /></QueryClientProvider>,
+  )
+  expect(screen.queryByText('workbench.sourceSubmissionUnresolved')).not.toBeInTheDocument()
+})

@@ -483,6 +483,7 @@ function areEqual(prev: SourceCardProps, next: SourceCardProps): boolean {
     p.updated === n.updated &&
     p.status === n.status &&
     p.command_id === n.command_id &&
+    (p.processing_info?.submission_unknown === true) === (n.processing_info?.submission_unknown === true) &&
     p.embedded === n.embedded &&
     p.insights_count === n.insights_count &&
     p.asset?.url === n.asset?.url &&
