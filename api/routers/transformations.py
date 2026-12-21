@@ -1,7 +1,7 @@
-from typing import List
+from contextlib import contextmanager
+from typing import Iterator, List
 
 from fastapi import APIRouter, HTTPException
-from loguru import logger
 
 from api.models import (
     DefaultPromptResponse,
@@ -16,8 +16,26 @@ from open_notebook.ai.models import Model
 from open_notebook.domain.transformation import DefaultPrompts, Transformation
 from open_notebook.exceptions import InvalidInputError, OpenNotebookError
 from open_notebook.graphs.transformation import graph as transformation_graph
+from open_notebook.utils.boundary_logging import log_boundary_failure
 
 router = APIRouter()
+
+
+@contextmanager
+def _transformation_boundary(
+    operation: str, detail: str, *, bad_input: bool = False
+) -> Iterator[None]:
+    try:
+        yield
+    except InvalidInputError as error:
+        if not bad_input:
+            raise
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    except (HTTPException, OpenNotebookError):
+        raise
+    except Exception as error:
+        log_boundary_failure(operation, error)
+        raise HTTPException(status_code=500, detail=detail) from None
 
 
 def _transformation_response(transformation: Transformation) -> TransformationResponse:
@@ -37,28 +55,23 @@ def _transformation_response(transformation: Transformation) -> TransformationRe
 @router.get("/transformations", response_model=List[TransformationResponse])
 async def get_transformations():
     """Get all transformations."""
-    try:
+    with _transformation_boundary(
+        "transformation_list", "Error fetching transformations"
+    ):
         transformations = await Transformation.get_all(order_by="name asc")
 
         return [
             _transformation_response(transformation)
             for transformation in transformations
         ]
-    except HTTPException:
-        raise
-    except OpenNotebookError:
-        raise
-    except Exception as e:
-        logger.error(f"Error fetching transformations: {str(e)}")
-        raise HTTPException(
-            status_code=500, detail=f"Error fetching transformations: {str(e)}"
-        )
 
 
 @router.post("/transformations", response_model=TransformationResponse)
 async def create_transformation(transformation_data: TransformationCreate):
     """Create a new transformation."""
-    try:
+    with _transformation_boundary(
+        "transformation_create", "Error creating transformation", bad_input=True
+    ):
         # Reject unknown model references up front (same check as execute);
         # otherwise an invalid model_id is stored and only fails at run time.
         if transformation_data.model_id:
@@ -77,23 +90,14 @@ async def create_transformation(transformation_data: TransformationCreate):
         await new_transformation.save()
 
         return _transformation_response(new_transformation)
-    except HTTPException:
-        raise
-    except InvalidInputError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except OpenNotebookError:
-        raise
-    except Exception as e:
-        logger.error(f"Error creating transformation: {str(e)}")
-        raise HTTPException(
-            status_code=500, detail=f"Error creating transformation: {str(e)}"
-        )
 
 
 @router.post("/transformations/execute", response_model=TransformationExecuteResponse)
 async def execute_transformation(execute_request: TransformationExecuteRequest):
     """Execute a transformation on input text."""
-    try:
+    with _transformation_boundary(
+        "transformation_execute", "Error executing transformation"
+    ):
         # Validate transformation exists
         transformation = await Transformation.get(execute_request.transformation_id)
         if not transformation:
@@ -125,42 +129,27 @@ async def execute_transformation(execute_request: TransformationExecuteRequest):
             model_id=model_id,
         )
 
-    except HTTPException:
-        raise
-    except OpenNotebookError:
-        raise  # Let global exception handlers return proper status codes
-    except Exception as e:
-        logger.error(f"Error executing transformation: {str(e)}")
-        raise HTTPException(
-            status_code=500, detail=f"Error executing transformation: {str(e)}"
-        )
-
 
 @router.get("/transformations/default-prompt", response_model=DefaultPromptResponse)
 async def get_default_prompt():
     """Get the default transformation prompt."""
-    try:
+    with _transformation_boundary(
+        "transformation_default_get", "Error fetching default prompt"
+    ):
         default_prompts: DefaultPrompts = await DefaultPrompts.get_instance()  # type: ignore[assignment]
 
         return DefaultPromptResponse(
             transformation_instructions=default_prompts.transformation_instructions
             or ""
         )
-    except HTTPException:
-        raise
-    except OpenNotebookError:
-        raise
-    except Exception as e:
-        logger.error(f"Error fetching default prompt: {str(e)}")
-        raise HTTPException(
-            status_code=500, detail=f"Error fetching default prompt: {str(e)}"
-        )
 
 
 @router.put("/transformations/default-prompt", response_model=DefaultPromptResponse)
 async def update_default_prompt(prompt_update: DefaultPromptUpdate):
     """Update the default transformation prompt."""
-    try:
+    with _transformation_boundary(
+        "transformation_default_update", "Error updating default prompt"
+    ):
         default_prompts: DefaultPrompts = await DefaultPrompts.get_instance()  # type: ignore[assignment]
 
         default_prompts.transformation_instructions = (
@@ -171,15 +160,6 @@ async def update_default_prompt(prompt_update: DefaultPromptUpdate):
         return DefaultPromptResponse(
             transformation_instructions=default_prompts.transformation_instructions
         )
-    except HTTPException:
-        raise
-    except OpenNotebookError:
-        raise
-    except Exception as e:
-        logger.error(f"Error updating default prompt: {str(e)}")
-        raise HTTPException(
-            status_code=500, detail=f"Error updating default prompt: {str(e)}"
-        )
 
 
 @router.get(
@@ -187,21 +167,14 @@ async def update_default_prompt(prompt_update: DefaultPromptUpdate):
 )
 async def get_transformation(transformation_id: str):
     """Get a specific transformation by ID."""
-    try:
+    with _transformation_boundary(
+        "transformation_get", "Error fetching transformation"
+    ):
         transformation = await Transformation.get(transformation_id)
         if not transformation:
             raise HTTPException(status_code=404, detail="Transformation not found")
 
         return _transformation_response(transformation)
-    except HTTPException:
-        raise
-    except OpenNotebookError:
-        raise
-    except Exception as e:
-        logger.error(f"Error fetching transformation {transformation_id}: {str(e)}")
-        raise HTTPException(
-            status_code=500, detail=f"Error fetching transformation: {str(e)}"
-        )
 
 
 @router.put(
@@ -211,7 +184,9 @@ async def update_transformation(
     transformation_id: str, transformation_update: TransformationUpdate
 ):
     """Update a transformation."""
-    try:
+    with _transformation_boundary(
+        "transformation_update", "Error updating transformation", bad_input=True
+    ):
         transformation = await Transformation.get(transformation_id)
         if not transformation:
             raise HTTPException(status_code=404, detail="Transformation not found")
@@ -240,23 +215,14 @@ async def update_transformation(
         await transformation.save()
 
         return _transformation_response(transformation)
-    except HTTPException:
-        raise
-    except InvalidInputError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except OpenNotebookError:
-        raise
-    except Exception as e:
-        logger.error(f"Error updating transformation {transformation_id}: {str(e)}")
-        raise HTTPException(
-            status_code=500, detail=f"Error updating transformation: {str(e)}"
-        )
 
 
 @router.delete("/transformations/{transformation_id}")
 async def delete_transformation(transformation_id: str):
     """Delete a transformation."""
-    try:
+    with _transformation_boundary(
+        "transformation_delete", "Error deleting transformation"
+    ):
         transformation = await Transformation.get(transformation_id)
         if not transformation:
             raise HTTPException(status_code=404, detail="Transformation not found")
@@ -264,12 +230,3 @@ async def delete_transformation(transformation_id: str):
         await transformation.delete()
 
         return {"message": "Transformation deleted successfully"}
-    except HTTPException:
-        raise
-    except OpenNotebookError:
-        raise
-    except Exception as e:
-        logger.error(f"Error deleting transformation {transformation_id}: {str(e)}")
-        raise HTTPException(
-            status_code=500, detail=f"Error deleting transformation: {str(e)}"
-        )

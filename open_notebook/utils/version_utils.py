@@ -11,106 +11,47 @@ import tomli
 from packaging.version import parse as parse_version
 
 
-async def get_version_from_github_async(repo_url: str, branch: str = "main") -> str:
-    """
-    Fetch and parse the version from pyproject.toml in a public GitHub repository (async).
-    """
-    from urllib.parse import urlparse
-
-    import httpx
-    import tomli
-
-    # Parse the GitHub URL
+def _raw_pyproject_url(repo_url: str, branch: str) -> str:
     parsed_url = urlparse(repo_url)
     if "github.com" not in parsed_url.netloc:
         raise ValueError("Not a GitHub URL")
 
-    # Extract owner and repo name from path
     path_parts = parsed_url.path.strip("/").split("/")
     if len(path_parts) < 2:
         raise ValueError("Invalid GitHub repository URL")
 
     owner, repo = path_parts[0], path_parts[1]
+    return f"https://raw.githubusercontent.com/{owner}/{repo}/{branch}/pyproject.toml"
 
-    # Construct raw content URL for pyproject.toml
-    raw_url = (
-        f"https://raw.githubusercontent.com/{owner}/{repo}/{branch}/pyproject.toml"
-    )
 
-    # Fetch the file with timeout using httpx
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        response = await client.get(raw_url)
-        response.raise_for_status()
-
-    # Parse TOML content
-    pyproject_data = tomli.loads(response.text)
-
-    # Try to find version
+def _read_pyproject_version(text: str) -> str:
+    data = tomli.loads(text)
     try:
-        # Check tool.poetry.version
-        version_str = pyproject_data["tool"]["poetry"]["version"]
+        return data["tool"]["poetry"]["version"]
     except KeyError:
         try:
-            # Check project.version
-            version_str = pyproject_data["project"]["version"]
-        except KeyError:
-            raise KeyError("Version not found in pyproject.toml")
+            return data["project"]["version"]
+        except KeyError as exc:
+            raise KeyError("Version not found in pyproject.toml") from exc
 
-    return version_str
+
+async def get_version_from_github_async(repo_url: str, branch: str = "main") -> str:
+    """Fetch the version from a public GitHub repository using async HTTP."""
+    import httpx
+
+    url = _raw_pyproject_url(repo_url, branch)
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        response = await client.get(url)
+        response.raise_for_status()
+
+    return _read_pyproject_version(response.text)
 
 
 def get_version_from_github(repo_url: str, branch: str = "main") -> str:
-    """
-    Fetch and parse the version from pyproject.toml in a public GitHub repository.
-
-    Args:
-        repo_url (str): URL of the GitHub repository
-        branch (str): Branch name to fetch from (defaults to "main")
-
-    Returns:
-        str: Version string from pyproject.toml
-
-    Raises:
-        ValueError: If the URL is not a valid GitHub repository URL
-        requests.RequestException: If there's an error fetching the file
-        KeyError: If version information is not found in pyproject.toml
-    """
-    # Parse the GitHub URL
-    parsed_url = urlparse(repo_url)
-    if "github.com" not in parsed_url.netloc:
-        raise ValueError("Not a GitHub URL")
-
-    # Extract owner and repo name from path
-    path_parts = parsed_url.path.strip("/").split("/")
-    if len(path_parts) < 2:
-        raise ValueError("Invalid GitHub repository URL")
-
-    owner, repo = path_parts[0], path_parts[1]
-
-    # Construct raw content URL for pyproject.toml
-    raw_url = (
-        f"https://raw.githubusercontent.com/{owner}/{repo}/{branch}/pyproject.toml"
-    )
-
-    # Fetch the file with timeout
-    response = requests.get(raw_url, timeout=10)
+    """Fetch the version from a public GitHub repository using sync HTTP."""
+    response = requests.get(_raw_pyproject_url(repo_url, branch), timeout=10)
     response.raise_for_status()
-
-    # Parse TOML content
-    pyproject_data = tomli.loads(response.text)
-
-    # Try to find version in different possible locations
-    try:
-        # Check project.version first (poetry style)
-        version = pyproject_data["tool"]["poetry"]["version"]
-    except KeyError:
-        try:
-            # Check project.version (standard style)
-            version = pyproject_data["project"]["version"]
-        except KeyError:
-            raise KeyError("Version not found in pyproject.toml")
-
-    return version
+    return _read_pyproject_version(response.text)
 
 
 def get_installed_version(package_name: str) -> str:

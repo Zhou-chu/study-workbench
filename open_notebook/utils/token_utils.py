@@ -12,6 +12,11 @@ from open_notebook.config import TIKTOKEN_CACHE_DIR
 os.environ["TIKTOKEN_CACHE_DIR"] = TIKTOKEN_CACHE_DIR
 
 
+def conservative_token_count(text: str) -> int:
+    """Count UTF-8 bytes as an upper bound when byte-pair encoding is unavailable."""
+    return len(text.encode("utf-8", errors="surrogatepass"))
+
+
 def token_count(input_string: str) -> int:
     """
     Count the number of tokens in the input string using the 'o200k_base' encoding.
@@ -37,10 +42,8 @@ def token_count(input_string: str) -> int:
         # offline environments when the encoding file cannot be downloaded.
         from loguru import logger
 
-        logger.warning(
-            "tiktoken unavailable, falling back to word-count estimation: {}", e
-        )
-        return int(len(input_string.split()) * 1.3)
+        logger.warning("tiktoken unavailable, falling back to UTF-8 byte count: {}", e)
+        return conservative_token_count(input_string)
 
 
 def token_cost(token_count: int, cost_per_million: float = 0.150) -> float:

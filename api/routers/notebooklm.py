@@ -1,18 +1,23 @@
 """Private NotebookLM endpoints. Authentication is the application's middleware."""
 
 import asyncio
-import hashlib
 from pathlib import Path
-from uuid import NAMESPACE_URL, uuid5
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from api.evidence_indexing import INDEX_OPERATIONS, EvidenceIndexingService
+from api.notebooklm_links import notebooklm_link_id
 from api.notebooklm_service import get_notebooklm_service
+from api.personal_contracts import PersonalJobResponse
 from api.personal_store import data_root
+from api.personal_transport_contracts import transport_responses
 from open_notebook.domain.notebook import Notebook
 from open_notebook.exceptions import InvalidInputError, NotFoundError
+from open_notebook.integrations.notebooklm.artifact_integrity import (
+    matches_artifact_file,
+)
 from open_notebook.integrations.notebooklm.sdk_adapter import now
 
 router = APIRouter(prefix="/personal", tags=["personal-notebooklm"])
@@ -56,26 +61,45 @@ class DownloadRequest(IdempotentRequest):
     remote_notebook_id: str = Field(min_length=1, max_length=200)
 
 
+def _disconnected_status():
+    return {
+        "state": "disconnected",
+        "reason": None,
+        "last_verified_at": None,
+        "account_label": None,
+        "quota": None,
+    }
+
+
+async def _connection_disabled(store):
+    stored = await store.get("connection", "notebooklm")
+    return bool(stored and stored.get("disabled"))
+
+
 @router.get("/connections/notebooklm")
 async def connection_status(service=Depends(get_notebooklm_service)):
-    stored = await service.store.get("connection", "notebooklm")
-    if stored and stored.get("disabled"):
-        return {
-            "state": "disconnected",
-            "reason": None,
-            "last_verified_at": None,
-            "account_label": None,
-            "quota": None,
-        }
+    if await _connection_disabled(service.store):
+        return _disconnected_status()
     async with service.store.project_lock("notebooklm:account-call"):
+        if await _connection_disabled(service.store):
+            return _disconnected_status()
         status = await service.bridge.verify_connection()
-    if status.state == "connected":
-        # Resume only the read phase of already-confirmed tasks after reauth.
-        for job in await service.store.list(
-            "job", provider="notebooklm", state="needs_reauth"
-        ):
-            if job["submission_state"] == "confirmed" and job.get("remote_task_id"):
-                await service._save(job, state="waiting_remote", next_poll_at=now())
+    # Disconnect persists its gate before waiting for account calls to drain.
+    # Recheck it before publishing the status or rearming any poll jobs.
+    async with service.store.project_lock("notebooklm:connection"):
+        if await _connection_disabled(service.store):
+            return _disconnected_status()
+        if status.state == "connected":
+            for job in await service.store.list(
+                "job", provider="notebooklm", state="needs_reauth"
+            ):
+                remote_task_id = job.get("remote_task_id")
+                if (
+                    job.get("submission_state") == "confirmed"
+                    and isinstance(remote_task_id, str)
+                    and remote_task_id.strip()
+                ):
+                    await service.resume_confirmed_poll(job)
     return status
 
 
@@ -100,7 +124,7 @@ async def login_flow(flow_id: str, service=Depends(get_notebooklm_service)):
     flow = saved.get("flow")
     if not flow or flow["flow_id"] != flow_id:
         raise NotFoundError("Login flow not found")
-    if flow["expires_at"] < now():
+    if flow["expires_at"] <= now():
         return {
             **flow,
             "state": "unavailable",
@@ -168,7 +192,7 @@ async def link_notebook(
     await Notebook.get(notebook_id)
     await service._ensure_connection()
     await service.all_sources(request.remote_notebook_id)
-    link_id = "link_" + str(uuid5(NAMESPACE_URL, notebook_id))
+    link_id = notebooklm_link_id(notebook_id)
     record = {
         "link_id": link_id,
         "notebook_id": notebook_id,
@@ -253,7 +277,25 @@ async def download_artifact(
     )
 
 
-@router.get("/artifacts/{artifact_id}/download")
+def _verify_artifact_file(path: Path, byte_size: int, sha256: str) -> None:
+    try:
+        if not path.is_file():
+            raise NotFoundError("Artifact bytes are missing")
+        if not matches_artifact_file(path, byte_size, sha256):
+            raise InvalidInputError("Artifact integrity check failed")
+    except FileNotFoundError as exc:
+        raise NotFoundError("Artifact bytes are missing") from exc
+
+
+@router.get(
+    "/artifacts/{artifact_id}/download",
+    response_class=FileResponse,
+    responses=transport_responses(
+        ["*/*"],
+        "Protected integrity-checked artifact bytes with stored MIME (not fixed to audio); "
+        "attachment uses the stored path basename, private/no-store.",
+    ),
+)
 async def local_artifact(artifact_id: str, service=Depends(get_notebooklm_service)):
     artifact = await service.store.get("artifact", artifact_id)
     if not artifact:
@@ -280,13 +322,9 @@ async def local_artifact(artifact_id: str, service=Depends(get_notebooklm_servic
         or symlink
     ):
         raise InvalidInputError("Invalid artifact path")
-    if not path.is_file():
-        raise NotFoundError("Artifact bytes are missing")
-    actual = await asyncio.to_thread(
-        lambda: hashlib.sha256(path.read_bytes()).hexdigest()
+    await asyncio.to_thread(
+        _verify_artifact_file, path, artifact["byte_size"], artifact["sha256"]
     )
-    if path.stat().st_size != artifact["byte_size"] or actual != artifact["sha256"]:
-        raise InvalidInputError("Artifact integrity check failed")
     return FileResponse(
         path,
         media_type=artifact["mime_type"],
@@ -295,11 +333,17 @@ async def local_artifact(artifact_id: str, service=Depends(get_notebooklm_servic
     )
 
 
-@router.get("/jobs/{job_id}")
+@router.get(
+    "/jobs/{job_id}",
+    response_model=PersonalJobResponse,
+    response_model_exclude_unset=True,
+)
 async def job_status(job_id: str, service=Depends(get_notebooklm_service)):
     job = await service.store.get("job", job_id)
     if not job:
         raise NotFoundError("Job not found")
+    if job.get("operation") in INDEX_OPERATIONS:
+        return await EvidenceIndexingService(store=service.store).reconcile(job_id)
     if job.get("provider") == "notebooklm":
         await service._dispatch(job)
         job = await service.job(job_id)
@@ -310,11 +354,17 @@ async def job_status(job_id: str, service=Depends(get_notebooklm_service)):
     return job
 
 
-@router.post("/jobs/{job_id}/cancel")
+@router.post(
+    "/jobs/{job_id}/cancel",
+    response_model=PersonalJobResponse,
+    response_model_exclude_unset=True,
+)
 async def cancel_job(job_id: str, service=Depends(get_notebooklm_service)):
     job = await service.store.get("job", job_id)
     if not job:
         raise NotFoundError("Job not found")
+    if job.get("operation") in INDEX_OPERATIONS:
+        return await EvidenceIndexingService(store=service.store).cancel(job_id)
     if job.get("provider") == "notebooklm":
         return await service.cancel_job(job_id)
     async with service.store.project_lock(job["notebook_id"]):

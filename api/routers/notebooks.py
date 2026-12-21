@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException, Query
@@ -18,12 +19,20 @@ from open_notebook.exceptions import (
     NotFoundError,
     OpenNotebookError,
 )
+from open_notebook.utils.boundary_logging import log_boundary_failure
 
 router = APIRouter()
 
 
-def _last_viewed_sort_key(item: RecentlyViewedResponse) -> str:
-    return item.last_viewed_at
+def _last_viewed_sort_key(item: RecentlyViewedResponse) -> tuple[bool, datetime]:
+    # Merge both lists by instant, not by the spelling of an ISO timestamp.
+    try:
+        viewed_at = datetime.fromisoformat(item.last_viewed_at)
+    except ValueError:
+        return False, datetime.min.replace(tzinfo=UTC)
+    if viewed_at.tzinfo is None:
+        viewed_at = viewed_at.replace(tzinfo=UTC)
+    return True, viewed_at
 
 
 async def _stamp_notebook_view(notebook_id: str) -> None:
@@ -55,6 +64,19 @@ def _recently_viewed_source(row: dict) -> RecentlyViewedResponse:
         id=str(row.get("id", "")),
         title=row.get("title") or "Untitled source",
         last_viewed_at=str(row.get("last_viewed_at", "")),
+    )
+
+
+def _notebook_response(nb: dict) -> NotebookResponse:
+    return NotebookResponse(
+        id=str(nb.get("id", "")),
+        name=nb.get("name", ""),
+        description=nb.get("description", ""),
+        archived=nb.get("archived", False),
+        created=str(nb.get("created", "")),
+        updated=str(nb.get("updated", "")),
+        source_count=nb.get("source_count", 0),
+        note_count=nb.get("note_count", 0),
     )
 
 
@@ -99,30 +121,18 @@ async def get_notebooks(
 
         # Filter by archived status if specified
         if archived is not None:
-            result = [nb for nb in result if nb.get("archived") == archived]
+            result = [nb for nb in result if nb.get("archived", False) == archived]
 
-        return [
-            NotebookResponse(
-                id=str(nb.get("id", "")),
-                name=nb.get("name", ""),
-                description=nb.get("description", ""),
-                archived=nb.get("archived", False),
-                created=str(nb.get("created", "")),
-                updated=str(nb.get("updated", "")),
-                source_count=nb.get("source_count", 0),
-                note_count=nb.get("note_count", 0),
-            )
-            for nb in result
-        ]
+        return [_notebook_response(nb) for nb in result]
     except HTTPException:
         raise
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error fetching notebooks: {str(e)}")
+        log_boundary_failure("notebook_list_read", e)
         raise HTTPException(
-            status_code=500, detail=f"Error fetching notebooks: {str(e)}"
-        )
+            status_code=500, detail="Error fetching notebooks"
+        ) from None
 
 
 @router.post("/notebooks", response_model=NotebookResponse)
@@ -196,12 +206,10 @@ async def get_recently_viewed(
     except OpenNotebookError:
         raise
     except Exception as e:
-        # Log full context server-side; return a generic message so internal
-        # details are not leaked to clients.
-        logger.exception(f"Error fetching recently viewed items: {e}")
+        log_boundary_failure("notebook_recent_read", e)
         raise HTTPException(
             status_code=500, detail="Error fetching recently viewed items"
-        )
+        ) from None
 
 
 @router.get(
@@ -228,11 +236,10 @@ async def get_notebook_delete_preview(notebook_id: str):
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error getting delete preview for notebook {notebook_id}: {e}")
+        log_boundary_failure("notebook_delete_preview_read", e)
         raise HTTPException(
-            status_code=500,
-            detail=f"Error fetching notebook deletion preview: {str(e)}",
-        )
+            status_code=500, detail="Error fetching notebook deletion preview"
+        ) from None
 
 
 @router.get("/notebooks/{notebook_id}", response_model=NotebookResponse)
@@ -254,25 +261,14 @@ async def get_notebook(notebook_id: str):
         await _stamp_notebook_view(notebook_id)
 
         nb = result[0]
-        return NotebookResponse(
-            id=str(nb.get("id", "")),
-            name=nb.get("name", ""),
-            description=nb.get("description", ""),
-            archived=nb.get("archived", False),
-            created=str(nb.get("created", "")),
-            updated=str(nb.get("updated", "")),
-            source_count=nb.get("source_count", 0),
-            note_count=nb.get("note_count", 0),
-        )
+        return _notebook_response(nb)
     except HTTPException:
         raise
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error fetching notebook {notebook_id}: {str(e)}")
-        raise HTTPException(
-            status_code=500, detail=f"Error fetching notebook: {str(e)}"
-        )
+        log_boundary_failure("notebook_detail_read", e)
+        raise HTTPException(status_code=500, detail="Error fetching notebook") from None
 
 
 @router.put("/notebooks/{notebook_id}", response_model=NotebookResponse)
@@ -304,18 +300,9 @@ async def update_notebook(notebook_id: str, notebook_update: NotebookUpdate):
 
         if result:
             nb = result[0]
-            return NotebookResponse(
-                id=str(nb.get("id", "")),
-                name=nb.get("name", ""),
-                description=nb.get("description", ""),
-                archived=nb.get("archived", False),
-                created=str(nb.get("created", "")),
-                updated=str(nb.get("updated", "")),
-                source_count=nb.get("source_count", 0),
-                note_count=nb.get("note_count", 0),
-            )
+            return _notebook_response(nb)
 
-        # Fallback if query fails
+        # Keep the existing fallback when the post-save read returns no row.
         return NotebookResponse(
             id=notebook.id or "",
             name=notebook.name,
@@ -351,7 +338,7 @@ async def add_source_to_notebook(notebook_id: str, source_id: str):
 
         # Check if reference already exists (idempotency)
         existing_ref = await repo_query(
-            "SELECT * FROM reference WHERE out = $source_id AND in = $notebook_id",
+            "SELECT * FROM reference WHERE in = $source_id AND out = $notebook_id",
             {
                 "notebook_id": ensure_record_id(notebook_id),
                 "source_id": ensure_record_id(source_id),
@@ -391,14 +378,23 @@ async def remove_source_from_notebook(notebook_id: str, source_id: str):
         # Verify the notebook exists (raises NotFoundError -> 404)
         await Notebook.get(notebook_id)
 
-        # Delete the reference record linking source to notebook
-        await repo_query(
-            "DELETE FROM reference WHERE out = $notebook_id AND in = $source_id",
-            {
-                "notebook_id": ensure_record_id(notebook_id),
-                "source_id": ensure_record_id(source_id),
-            },
+        from open_notebook.database.evidence_embedding_repository import (
+            EvidenceEmbeddingRepository,
         )
+        from open_notebook.database.project_locks import project_lock
+
+        async with project_lock(notebook_id):
+            await EvidenceEmbeddingRepository(query=repo_query).invalidate_source(
+                source_id, notebook_id=notebook_id, locked_notebook_id=notebook_id
+            )
+            # Tombstone precedes unlink; cleanup failures cannot undo revocation.
+            await repo_query(
+                "DELETE FROM reference WHERE out = $notebook_id AND in = $source_id",
+                {
+                    "notebook_id": ensure_record_id(notebook_id),
+                    "source_id": ensure_record_id(source_id),
+                },
+            )
 
         return {"message": "Source removed from notebook successfully"}
     except HTTPException:
@@ -407,13 +403,11 @@ async def remove_source_from_notebook(notebook_id: str, source_id: str):
         raise HTTPException(status_code=404, detail="Notebook not found")
     except OpenNotebookError:
         raise
-    except Exception as e:
-        logger.error(
-            f"Error removing source {source_id} from notebook {notebook_id}: {str(e)}"
-        )
-        raise HTTPException(
-            status_code=500, detail=f"Error removing source from notebook: {str(e)}"
-        )
+    except Exception:
+        logger.error("Source removal failed")
+    raise HTTPException(
+        status_code=500, detail="Error removing source from notebook"
+    ) from None
 
 
 @router.delete("/notebooks/{notebook_id}", response_model=NotebookDeleteResponse)
@@ -452,7 +446,5 @@ async def delete_notebook(
     except OpenNotebookError:
         raise
     except Exception as e:
-        logger.error(f"Error deleting notebook {notebook_id}: {str(e)}")
-        raise HTTPException(
-            status_code=500, detail=f"Error deleting notebook: {str(e)}"
-        )
+        log_boundary_failure("notebook_delete_request", e)
+        raise HTTPException(status_code=500, detail="Error deleting notebook") from None

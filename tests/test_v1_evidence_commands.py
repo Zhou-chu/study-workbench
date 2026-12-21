@@ -201,3 +201,49 @@ async def test_maintenance_worker_runs_durable_operation(tmp_path, monkeypatch):
     assert result.state == "succeeded"
     assert result.job_id == job["job_id"]
     assert len(await service.list_evidence(version["source_version_id"])) == 1
+
+
+@pytest.mark.asyncio
+async def test_replaying_failed_extraction_preserves_last_readable_source_text(
+    tmp_path, monkeypatch
+):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from open_notebook.domain.notebook import Source
+    from open_notebook.exceptions import InvalidInputError
+
+    service = EvidenceService(store=MemoryStore(), data_root=tmp_path)
+    good = await service.ingest(
+        "nb", "source:one", "Readable", b"Last readable text", filename="good.txt"
+    )
+    save = AsyncMock()
+    source = SimpleNamespace(full_text=None, save=save)
+    monkeypatch.setattr(Source, "get", AsyncMock(return_value=source))
+    monkeypatch.setattr("commands.evidence_commands.EvidenceService", lambda: service)
+    await extract_evidence_command(
+        EvidenceExtractionInput(source_version_id=good["source_version_id"])
+    )
+    assert source.full_text == "Last readable text"
+    save.reset_mock()
+
+    bad = await service.ingest(
+        "nb", "source:one", "Broken", b"%PDF broken", filename="broken.pdf"
+    )
+    await service.store.put(
+        "job",
+        "job_replay",
+        {"job_id": "job_replay", "notebook_id": "nb", "state": "queued"},
+    )
+    request = EvidenceExtractionInput(
+        source_version_id=bad["source_version_id"], job_id="job_replay"
+    )
+    with pytest.raises(InvalidInputError, match="EXTRACTION_FAILED"):
+        await extract_evidence_command(request)
+    replay = await extract_evidence_command(request)
+    assert not replay.success
+    assert replay.status == "failed"
+    assert (await service.store.get("job", "job_replay"))["state"] == "failed"
+    assert (await service.version(bad["source_version_id"]))["status"] == "failed"
+    assert source.full_text == "Last readable text"
+    save.assert_not_awaited()

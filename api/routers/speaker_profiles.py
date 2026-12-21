@@ -1,13 +1,25 @@
-from typing import Any, Dict, List, Optional
+from contextlib import contextmanager
+from typing import Any, Dict, Iterator, List, Optional
 
 from fastapi import APIRouter, HTTPException
-from loguru import logger
 from pydantic import BaseModel, Field
 
 from open_notebook.exceptions import OpenNotebookError
 from open_notebook.podcasts.models import SpeakerProfile
+from open_notebook.utils.boundary_logging import log_boundary_failure
 
 router = APIRouter()
+
+
+@contextmanager
+def _profile_error_boundary(operation: str, detail: str) -> Iterator[None]:
+    try:
+        yield
+    except (HTTPException, OpenNotebookError):
+        raise
+    except Exception as failure:
+        log_boundary_failure(operation, failure)
+        raise HTTPException(status_code=500, detail=detail) from None
 
 
 class SpeakerProfileResponse(BaseModel):
@@ -31,22 +43,19 @@ def _profile_to_response(profile: SpeakerProfile) -> SpeakerProfileResponse:
 @router.get("/speaker-profiles", response_model=List[SpeakerProfileResponse])
 async def list_speaker_profiles():
     """List all available speaker profiles"""
-    try:
+    with _profile_error_boundary(
+        "speaker_profiles_list", "Failed to fetch speaker profiles"
+    ):
         profiles = await SpeakerProfile.get_all(order_by="name asc")
         return [_profile_to_response(p) for p in profiles]
-    except HTTPException:
-        raise
-    except OpenNotebookError:
-        raise
-    except Exception as e:
-        logger.error(f"Failed to fetch speaker profiles: {e}")
-        raise HTTPException(status_code=500, detail="Failed to fetch speaker profiles")
 
 
 @router.get("/speaker-profiles/{profile_name}", response_model=SpeakerProfileResponse)
 async def get_speaker_profile(profile_name: str):
     """Get a specific speaker profile by name"""
-    try:
+    with _profile_error_boundary(
+        "speaker_profile_get", "Failed to fetch speaker profile"
+    ):
         profile = await SpeakerProfile.get_by_name(profile_name)
 
         if not profile:
@@ -55,14 +64,6 @@ async def get_speaker_profile(profile_name: str):
             )
 
         return _profile_to_response(profile)
-
-    except HTTPException:
-        raise
-    except OpenNotebookError:
-        raise
-    except Exception as e:
-        logger.error(f"Failed to fetch speaker profile '{profile_name}': {e}")
-        raise HTTPException(status_code=500, detail="Failed to fetch speaker profile")
 
 
 class SpeakerProfileCreate(BaseModel):
@@ -77,7 +78,9 @@ class SpeakerProfileCreate(BaseModel):
 @router.post("/speaker-profiles", response_model=SpeakerProfileResponse)
 async def create_speaker_profile(profile_data: SpeakerProfileCreate):
     """Create a new speaker profile"""
-    try:
+    with _profile_error_boundary(
+        "speaker_profile_create", "Failed to create speaker profile"
+    ):
         profile = SpeakerProfile(
             name=profile_data.name,
             description=profile_data.description,
@@ -88,19 +91,13 @@ async def create_speaker_profile(profile_data: SpeakerProfileCreate):
         await profile.save()
         return _profile_to_response(profile)
 
-    except HTTPException:
-        raise
-    except OpenNotebookError:
-        raise
-    except Exception as e:
-        logger.error(f"Failed to create speaker profile: {e}")
-        raise HTTPException(status_code=500, detail="Failed to create speaker profile")
-
 
 @router.put("/speaker-profiles/{profile_id}", response_model=SpeakerProfileResponse)
 async def update_speaker_profile(profile_id: str, profile_data: SpeakerProfileCreate):
     """Update an existing speaker profile"""
-    try:
+    with _profile_error_boundary(
+        "speaker_profile_update", "Failed to update speaker profile"
+    ):
         profile = await SpeakerProfile.get(profile_id)
 
         if not profile:
@@ -114,19 +111,13 @@ async def update_speaker_profile(profile_id: str, profile_data: SpeakerProfileCr
         await profile.save()
         return _profile_to_response(profile)
 
-    except HTTPException:
-        raise
-    except OpenNotebookError:
-        raise
-    except Exception as e:
-        logger.error(f"Failed to update speaker profile: {e}")
-        raise HTTPException(status_code=500, detail="Failed to update speaker profile")
-
 
 @router.delete("/speaker-profiles/{profile_id}")
 async def delete_speaker_profile(profile_id: str):
     """Delete a speaker profile"""
-    try:
+    with _profile_error_boundary(
+        "speaker_profile_delete", "Failed to delete speaker profile"
+    ):
         profile = await SpeakerProfile.get(profile_id)
 
         if not profile:
@@ -138,21 +129,15 @@ async def delete_speaker_profile(profile_id: str):
 
         return {"message": "Speaker profile deleted successfully"}
 
-    except HTTPException:
-        raise
-    except OpenNotebookError:
-        raise
-    except Exception as e:
-        logger.error(f"Failed to delete speaker profile: {e}")
-        raise HTTPException(status_code=500, detail="Failed to delete speaker profile")
-
 
 @router.post(
     "/speaker-profiles/{profile_id}/duplicate", response_model=SpeakerProfileResponse
 )
 async def duplicate_speaker_profile(profile_id: str):
     """Duplicate a speaker profile"""
-    try:
+    with _profile_error_boundary(
+        "speaker_profile_duplicate", "Failed to duplicate speaker profile"
+    ):
         original = await SpeakerProfile.get(profile_id)
 
         if not original:
@@ -169,13 +154,3 @@ async def duplicate_speaker_profile(profile_id: str):
 
         await duplicate.save()
         return _profile_to_response(duplicate)
-
-    except HTTPException:
-        raise
-    except OpenNotebookError:
-        raise
-    except Exception as e:
-        logger.error(f"Failed to duplicate speaker profile: {e}")
-        raise HTTPException(
-            status_code=500, detail="Failed to duplicate speaker profile"
-        )

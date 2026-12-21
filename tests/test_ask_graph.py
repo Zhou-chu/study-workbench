@@ -13,11 +13,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from langchain_core.runnables import RunnableConfig
 
-from open_notebook.exceptions import ExternalServiceError
+from open_notebook.exceptions import ExternalServiceError, IncompleteGenerationError
 from open_notebook.graphs.ask import (
     ASK_MAX_TOKENS,
     Search,
     Strategy,
+    SubGraphState,
     ThreadState,
     call_model_with_messages,
     provide_answer,
@@ -28,7 +29,7 @@ from open_notebook.graphs.ask import (
 EMPTY_CONFIG = cast(RunnableConfig, {"configurable": {}})
 
 
-def _model_returning(content: str) -> MagicMock:
+def _model_returning(content: object) -> MagicMock:
     model = MagicMock()
     model.ainvoke = AsyncMock(return_value=MagicMock(content=content))
     return model
@@ -239,3 +240,39 @@ class TestNotebookScope:
             await provide_answer(state, EMPTY_CONFIG)  # type: ignore[arg-type]
         assert search.await_args is not None
         assert search.await_args.kwargs["notebook_ids"] is None
+
+
+@pytest.mark.asyncio
+async def test_ask_discards_non_text_partial_reply():
+    state = cast(
+        SubGraphState, {"question": "q", "term": "rag", "instructions": "extract"}
+    )
+    with (
+        patch(
+            "open_notebook.graphs.ask.vector_search",
+            new=AsyncMock(return_value=[{"id": "source:1", "content": "x"}]),
+        ),
+        patch(
+            "open_notebook.graphs.ask.provision_langchain_model",
+            new=AsyncMock(
+                return_value=_model_returning({"type": "tool_use", "text": "metadata"})
+            ),
+        ),
+    ):
+        assert await provide_answer(state, EMPTY_CONFIG) == {"answers": []}
+
+
+@pytest.mark.asyncio
+async def test_ask_rejects_non_text_final_reply():
+    state = cast(ThreadState, {"question": "q", "answers": ["a"]})
+    with patch(
+        "open_notebook.graphs.ask.provision_langchain_model",
+        new=AsyncMock(
+            return_value=_model_returning({"type": "reasoning", "text": "draft"})
+        ),
+    ):
+        with pytest.raises(
+            IncompleteGenerationError,
+            match="final answer model returned an empty response",
+        ):
+            await write_final_answer(state, EMPTY_CONFIG)

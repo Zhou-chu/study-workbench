@@ -53,7 +53,7 @@ async def start_rebuild(request: RebuildRequest):
             else:
                 # Count all sources with content
                 result = await repo_query(
-                    "SELECT VALUE count() as count FROM source WHERE full_text != none GROUP ALL"
+                    "SELECT VALUE count() as count FROM source WHERE full_text != none AND string::trim(full_text) != '' GROUP ALL"
                 )
 
             if result and isinstance(result[0], dict):
@@ -68,7 +68,7 @@ async def start_rebuild(request: RebuildRequest):
                 )
             else:
                 result = await repo_query(
-                    "SELECT VALUE count() as count FROM note WHERE content != none GROUP ALL"
+                    "SELECT VALUE count() as count FROM note WHERE content != none AND string::trim(content) != '' GROUP ALL"
                 )
 
             if result and isinstance(result[0], dict):
@@ -83,7 +83,7 @@ async def start_rebuild(request: RebuildRequest):
                 )
             else:
                 result = await repo_query(
-                    "SELECT VALUE count() as count FROM source_insight GROUP ALL"
+                    "SELECT VALUE count() as count FROM source_insight WHERE content != none AND string::trim(content) != '' GROUP ALL"
                 )
 
             if result and isinstance(result[0], dict):
@@ -146,12 +146,17 @@ async def get_rebuild_status(command_id: str):
         # Build response based on status
         response = RebuildStatusResponse(
             command_id=command_id,
-            status=status.status,
+            status="queued" if status.status == "new" else status.status,
         )
 
         # Extract metadata from command result
         if status.result and isinstance(status.result, dict):
             result = status.result
+            # The command service marks a normal return completed even when the
+            # coordinator reports it could not submit the rebuild.
+            if status.status == "completed" and result.get("success") is False:
+                response.status = "failed"
+                response.error_message = "Rebuild did not start"
 
             # Build progress info
             if "total_items" in result and "jobs_submitted" in result:
@@ -174,7 +179,10 @@ async def get_rebuild_status(command_id: str):
         # Add timestamps
         if hasattr(status, "created") and status.created:
             response.started_at = str(status.created)
-        if hasattr(status, "updated") and status.updated:
+        # The SDK updates the row on intermediate transitions too.
+        if status.status in {"completed", "failed", "canceled"} and getattr(
+            status, "updated", None
+        ):
             response.completed_at = str(status.updated)
 
         # Add error message if failed

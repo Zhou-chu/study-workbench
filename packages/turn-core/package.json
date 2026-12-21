@@ -1,0 +1,13 @@
+{
+  "name": "@study/turn-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.mts",
+      "import": "./src/index.mjs"
+    }
+  },
+  "files": ["src/"]
+}

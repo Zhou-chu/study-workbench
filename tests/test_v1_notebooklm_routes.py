@@ -187,3 +187,56 @@ def test_status_poll_recovers_existing_local_maintenance_job(
     assert response.status_code == 200
     assert len(queued) == 2 and queued[0] == queued[1]
     assert response.json()["worker_job_id"] == "command:recovered"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("record", ["correct", "wrong-size", "wrong-hash", "missing"])
+async def test_artifact_download_checks_integrity_without_buffering_the_file(
+    client, tmp_path, monkeypatch, record
+):
+    import hashlib
+    from pathlib import Path
+
+    from open_notebook.exceptions import InvalidInputError, NotFoundError
+
+    http, service = client
+    service.data_root = tmp_path
+    path = tmp_path / "artifacts" / "clip.mp3"
+    path.parent.mkdir()
+    data = bytes(range(256)) * 8193
+    if record != "missing":
+        path.write_bytes(data)
+    await service.store.put(
+        "artifact",
+        "artifact_local",
+        {
+            "artifact_id": "artifact_local",
+            "notebook_id": "notebook:local",
+            "file_path": "artifacts/clip.mp3",
+            "sha256": "0" * 64
+            if record == "wrong-hash"
+            else hashlib.sha256(data).hexdigest(),
+            "byte_size": len(data) + (record == "wrong-size"),
+            "mime_type": "audio/mpeg",
+        },
+    )
+    original = Path.read_bytes
+
+    def forbid_full_read(self):
+        if self == path:
+            raise AssertionError("artifact must not be buffered to check its digest")
+        return original(self)
+
+    monkeypatch.setattr(Path, "read_bytes", forbid_full_read)
+    url = "/api/personal/artifacts/artifact_local/download"
+    if record == "missing":
+        with pytest.raises(NotFoundError, match="Artifact bytes are missing"):
+            http.get(url)
+    elif record != "correct":
+        with pytest.raises(InvalidInputError, match="Artifact integrity check failed"):
+            http.get(url)
+    else:
+        response = http.get(url)
+        assert response.content == data
+        assert response.headers["content-type"] == "audio/mpeg"
+        assert response.headers["cache-control"] == "private, no-store"

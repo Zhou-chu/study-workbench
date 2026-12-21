@@ -5,7 +5,12 @@ from loguru import logger
 from pydantic import BaseModel, Field
 
 from open_notebook.exceptions import InvalidInputError, OpenNotebookError
-from open_notebook.podcasts.models import EpisodeProfile, SpeakerProfile
+from open_notebook.podcasts.models import (
+    MAX_EPISODE_SEGMENTS,
+    MIN_EPISODE_SEGMENTS,
+    EpisodeProfile,
+    SpeakerProfile,
+)
 
 router = APIRouter()
 
@@ -133,7 +138,12 @@ class EpisodeProfileCreate(BaseModel):
     )
     language: Optional[str] = Field(None, description="Podcast language code")
     default_briefing: str = Field(..., description="Default briefing template")
-    num_segments: int = Field(default=5, description="Number of podcast segments")
+    num_segments: int = Field(
+        default=5,
+        ge=MIN_EPISODE_SEGMENTS,
+        le=MAX_EPISODE_SEGMENTS,
+        description="Number of podcast segments",
+    )
     max_tokens: Optional[int] = Field(
         None,
         description="Max output tokens for outline/transcript generation",

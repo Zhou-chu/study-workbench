@@ -7,11 +7,13 @@ continues server history, and isolated non-destructive new sessions are unverifi
 
 import asyncio
 import os
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 from uuid import uuid4
+
+from pydantic import ValidationError
 
 from .contracts import (
     SDK_VERSION,
@@ -23,6 +25,8 @@ from .contracts import (
     CapabilityMatrix,
     ConnectionStatus,
     CreateNotebookRequest,
+    DownloadedAsset,
+    DownloadRequest,
     FetchTextRequest,
     NotebookPage,
     RemoteArtifact,
@@ -60,6 +64,60 @@ async def sdk_client(path: Path):
         path=str(path), config=config
     ) as client:
         yield client
+
+
+def decode_notebooks(rows: object) -> list[RemoteNotebook]:
+    def schema_error() -> BridgeError:
+        return BridgeError(
+            "REMOTE_SCHEMA_CHANGED", "Unexpected notebook listing schema."
+        )
+
+    if not isinstance(rows, list):
+        raise schema_error()
+    items: dict[str, RemoteNotebook] = {}
+    for row in rows:
+        notebook_id = getattr(row, "id", None)
+        title = getattr(row, "title", None)
+        if not isinstance(notebook_id, str) or not notebook_id.strip():
+            raise schema_error()
+        if not isinstance(title, str):
+            raise schema_error()
+        previous = items.get(notebook_id)
+        if previous is not None and previous.title != title:
+            raise schema_error()
+        # Preserve first occurrence order so repeats cannot shift page offsets.
+        if previous is None:
+            items[notebook_id] = RemoteNotebook(id=notebook_id, title=title)
+    return list(items.values())
+
+
+def decode_sources(rows: object) -> list[RemoteSource]:
+    def schema_error() -> BridgeError:
+        return BridgeError("REMOTE_SCHEMA_CHANGED", "Unexpected source listing schema.")
+
+    if not isinstance(rows, list):
+        raise schema_error()
+    items: dict[str, RemoteSource] = {}
+    for row in rows:
+        source_id = getattr(row, "id", None)
+        title = getattr(row, "title", None)
+        ready = getattr(row, "is_ready", None)
+        revision = getattr(row, "revision_id", None)
+        if not isinstance(source_id, str) or not source_id.strip():
+            raise schema_error()
+        if (title is not None and not isinstance(title, str)) or not isinstance(
+            ready, bool
+        ):
+            raise schema_error()
+        candidate = RemoteSource(
+            id=source_id,
+            title=title or "Untitled source",
+            status="ready" if ready else "processing",
+            revision_id=revision,
+        )
+        if items.setdefault(source_id, candidate) != candidate:
+            raise schema_error()
+    return list(items.values())
 
 
 class SDKNotebookLMBridge:
@@ -110,13 +168,7 @@ class SDKNotebookLMBridge:
         self._status = ConnectionStatus(state="verifying")
         try:
             async with self._client() as client:
-                rows = await client.notebooks.list()
-                if not isinstance(rows, list) or any(
-                    not getattr(row, "id", None) for row in rows
-                ):
-                    raise BridgeError(
-                        "REMOTE_SCHEMA_CHANGED", "Unexpected notebook listing schema."
-                    )
+                decode_notebooks(await client.notebooks.list())
             verified_at = now()
             self._status = ConnectionStatus(
                 state="connected", last_verified_at=verified_at
@@ -217,19 +269,22 @@ class SDKNotebookLMBridge:
         except Exception as exc:
             raise self._record_failure(exc, mutation=mutation) from None
 
+    async def _submit(self, operation, decode) -> SubmissionResult:
+        # The upstream call can have committed. An unreadable receipt must use
+        # mutation classification, never trigger an automatic write retry.
+        async def submit_and_decode(client):
+            return decode(await operation(client))
+
+        return await self._call(submit_and_decode, mutation=True)
+
     async def list_notebooks(self, cursor: str | None = None) -> NotebookPage:
+        offset = cursor_offset(cursor)
         rows = await self._call(lambda c: c.notebooks.list())
-        if not isinstance(rows, list):
-            raise self._record_failure(
-                BridgeError(
-                    "REMOTE_SCHEMA_CHANGED", "Unexpected notebook listing schema."
-                )
-            )
         try:
-            items = [RemoteNotebook(id=r.id, title=r.title) for r in rows]
+            items = decode_notebooks(rows)
         except Exception as exc:
             raise self._record_failure(exc) from None
-        selected, next_cursor = page(items, cursor)
+        selected, next_cursor = page(items, offset)
         self._verified["list_notebooks"] = now()
         return NotebookPage(
             items=selected,
@@ -241,28 +296,15 @@ class SDKNotebookLMBridge:
     async def list_sources(
         self, remote_notebook_id: str, cursor: str | None = None
     ) -> RemoteSourcePage:
+        offset = cursor_offset(cursor)
         rows = await self._call(
             lambda c: c.sources.list(remote_notebook_id, strict=True)
         )
-        if not isinstance(rows, list):
-            raise self._record_failure(
-                BridgeError(
-                    "REMOTE_SCHEMA_CHANGED", "Unexpected source listing schema."
-                )
-            )
         try:
-            items = [
-                RemoteSource(
-                    id=r.id,
-                    title=r.title or "Untitled source",
-                    status="ready" if r.is_ready else "processing",
-                    revision_id=getattr(r, "revision_id", None),
-                )
-                for r in rows
-            ]
+            items = decode_sources(rows)
         except Exception as exc:
             raise self._record_failure(exc) from None
-        selected, next_cursor = page(items, cursor)
+        selected, next_cursor = page(items, offset)
         self._verified["list_sources"] = now()
         return RemoteSourcePage(
             items=selected,
@@ -271,13 +313,20 @@ class SDKNotebookLMBridge:
         )
 
     async def create_notebook(self, request: CreateNotebookRequest) -> SubmissionResult:
-        row = await self._call(
-            lambda c: c.notebooks.create(request.title), mutation=True
+        return await self._submit(
+            lambda c: c.notebooks.create(request.title),
+            lambda row: confirmed_result(row, "id", "ready"),
         )
-        return confirmed_result(row, "id", "ready")
 
     async def upload_source(self, request: UploadSourceRequest) -> SubmissionResult:
-        row = await self._call(
+        def decode_upload(row) -> SubmissionResult:
+            ready = getattr(row, "is_ready", None)
+            if not isinstance(ready, bool):
+                # The upload may already exist; the mutation path must not retry it.
+                raise TypeError("The SDK returned a non-boolean source readiness flag.")
+            return confirmed_result(row, "id", "ready" if ready else "processing")
+
+        return await self._submit(
             lambda c: c.sources.add_file(
                 request.remote_notebook_id,
                 request.file_path,
@@ -285,9 +334,8 @@ class SDKNotebookLMBridge:
                 title=request.title,
                 wait=False,
             ),
-            mutation=True,
+            decode_upload,
         )
-        return confirmed_result(row, "id", "ready" if row.is_ready else "processing")
 
     async def fetch_source_text(self, request: FetchTextRequest) -> RemoteTextResult:
         row = await self._call(
@@ -298,11 +346,18 @@ class SDKNotebookLMBridge:
             )
         )
         try:
-            return RemoteTextResult(
+            if row.source_id != request.remote_source_id:
+                raise BridgeError(
+                    "REMOTE_SCHEMA_CHANGED",
+                    "The provider returned text for a different source.",
+                )
+            result = RemoteTextResult(
                 remote_source_id=row.source_id, title=row.title, content=row.content
             )
         except Exception as exc:
             raise self._record_failure(exc) from None
+        self._verified["fetch_source_text"] = now()
+        return result
 
     async def ask(self, request: BridgeAskRequest) -> BridgeAnswer:
         # There is no safe environment-variable bypass. Real isolation validation
@@ -315,37 +370,50 @@ class SDKNotebookLMBridge:
     async def generate_audio(self, request: AudioRequest) -> SubmissionResult:
         if not request.remote_source_ids:
             raise BridgeError("EMPTY_SCOPE", "Explicitly select at least one source.")
-        row = await self._call(
+        return await self._submit(
             lambda c: c.artifacts.generate_audio(
                 request.remote_notebook_id,
                 source_ids=request.remote_source_ids,
                 language=request.language,
             ),
-            mutation=True,
+            lambda row: confirmed_result(row, "task_id", artifact_state(row.status)),
         )
-        return confirmed_result(row, "task_id", artifact_state(row.status))
 
     async def list_artifacts(self, remote_notebook_id: str) -> list[RemoteArtifact]:
         rows = await self._call(lambda c: c.artifacts.list(remote_notebook_id))
-        if not isinstance(rows, list):
-            raise self._record_failure(
-                BridgeError(
-                    "REMOTE_SCHEMA_CHANGED", "Unexpected artifact listing schema."
-                )
+
+        def schema_error() -> BridgeError:
+            return BridgeError(
+                "REMOTE_SCHEMA_CHANGED", "Unexpected artifact listing schema."
             )
+
         try:
-            return [
-                RemoteArtifact(
-                    id=r.id,
-                    title=r.title,
-                    kind=str(r.kind.value),
-                    status=artifact_state(r.status_str),
-                    remote_source_ids=list(r.source_ids),
+            if not isinstance(rows, list):
+                raise schema_error()
+            items: dict[str, RemoteArtifact] = {}
+            for row in rows:
+                identity = getattr(row, "id", None)
+                source_ids = getattr(row, "source_ids", None)
+                if not isinstance(identity, str) or not identity.strip():
+                    raise schema_error()
+                if not isinstance(source_ids, (list, tuple)) or any(
+                    not isinstance(source, str) or not source.strip()
+                    for source in source_ids
+                ):
+                    raise schema_error()
+                candidate = RemoteArtifact(
+                    id=identity,
+                    title=row.title,
+                    kind=str(row.kind.value),
+                    status=artifact_state(row.status_str),
+                    remote_source_ids=list(source_ids),
                 )
-                for r in rows
-            ]
+                if items.setdefault(identity, candidate) != candidate:
+                    raise schema_error()
         except Exception as exc:
             raise self._record_failure(exc) from None
+        self._verified["list_artifacts"] = now()
+        return list(items.values())
 
     async def get_artifact(
         self, remote_notebook_id: str, remote_task_id: str
@@ -353,9 +421,17 @@ class SDKNotebookLMBridge:
         row = await self._call(
             lambda c: c.artifacts.poll_status(remote_notebook_id, remote_task_id)
         )
-        return RemoteArtifact(id=remote_task_id, status=artifact_state(row.status))
+        try:
+            if row.task_id != remote_task_id:
+                raise BridgeError(
+                    "REMOTE_SCHEMA_CHANGED",
+                    "Audio status does not identify the requested task.",
+                )
+            return RemoteArtifact(id=remote_task_id, status=artifact_state(row.status))
+        except (AttributeError, TypeError, BridgeError) as exc:
+            raise self._record_failure(exc) from None
 
-    async def download_artifact(self, request):
+    async def download_artifact(self, request: DownloadRequest) -> DownloadedAsset:
         import httpx
 
         row = await self._call(
@@ -363,16 +439,28 @@ class SDKNotebookLMBridge:
                 request.remote_notebook_id, request.remote_artifact_id
             )
         )
-        if (
-            row.id != request.remote_artifact_id
-            or str(row.kind.value) != "audio"
-            or not row.is_completed
-        ):
+        try:
+            matches = (
+                row.id == request.remote_artifact_id and str(row.kind.value) == "audio"
+            )
+            ready = False
+            if matches:
+                if not isinstance(row.is_completed, bool):
+                    raise TypeError(
+                        "The SDK returned a non-boolean audio readiness flag."
+                    )
+                ready = row.is_completed
+            url = row.url if ready else None
+            if url is not None and not isinstance(url, str):
+                raise TypeError("The SDK returned a non-text audio URL.")
+        except (AttributeError, TypeError) as exc:
+            raise self._record_failure(exc) from None
+        if not ready:
             raise BridgeError(
                 "ARTIFACT_NOT_READY",
                 "The verified artifact is not a completed audio overview.",
             )
-        if not row.url:
+        if not url or not url.strip():
             raise BridgeError(
                 "ARTIFACT_DOWNLOAD_UNAVAILABLE",
                 "The SDK supplied no downloadable asset URL.",
@@ -382,17 +470,21 @@ class SDKNotebookLMBridge:
         ) as client:
             async with asyncio.timeout(300):
                 return await download_signed_asset(
-                    row.url, Path(request.output_path), request.max_bytes, client
+                    url, Path(request.output_path), request.max_bytes, client
                 )
 
 
-def page(items, cursor):
+def cursor_offset(cursor: str | None) -> int:
     try:
         offset = 0 if cursor is None else int(cursor)
         if offset < 0 or str(offset) != (cursor or "0"):
             raise ValueError()
     except ValueError:
         raise BridgeError("INVALID_CURSOR", "Invalid listing cursor.") from None
+    return offset
+
+
+def page(items, offset: int):
     return items[offset : offset + 50], str(offset + 50) if offset + 50 < len(
         items
     ) else None
@@ -400,7 +492,7 @@ def page(items, cursor):
 
 def confirmed_result(row, field, status):
     remote_id = getattr(row, field, None)
-    if not isinstance(remote_id, str) or not remote_id:
+    if not isinstance(remote_id, str) or not remote_id.strip():
         raise BridgeError(
             "REMOTE_SCHEMA_CHANGED",
             "Submission returned no usable remote identity.",
@@ -440,7 +532,7 @@ def classify_error(exc: Exception, *, mutation: bool = False) -> BridgeError:
     elif (
         "Parse" in name
         or "Decod" in name
-        or isinstance(exc, (AttributeError, TypeError, KeyError))
+        or isinstance(exc, (AttributeError, TypeError, KeyError, ValidationError))
     ):
         code, message = (
             "REMOTE_SCHEMA_CHANGED",
@@ -502,6 +594,76 @@ def _validate_asset_url(url):
         raise BridgeError("UNSAFE_DOWNLOAD", "Artifact download origin is not allowed.")
 
 
+async def _asset_file_operation(operation, *args):
+    """Drain owned disk work before propagating cancellation, including repeated cancel.
+
+    Cancelling an asyncio waiter cannot stop a running filesystem syscall. Never
+    let cleanup race that syscall or leave an unobserved background operation.
+    """
+    work = asyncio.create_task(asyncio.to_thread(operation, *args))
+    try:
+        return await asyncio.shield(work)
+    except asyncio.CancelledError:
+        while not work.done():
+            # Later cancels must not interrupt the drain or replace the initiating
+            # reason. A worker error is retrieved below; cancellation takes priority.
+            with suppress(asyncio.CancelledError, Exception):
+                await asyncio.shield(work)
+        if not work.cancelled():
+            work.exception()
+        raise
+
+
+class _AssetFile:
+    """One download owns its handle; methods run serially in worker threads."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.handle: BinaryIO | None = None
+
+    def open(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.handle = self.path.open("xb")
+
+    def _open_handle(self) -> BinaryIO:
+        handle = self.handle
+        if handle is None:
+            raise RuntimeError("The asset file is not open.")
+        return handle
+
+    def write(self, chunk: bytes) -> None:
+        self._open_handle().write(chunk)
+
+    def finish(self) -> None:
+        handle = self._open_handle()
+        handle.flush()
+        os.fsync(handle.fileno())
+        handle.close()
+        self.handle = None
+
+    def commit(self, target, expected_sha):
+        import hashlib
+
+        # Preserve an existing identity; only reuse byte-identical content.
+        if target.exists():
+            if hashlib.sha256(target.read_bytes()).hexdigest() != expected_sha:
+                raise BridgeError(
+                    "ARTIFACT_CONFLICT",
+                    "An asset with this identity already has different bytes.",
+                )
+            self.path.unlink()
+        else:
+            self.path.rename(target)
+
+    def cleanup(self):
+        try:
+            if self.handle is not None:
+                self.handle.close()
+                self.handle = None
+        finally:
+            self.path.unlink(missing_ok=True)
+
+
 async def download_signed_asset(url, output_path: Path, max_bytes: int, client):
     """Bounded, unauthenticated signed-asset download. Never accepts a UI URL.
 
@@ -514,6 +676,7 @@ async def download_signed_asset(url, output_path: Path, max_bytes: int, client):
     output_path = Path(output_path)
     temp = output_path.with_name(output_path.name + ".partial-" + uuid4().hex)
     total, sha, header = 0, hashlib.sha256(), b""
+    asset_file = _AssetFile(temp)
     try:
         for _ in range(6):
             _validate_asset_url(url)
@@ -542,20 +705,18 @@ async def download_signed_asset(url, output_path: Path, max_bytes: int, client):
                         "ARTIFACT_TOO_LARGE",
                         "Audio exceeds the configured download limit.",
                     )
-                output_path.parent.mkdir(parents=True, exist_ok=True)
-                with temp.open("xb") as out:
-                    async for chunk in response.aiter_bytes(65536):
-                        total += len(chunk)
-                        if total > max_bytes:
-                            raise BridgeError(
-                                "ARTIFACT_TOO_LARGE",
-                                "Audio exceeds the configured download limit.",
-                            )
-                        header = (header + chunk)[:32]
-                        sha.update(chunk)
-                        out.write(chunk)
-                    out.flush()
-                    await asyncio.to_thread(os.fsync, out.fileno())
+                await _asset_file_operation(asset_file.open)
+                async for chunk in response.aiter_bytes(65536):
+                    total += len(chunk)
+                    if total > max_bytes:
+                        raise BridgeError(
+                            "ARTIFACT_TOO_LARGE",
+                            "Audio exceeds the configured download limit.",
+                        )
+                    header = (header + chunk)[:32]
+                    sha.update(chunk)
+                    await _asset_file_operation(asset_file.write, chunk)
+                await _asset_file_operation(asset_file.finish)
                 mime, extension = _audio_type(header)
                 declared = response.headers.get("content-type", "").split(";")[0]
                 if declared and not (
@@ -567,21 +728,9 @@ async def download_signed_asset(url, output_path: Path, max_bytes: int, client):
                         "The server did not return an audio content type.",
                     )
                 target = output_path.with_suffix(extension)
-                # Fresh app-generated identities mean no user file is overwritten.
-                if target.exists():
-                    if (
-                        hashlib.sha256(target.read_bytes()).hexdigest()
-                        != sha.hexdigest()
-                    ):
-                        raise BridgeError(
-                            "ARTIFACT_CONFLICT",
-                            "An asset with this identity already has different bytes.",
-                        )
-                    temp.unlink()
-                else:
-                    temp.rename(target)
-                from .contracts import DownloadedAsset
-
+                # Rename remains the commit point; cancellation during a completed
+                # commit may leave the valid final asset, never a partial target.
+                await _asset_file_operation(asset_file.commit, target, sha.hexdigest())
                 return DownloadedAsset(
                     path=str(target),
                     mime_type=mime,
@@ -590,4 +739,4 @@ async def download_signed_asset(url, output_path: Path, max_bytes: int, client):
                 )
         raise BridgeError("UNSAFE_DOWNLOAD", "Too many artifact redirects.")
     finally:
-        temp.unlink(missing_ok=True)
+        await _asset_file_operation(asset_file.cleanup)

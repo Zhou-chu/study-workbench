@@ -149,7 +149,9 @@ _EXTENSION_TO_CONTENT_TYPE = {
     # Code files (treat as plain)
     ".py": ContentType.PLAIN,
     ".js": ContentType.PLAIN,
+    ".jsx": ContentType.PLAIN,
     ".ts": ContentType.PLAIN,
+    ".tsx": ContentType.PLAIN,
     ".java": ContentType.PLAIN,
     ".c": ContentType.PLAIN,
     ".cpp": ContentType.PLAIN,
@@ -170,26 +172,23 @@ _EXTENSION_TO_CONTENT_TYPE = {
 }
 
 
+_GENERIC_TEXT_EXTENSIONS = {".txt", ".text"}
+
+
+def _file_extension(file_path: Optional[str]) -> str:
+    if not file_path:
+        return ""
+    try:
+        return Path(file_path).suffix.lower()
+    except (TypeError, ValueError):
+        return ""
+
+
 def detect_content_type_from_extension(
     file_path: Optional[str],
 ) -> Optional[ContentType]:
-    """
-    Detect content type from file extension.
-
-    Args:
-        file_path: Path to the file (can be full path or just filename)
-
-    Returns:
-        ContentType if extension is recognized, None otherwise
-    """
-    if not file_path:
-        return None
-
-    try:
-        extension = Path(file_path).suffix.lower()
-        return _EXTENSION_TO_CONTENT_TYPE.get(extension)
-    except Exception:
-        return None
+    """Return the declared content type of a recognized file extension."""
+    return _EXTENSION_TO_CONTENT_TYPE.get(_file_extension(file_path))
 
 
 def detect_content_type_from_heuristics(text: str) -> Tuple[ContentType, float]:
@@ -263,6 +262,34 @@ def _calculate_html_score(text: str) -> float:
     return min(score, 1.0)
 
 
+def _count_markdown_links(text: str) -> int:
+    """Count the legacy non-overlapping [.+?](.+?) matches in linear time.
+
+    Dot in the historical expression excludes only LF, not other Unicode line
+    separators. Each match consumes a nonempty label and destination. The first
+    eligible ]( delimiter can use the first eligible closing ), so if either is
+    absent no later opening [ on that line can succeed. Successful scans advance
+    beyond the entire match; failed scans abandon the line, never retry suffixes.
+    This deliberately preserves the old heuristic, not a full Markdown parser.
+    """
+    count = 0
+    for line in text.split("\n"):
+        position = 0
+        while True:
+            opening = line.find("[", position)
+            if opening < 0:
+                break
+            delimiter = line.find("](", opening + 2)
+            if delimiter < 0:
+                break
+            closing = line.find(")", delimiter + 3)
+            if closing < 0:
+                break
+            count += 1
+            position = closing + 1
+    return count
+
+
 def _calculate_markdown_score(text: str) -> float:
     """Calculate confidence score for Markdown content."""
     score = 0.0
@@ -278,7 +305,7 @@ def _calculate_markdown_score(text: str) -> float:
         indicators += 1
 
     # Links [text](url) - strong indicator
-    link_matches = len(re.findall(r"\[.+?\]\(.+?\)", text))
+    link_matches = _count_markdown_links(text)
     if link_matches >= 2:
         score += 0.25
         indicators += 1
@@ -325,8 +352,8 @@ def detect_content_type(text: str, file_path: Optional[str] = None) -> ContentTy
 
     Strategy:
     1. If file extension is available and recognized, use it as primary
-    2. If no extension or generic extension (.txt), use heuristics
-    3. Heuristics can override extension only with very high confidence
+    2. For unknown or absent extensions, use heuristics
+    3. For generic .txt/.text files, override only with very high confidence
 
     Args:
         text: The text content
@@ -335,31 +362,17 @@ def detect_content_type(text: str, file_path: Optional[str] = None) -> ContentTy
     Returns:
         Detected ContentType
     """
-    # Try extension-based detection first
-    extension_type = detect_content_type_from_extension(file_path)
+    extension = _file_extension(file_path)
+    declared = _EXTENSION_TO_CONTENT_TYPE.get(extension)
+    # Code and data files may quote whole HTML documents. Structure inside a
+    # string literal must not replace the declared format or strip source text.
+    if declared is not None and extension not in _GENERIC_TEXT_EXTENSIONS:
+        return declared
 
-    # Get heuristic-based detection
     heuristic_type, confidence = detect_content_type_from_heuristics(text)
-
-    # If no extension or generic extension, use heuristics
-    if extension_type is None:
-        logger.debug(
-            f"No file extension, using heuristics: {heuristic_type.value} "
-            f"(confidence: {confidence:.2f})"
-        )
+    if declared is None or confidence >= HIGH_CONFIDENCE_THRESHOLD:
         return heuristic_type
-
-    # If extension suggests plain text but heuristics are very confident, override
-    if extension_type == ContentType.PLAIN and confidence >= HIGH_CONFIDENCE_THRESHOLD:
-        logger.debug(
-            f"Extension suggests plain, but heuristics override with "
-            f"{heuristic_type.value} (confidence: {confidence:.2f})"
-        )
-        return heuristic_type
-
-    # Otherwise trust the extension
-    logger.debug(f"Using extension-based content type: {extension_type.value}")
-    return extension_type
+    return ContentType.PLAIN
 
 
 def _get_html_splitter() -> HTMLHeaderTextSplitter:
@@ -402,13 +415,13 @@ def _apply_secondary_chunking(chunks: List[str]) -> List[str]:
     Used when primary splitters (HTML/Markdown) produce oversized chunks.
     """
     result = []
-    secondary_splitter = _get_plain_splitter()
+    secondary_splitter: Optional[RecursiveCharacterTextSplitter] = None
 
     for chunk in chunks:
         if token_count(chunk) > CHUNK_SIZE:
-            # Split oversized chunk
-            sub_chunks = secondary_splitter.split_text(chunk)
-            result.extend(sub_chunks)
+            if secondary_splitter is None:
+                secondary_splitter = _get_plain_splitter()
+            result.extend(secondary_splitter.split_text(chunk))
         else:
             result.append(chunk)
 
@@ -445,31 +458,20 @@ def chunk_text(
 
     logger.debug(f"Chunking text with content type: {content_type.value}")
 
-    # Select appropriate splitter
-    chunks: List[str]
-    if content_type == ContentType.HTML:
-        html_splitter = _get_html_splitter()
-        # HTML splitter returns Document objects
-        docs = html_splitter.split_text(text)
-        chunks = [
-            doc.page_content if hasattr(doc, "page_content") else str(doc)
-            for doc in docs
-        ]
-    elif content_type == ContentType.MARKDOWN:
-        md_splitter = _get_markdown_splitter()
-        # Markdown splitter returns Document objects
-        docs = md_splitter.split_text(text)
-        chunks = [
-            doc.page_content if hasattr(doc, "page_content") else str(doc)
-            for doc in docs
-        ]
-    else:
-        # Plain text - use recursive splitter directly
-        chunks = _get_plain_splitter().split_text(text)
-
-    # Apply secondary chunking if needed (for HTML/Markdown that may produce large chunks)
     if content_type in (ContentType.HTML, ContentType.MARKDOWN):
-        chunks = _apply_secondary_chunking(chunks)
+        splitter = (
+            _get_html_splitter()
+            if content_type == ContentType.HTML
+            else _get_markdown_splitter()
+        )
+        chunks = _apply_secondary_chunking(
+            [
+                doc.page_content if hasattr(doc, "page_content") else str(doc)
+                for doc in splitter.split_text(text)
+            ]
+        )
+    else:
+        chunks = _get_plain_splitter().split_text(text)
 
     # Filter out empty chunks
     chunks = [c.strip() for c in chunks if c and c.strip()]
@@ -480,7 +482,15 @@ def chunk_text(
     # vector elements for such inputs (which then crash response parsing).
     # Only filter when more than one chunk exists and at least one chunk
     # would survive — never return an empty list because of this filter.
-    if MIN_CHUNK_SIZE > 0 and len(chunks) > 1:
+    # A short code or data fragment can still be meaningful (e.g. a return
+    # statement or the closing records of a file with no overlap).
+    extension = _file_extension(file_path)
+    is_code_or_data = (
+        content_type == ContentType.PLAIN
+        and _EXTENSION_TO_CONTENT_TYPE.get(extension) == ContentType.PLAIN
+        and extension not in _GENERIC_TEXT_EXTENSIONS
+    )
+    if MIN_CHUNK_SIZE > 0 and len(chunks) > 1 and not is_code_or_data:
         kept = [c for c in chunks if token_count(c) >= MIN_CHUNK_SIZE]
         if kept:
             dropped = len(chunks) - len(kept)

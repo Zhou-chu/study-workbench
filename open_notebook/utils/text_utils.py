@@ -7,11 +7,10 @@ import re
 import unicodedata
 from typing import Tuple
 
-# Patterns for matching thinking content in AI responses
-# Standard pattern: <think>...</think>
-THINK_PATTERN = re.compile(r"<think>(.*?)</think>", re.DOTALL)
-# Pattern for malformed output: content</think> (missing opening tag)
-THINK_PATTERN_NO_OPEN = re.compile(r"^(.*?)</think>", re.DOTALL)
+from open_notebook.exceptions import IncompleteGenerationError
+
+THINK_OPEN = "<think>"
+THINK_CLOSE = "</think>"
 
 
 def remove_non_ascii(text: str) -> str:
@@ -37,6 +36,15 @@ def remove_non_printable(text: str) -> str:
 
     # Keep letters (including accented ones), numbers, spaces, newlines, tabs, and basic punctuation
     return re.sub(r"[^\w\s.,!?\-\n\t]", "", text, flags=re.UNICODE)
+
+
+def _compact_blank_lines(match: re.Match[str]) -> str:
+    whitespace = match.group()
+    if whitespace.count("\n") < 3:
+        return whitespace
+    first = whitespace.index("\n")
+    last = whitespace.rindex("\n")
+    return whitespace[:first] + "\n\n" + whitespace[last + 1 :]
 
 
 def parse_thinking_content(content: str) -> Tuple[str, str]:
@@ -66,41 +74,36 @@ def parse_thinking_content(content: str) -> Tuple[str, str]:
     if not isinstance(content, str):
         return "", str(content) if content is not None else ""
 
-    # Limit processing for very large content (100KB limit)
-    if len(content) > 100000:
+    opening = content.find(THINK_OPEN)
+    closing = content.find(THINK_CLOSE)
+    if opening < 0 and closing < 0:
         return "", content
 
-    # Find all well-formed thinking blocks
-    thinking_matches = THINK_PATTERN.findall(content)
+    visible: list[str] = []
+    hidden: list[str] = []
+    position = 0
+    # Some providers omit the first opening marker.
+    if closing >= 0 and (opening < 0 or closing < opening):
+        hidden.append(content[:closing].strip())
+        position = closing + len(THINK_CLOSE)
 
-    if thinking_matches:
-        # Join all thinking content with double newlines
-        thinking_content = "\n\n".join(match.strip() for match in thinking_matches)
+    while True:
+        opening = content.find(THINK_OPEN, position)
+        if opening < 0:
+            visible.append(content[position:])
+            break
+        visible.append(content[position:opening])
+        inside = opening + len(THINK_OPEN)
+        closing = content.find(THINK_CLOSE, inside)
+        if closing < 0:
+            # A generation can end mid-block even after emitting visible text.
+            hidden.append(content[inside:].strip())
+            break
+        hidden.append(content[inside:closing].strip())
+        position = closing + len(THINK_CLOSE)
 
-        # Remove all <think>...</think> blocks from the original content
-        cleaned_content = THINK_PATTERN.sub("", content)
-
-        # Clean up extra whitespace
-        cleaned_content = re.sub(r"\n\s*\n\s*\n", "\n\n", cleaned_content).strip()
-
-        return thinking_content, cleaned_content
-
-    # Handle malformed output: content</think> (missing opening tag)
-    # Some models like Nemotron output thinking without the opening <think> tag
-    malformed_match = THINK_PATTERN_NO_OPEN.match(content)
-    if malformed_match:
-        thinking_content = malformed_match.group(1).strip()
-        # Remove the thinking content and </think> tag
-        cleaned_content = content[malformed_match.end() :].strip()
-        return thinking_content, cleaned_content
-
-    # Handle truncated output: <think>content (no closing tag). The model ran
-    # out of output budget while still reasoning, so nothing is a real answer.
-    stripped = content.lstrip()
-    if stripped.startswith("<think>"):
-        return stripped[len("<think>") :].strip(), ""
-
-    return "", content
+    cleaned = re.sub(r"\s+", _compact_blank_lines, "".join(visible)).strip()
+    return "\n\n".join(hidden), cleaned
 
 
 def clean_thinking_content(content: str) -> str:
@@ -125,7 +128,7 @@ def clean_thinking_content(content: str) -> str:
     return cleaned_content
 
 
-def extract_text_content(content) -> str:
+def extract_text_content(content: object) -> str:
     """Extract text from LLM response content.
 
     Handles both plain string responses and structured content formats
@@ -138,16 +141,33 @@ def extract_text_content(content) -> str:
     Returns:
         The extracted text content as a string.
     """
-    if content is None:
-        return ""
     if isinstance(content, str):
         return content
     if isinstance(content, list):
         text_parts = []
         for part in content:
-            if isinstance(part, dict) and "text" in part:
-                text_parts.append(part["text"])
-            elif isinstance(part, str):
-                text_parts.append(part)
+            if isinstance(part, dict):
+                # Provider envelopes can carry reasoning or tool metadata with
+                # a text field. Only the visible text parts belong in replies.
+                kind = part.get("type")
+                if kind not in (None, "text", "output_text"):
+                    continue
+                text = part.get("text")
+            else:
+                text = part
+            if isinstance(text, str):
+                text_parts.append(text)
         return "".join(text_parts)
-    return str(content)
+    # Unsupported envelopes are not user-visible text.
+    return ""
+
+
+def require_visible_chat_text(content: object) -> str:
+    """Reject empty replies before a chat graph can checkpoint them."""
+    text = clean_thinking_content(extract_text_content(content))
+    if not text.strip():
+        raise IncompleteGenerationError(
+            "The model returned an empty response. Try again, or pick a "
+            "different model if this keeps happening."
+        )
+    return text
