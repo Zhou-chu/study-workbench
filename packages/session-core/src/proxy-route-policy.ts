@@ -377,3 +377,38 @@ export async function readProxyPublicMetadata({
   return Object.fromEntries(['version', 'latestVersion', 'hasUpdate', 'dbStatus']
     .filter(key => Object.hasOwn(body, key)).map(key => [key, body[key]]))
 }
+
+/** Forward a resource without buffering its stream or changing the adapter's ingress policy. */
+export async function forwardProxyResource({
+  request, route, target, fetcher, accessToken, explicit, legacy,
+  checkIngress, onAuthFailure,
+}: {
+  request: Request
+  route: RoutePolicy
+  target: string
+  fetcher: (url: string, init: RequestInit) => Promise<Response>
+  accessToken: string | undefined
+  explicit: boolean
+  legacy: boolean
+  checkIngress?: (response: Response, route: RoutePolicy) => void
+  onAuthFailure?: (code: 'AUTH_REQUIRED' | 'ACCESS_EXPIRED') => void
+}): Promise<Response> {
+  const headers = proxyRequestHeaders(request, route, accessToken, explicit)
+  if (legacy && route.kind === 'sse' && request.method === 'POST') headers.set('Content-Type', 'application/json')
+  const init: RequestInit & { duplex?: 'half' } = {
+    method: request.method, headers, cache: 'no-store', redirect: 'manual', signal: request.signal,
+  }
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) && request.body) {
+    init.body = request.body
+    init.duplex = 'half'
+  }
+  const upstream = await fetcher(target, init)
+  if (upstream.status >= 300 && upstream.status < 400 && upstream.status !== 304) {
+    cancelProxyBody(upstream.body)
+    throw new ProxyFailure('UPSTREAM_UNAVAILABLE', 502)
+  }
+  checkIngress?.(upstream, route)
+  const body = onAuthFailure ? await observeProxyResourceError(upstream, PROXY_AUTH_BYTES, onAuthFailure) : upstream.body
+  return new Response(request.method === 'HEAD' || [204, 205, 304].includes(upstream.status) ? null : body,
+    { status: upstream.status, headers: proxyResponseHeaders(upstream, route) })
+}

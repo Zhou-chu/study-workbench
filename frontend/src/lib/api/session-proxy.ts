@@ -6,7 +6,7 @@ import {
   type AccessSnapshot, type BffSessionOptions, type NativeCalls,
   type RecordRef,
 } from './bff-session-store'
-import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRequestHeaders, proxyUpstreamError, PROXY_BASE_HEADERS as BASE_HEADERS, proxyFailureResponse as failure, proxyStatusForCode, ProxyFailure, PROXY_AUTH_BYTES as AUTH_BYTES, isProxyJsonContentType as jsonType, cancelProxyBody as cancelBody, readNativeProxyJson as nativeJson, readProxyPublicMetadata, readProxyAuthBody as authBody, hasExactProxyFields as exactKeys, readProxyLoginInput as loginInput, hasProxyCredentialFields as containsCredentials, readProxyJson as readJson, observeProxyResourceError, proxyAuthOutcomeResponse as outcomeResponse, type RoutePolicy, type WebSessionConfig } from './session-proxy-policy'
+import { getWebSessionConfig, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRequestHeaders, proxyUpstreamError, PROXY_BASE_HEADERS as BASE_HEADERS, proxyFailureResponse as failure, proxyStatusForCode, ProxyFailure, PROXY_AUTH_BYTES as AUTH_BYTES, isProxyJsonContentType as jsonType, cancelProxyBody as cancelBody, readNativeProxyJson as nativeJson, readProxyPublicMetadata, readProxyAuthBody as authBody, hasExactProxyFields as exactKeys, readProxyLoginInput as loginInput, hasProxyCredentialFields as containsCredentials, readProxyJson as readJson, forwardProxyResource, proxyAuthOutcomeResponse as outcomeResponse, type RoutePolicy, type WebSessionConfig } from './session-proxy-policy'
 
 const LIST_BYTES = 262_144
 const COOKIE_NAMES = ['__Host-sw-session', 'sw-session']
@@ -228,16 +228,12 @@ export function createSessionProxy(config: WebSessionConfig, options: ProxyOptio
       return new Response(null, { status: 204, headers: BASE_HEADERS })
     } finally { store.completeRevocation(boundary, acknowledged) }
   }
-  async function forward(req: Request, route: RoutePolicy, path: string, access?: AccessSnapshot, explicit = false): Promise<Response> {
-    const headers = proxyRequestHeaders(req, route, access?.accessToken, explicit)
-    if (config.mode === 'legacy_password' && route.kind === 'sse' && req.method === 'POST') headers.set('Content-Type', 'application/json')
-    const init: RequestInit & { duplex?: 'half' } = { method: req.method, headers, cache: 'no-store', redirect: 'manual', signal: req.signal }
-    if (!SAFE.has(req.method) && req.body) { init.body = req.body; init.duplex = 'half' }
-    const upstream = await fetcher(`${config.internalOrigin}${path}`, init)
-    if (isRedirect(upstream)) { cancelBody(upstream.body); throw new ProxyFailure('UPSTREAM_UNAVAILABLE', 502) }
-    const body = access ? await observeProxyResourceError(upstream, AUTH_BYTES, code => store.observeAuthFailure(access, code)) : upstream.body
-    return new Response(req.method === 'HEAD' || [204, 205, 304].includes(upstream.status) ? null : body,
-      { status: upstream.status, headers: proxyResponseHeaders(upstream, route) })
+  function forward(req: Request, route: RoutePolicy, path: string, access?: AccessSnapshot, explicit = false): Promise<Response> {
+    return forwardProxyResource({
+      request: req, route, target: `${config.internalOrigin}${path}`, fetcher,
+      accessToken: access?.accessToken, explicit, legacy: config.mode === 'legacy_password',
+      ...(access ? { onAuthFailure: code => store.observeAuthFailure(access, code) } : {}),
+    })
   }
   async function resource(req: Request, route: RoutePolicy, cookie: CookieState, path: string): Promise<Response> {
     let snapshot: AccessSnapshot | undefined
