@@ -174,12 +174,18 @@ async def test_create_selects_title_and_reports_saved_note_receipt(
         assert io.prompt.await_args.args[0]["input_text"] == "正文"
 
 
-async def test_create_with_no_title_in_model_result_keeps_fallback(
-    io: Boundaries,
+@pytest.mark.parametrize(
+    "model_result", [{}, {"output": None}, {"output": " \t "}, {"output": "  usable  "}]
+)
+async def test_create_normalizes_generated_title_or_uses_fallback(
+    io: Boundaries, model_result: dict[str, str | None]
 ) -> None:
-    io.prompt.return_value = {}
+    io.prompt.return_value = model_result
     result = await notes.create_note(NoteCreate(content="正文", note_type="ai"))
-    assert result.title == "Untitled Note"
+    expected = (
+        "usable" if model_result.get("output") == "  usable  " else "Untitled Note"
+    )
+    assert result.title == expected
     io.note_save.assert_awaited_once()
 
 
@@ -203,9 +209,12 @@ async def test_invalid_note_type_never_writes_or_queues(
     io.embedding.assert_not_awaited()
 
 
-async def test_create_rejects_blank_content_before_persistence(io: Boundaries) -> None:
+@pytest.mark.parametrize("note_type", ["human", "ai"])
+async def test_create_rejects_blank_content_before_persistence(
+    io: Boundaries, note_type: str
+) -> None:
     with pytest.raises(HTTPException) as caught:
-        await notes.create_note(NoteCreate(content=" \t "))
+        await notes.create_note(NoteCreate(content=" \t ", note_type=note_type))
     assert (caught.value.status_code, caught.value.detail) == (
         400,
         "Note content cannot be empty",

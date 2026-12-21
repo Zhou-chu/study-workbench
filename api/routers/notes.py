@@ -59,23 +59,7 @@ async def get_notes(
 async def create_note(note_data: NoteCreate):
     """Create a new note."""
     try:
-        # Auto-generate title if not provided and it's an AI note
-        title = note_data.title
-        if not title and note_data.note_type == "ai" and note_data.content:
-            from open_notebook.graphs.prompt import graph as prompt_graph
-
-            prompt = "Based on the Note below, please provide a Title for this content, with max 15 words"
-            # LangGraph accepts a partial state dict at runtime, but its typed
-            # overloads require the full state type (langgraph typing limitation).
-            result = await prompt_graph.ainvoke(  # type: ignore[call-overload]
-                {
-                    "input_text": note_data.content,
-                    "prompt": prompt,
-                }
-            )
-            title = result.get("output", "Untitled Note")
-
-        # Validate note_type
+        # Validate before invoking a model, so rejected drafts cost no inference.
         note_type: Optional[Literal["human", "ai"]] = None
         if note_data.note_type in ("human", "ai"):
             note_type = note_data.note_type  # type: ignore[assignment]
@@ -85,10 +69,29 @@ async def create_note(note_data: NoteCreate):
             )
 
         new_note = Note(
-            title=title,
+            title=note_data.title,
             content=note_data.content,
             note_type=note_type,
         )
+        if not new_note.title and new_note.note_type == "ai" and new_note.content:
+            from open_notebook.graphs.prompt import graph as prompt_graph
+
+            prompt = "Based on the Note below, please provide a Title for this content, with max 15 words"
+            # LangGraph accepts a partial state dict at runtime, but its typed
+            # overloads require the full state type (langgraph typing limitation).
+            result = await prompt_graph.ainvoke(  # type: ignore[call-overload]
+                {
+                    "input_text": new_note.content,
+                    "prompt": prompt,
+                }
+            )
+            title = result.get("output")
+            new_note.title = (
+                title.strip()
+                if isinstance(title, str) and title.strip()
+                else "Untitled Note"
+            )
+
         command_id = await new_note.save(notebook_id=note_data.notebook_id)
 
         return _note_response(new_note).model_copy(
