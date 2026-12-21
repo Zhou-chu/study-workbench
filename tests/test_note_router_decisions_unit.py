@@ -368,3 +368,55 @@ async def test_unexpected_route_errors_keep_internal_diagnostics_off_the_respons
     assert (caught.value.status_code, caught.value.detail) == (500, detail)
     io.commit.assert_not_awaited()
     io.embedding.assert_not_awaited()
+
+
+async def test_failed_optional_title_saves_original_note_once(
+    io: Boundaries, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    failure = RuntimeError("private provider diagnostics")
+    io.prompt.side_effect = failure
+    logged = Mock()
+    monkeypatch.setattr(notes, "log_boundary_failure", logged)
+    item = await notes.create_note(
+        NoteCreate(content="仍要保存的正文", note_type="ai", notebook_id=NOTEBOOK_ID)
+    )
+    assert (item.title, item.content, item.command_id) == (
+        "Untitled Note",
+        "仍要保存的正文",
+        "command:created",
+    )
+    io.prompt.assert_awaited_once()
+    io.note_save.assert_awaited_once()
+    logged.assert_called_once_with("note_title_generate", failure, level="WARNING")
+
+
+async def test_optional_title_timeout_does_not_block_note_saving(
+    io: Boundaries, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cancelled = asyncio.Event()
+
+    async def stuck(*_args: object, **_kwargs: object) -> None:
+        try:
+            await asyncio.Future()
+        finally:
+            cancelled.set()
+
+    io.prompt.side_effect = stuck
+    monkeypatch.setattr(notes, "_NOTE_TITLE_TIMEOUT_SECONDS", 0, raising=False)
+    item = await asyncio.wait_for(
+        notes.create_note(NoteCreate(content="正文", note_type="ai")), timeout=1
+    )
+    assert cancelled.is_set()
+    assert item.title == "Untitled Note"
+    io.note_save.assert_awaited_once()
+
+
+async def test_cancelled_note_request_does_not_save_with_a_fallback(
+    io: Boundaries,
+) -> None:
+    failure = asyncio.CancelledError()
+    io.prompt.side_effect = failure
+    with pytest.raises(asyncio.CancelledError) as caught:
+        await notes.create_note(NoteCreate(content="正文", note_type="ai"))
+    assert caught.value is failure
+    io.note_save.assert_not_awaited()

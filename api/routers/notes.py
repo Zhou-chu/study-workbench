@@ -1,3 +1,4 @@
+import asyncio
 from typing import List, Literal, Optional
 
 from fastapi import APIRouter, HTTPException, Query
@@ -13,6 +14,8 @@ from open_notebook.exceptions import (
 from open_notebook.utils.boundary_logging import log_boundary_failure
 
 router = APIRouter()
+_NOTE_TITLE_TIMEOUT_SECONDS = 15
+_DEFAULT_NOTE_TITLE = "Untitled Note"
 
 
 def _note_response(note: Note) -> NoteResponse:
@@ -77,20 +80,21 @@ async def create_note(note_data: NoteCreate):
             from open_notebook.graphs.prompt import graph as prompt_graph
 
             prompt = "Based on the Note below, please provide a Title for this content, with max 15 words"
-            # LangGraph accepts a partial state dict at runtime, but its typed
-            # overloads require the full state type (langgraph typing limitation).
-            result = await prompt_graph.ainvoke(  # type: ignore[call-overload]
-                {
-                    "input_text": new_note.content,
-                    "prompt": prompt,
-                }
-            )
-            title = result.get("output")
-            new_note.title = (
-                title.strip()
-                if isinstance(title, str) and title.strip()
-                else "Untitled Note"
-            )
+            new_note.title = _DEFAULT_NOTE_TITLE
+            try:
+                async with asyncio.timeout(_NOTE_TITLE_TIMEOUT_SECONDS):
+                    # LangGraph accepts partial graph state at runtime.
+                    result = await prompt_graph.ainvoke(  # type: ignore[call-overload]
+                        {"input_text": new_note.content, "prompt": prompt}
+                    )
+            except Exception as error:
+                # Titles are optional. Neither provider failure nor a provider
+                # timeout should block saving the user's validated note.
+                log_boundary_failure("note_title_generate", error, level="WARNING")
+            else:
+                title = result.get("output")
+                if isinstance(title, str) and title.strip():
+                    new_note.title = title.strip()
 
         command_id = await new_note.save(notebook_id=note_data.notebook_id)
 

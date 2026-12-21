@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Reject blank AI notes before calling a model and use a readable title when the model returns no usable text.
+- Reject blank AI notes before calling a model. Save valid notes with a default title if title generation fails, times out or returns no usable text.
 
 - Keep internal diagnostics out of unexpected note list, read, create, edit and delete errors.
 
