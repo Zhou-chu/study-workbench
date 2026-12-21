@@ -6,7 +6,7 @@ import {
 } from './session-store.js'
 import { classifyIngressResponse } from './public-config.js'
 import { validateBffConfig, type WebSessionConfig } from './config.js'
-import { gateRequestTarget, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRequestHeaders, proxyUpstreamError, PROXY_BASE_HEADERS as BASE_HEADERS, proxyFailureResponse as failure, proxyStatusForCode, ProxyFailure, PROXY_AUTH_BYTES as AUTH_BYTES, isProxyJsonContentType as jsonType, cancelProxyBody as cancelBody, readNativeProxyJson as nativeJson, readProxyAuthBody as authBody, hasExactProxyFields as exactKeys, readProxyLoginInput as loginInput, hasProxyCredentialFields as containsCredentials, readProxyJson as readJson, observeProxyResourceError, proxyAuthOutcomeResponse as outcomeResponse, type RoutePolicy } from './policy.js'
+import { gateRequestTarget, isAllowedWebRead, matchApiRoute, proxyResponseHeaders, proxyRequestHeaders, proxyUpstreamError, PROXY_BASE_HEADERS as BASE_HEADERS, proxyFailureResponse as failure, proxyStatusForCode, ProxyFailure, PROXY_AUTH_BYTES as AUTH_BYTES, isProxyJsonContentType as jsonType, cancelProxyBody as cancelBody, readNativeProxyJson as nativeJson, readProxyPublicMetadata, readProxyAuthBody as authBody, hasExactProxyFields as exactKeys, readProxyLoginInput as loginInput, hasProxyCredentialFields as containsCredentials, readProxyJson as readJson, observeProxyResourceError, proxyAuthOutcomeResponse as outcomeResponse, type RoutePolicy } from './policy.js'
 
 const LIST_BYTES = 262_144
 const COOKIE_NAMES = ['__Host-sw-session', 'sw-session']
@@ -324,24 +324,12 @@ export function createSessionProxy(inputConfig: WebSessionConfig, options: Proxy
     // never authenticate this metadata request. Do not parse app cookies, look
     // up records or classify this as native transport. Both API calls receive
     // only fixed metadata headers, not caller Cookie/Authorization/identity.
-    return context.run({ headers: new Headers() }, async () => {
-      const readinessSignal = AbortSignal.any([req.signal, AbortSignal.timeout(10_000)])
-      if (config.mode === 'legacy_password') await legacyReadiness(readinessSignal)
-      else await readiness(readinessSignal)
-      // Preserve the existing resource cancellation/time budget: the API's
-      // version lookup and DB check may outlast an auth operation's deadline.
-      const response = await nativeFetch(path, 'GET', req.signal)
-      if (response.status !== 200) throw await upstreamError(response)
-      const body = await nativeJson(response)
-      if (typeof body.version !== 'string'
-        || Object.hasOwn(body, 'latestVersion') && body.latestVersion !== null && typeof body.latestVersion !== 'string'
-        || Object.hasOwn(body, 'hasUpdate') && typeof body.hasUpdate !== 'boolean'
-        || Object.hasOwn(body, 'dbStatus') && !['online', 'offline'].includes(body.dbStatus as string)) throw new ProxyFailure('AUTH_UNAVAILABLE')
-      // Rebuild the existing public shape; extra upstream fields cannot turn
-      // bootstrap into an authenticated claim or a native token response.
-      return json(Object.fromEntries(['version', 'latestVersion', 'hasUpdate', 'dbStatus']
-        .filter(key => Object.hasOwn(body, key)).map(key => [key, body[key]])))
-    })
+    return context.run({ headers: new Headers() }, async () => json(await readProxyPublicMetadata({
+      signal: req.signal,
+      readiness: config.mode === 'legacy_password' ? legacyReadiness : readiness,
+      fetchMetadata: signal => nativeFetch(path, 'GET', signal),
+      upstreamError,
+    })))
   }
   async function dispatch(req: Request, expected?: RoutePolicy): Promise<Response> {
     try {

@@ -355,3 +355,25 @@ export async function observeProxyResourceError(
     async cancel(reason) { if (!ended) { ended = true; try { await reader.cancel(reason) } finally { reader.releaseLock() } } },
   })
 }
+
+/** Public bootstrap is metadata-only; callers own ingress checks and request-local headers. */
+export async function readProxyPublicMetadata({
+  signal, readiness, fetchMetadata, upstreamError,
+}: {
+  signal: AbortSignal
+  readiness: (signal: AbortSignal) => Promise<unknown>
+  fetchMetadata: (signal: AbortSignal) => Promise<Response>
+  upstreamError: (response: Response) => Promise<ProxyFailure>
+}): Promise<Record<string, unknown>> {
+  await readiness(AbortSignal.any([signal, AbortSignal.timeout(10_000)]))
+  // The caller's resource signal, not the readiness deadline, owns this lookup.
+  const response = await fetchMetadata(signal)
+  if (response.status !== 200) throw await upstreamError(response)
+  const body = await readNativeProxyJson(response)
+  if (typeof body.version !== 'string'
+    || Object.hasOwn(body, 'latestVersion') && body.latestVersion !== null && typeof body.latestVersion !== 'string'
+    || Object.hasOwn(body, 'hasUpdate') && typeof body.hasUpdate !== 'boolean'
+    || Object.hasOwn(body, 'dbStatus') && !['online', 'offline'].includes(body.dbStatus as string)) throw new ProxyFailure('AUTH_UNAVAILABLE')
+  return Object.fromEntries(['version', 'latestVersion', 'hasUpdate', 'dbStatus']
+    .filter(key => Object.hasOwn(body, key)).map(key => [key, body[key]]))
+}
