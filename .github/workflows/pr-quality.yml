@@ -38,7 +38,7 @@ jobs:
         enable-cache: false
     - name: Install locked dependencies
       run: |-
-        uv sync --locked --dev --python 3.12
+        bash scripts/ci/install_pr_static_python.sh
         npm ci --ignore-scripts
         npm ci --prefix frontend --install-links --ignore-scripts
       id: dependencies
