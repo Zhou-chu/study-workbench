@@ -124,7 +124,7 @@ jobs:
         enable-cache: false
     - name: Install locked dependencies
       run: |-
-        uv sync --locked --dev --python 3.12
+        bash scripts/ci/install_pr_python.sh
         npm ci --ignore-scripts
         npm ci --prefix frontend --install-links --ignore-scripts
       id: dependencies
@@ -171,7 +171,7 @@ jobs:
     - name: Install locked dependencies
       run: |
         test "$(git rev-parse HEAD)" = "$PR_SHA"
-        uv sync --locked --dev --python 3.12
+        bash scripts/ci/install_pr_python.sh
         npm ci --ignore-scripts
         npm ci --prefix frontend --install-links --ignore-scripts
     - name: Prepare authenticated Git and tokenizer (no system install)
